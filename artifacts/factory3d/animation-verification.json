@@ -1,0 +1,235 @@
+{
+  "date": "2026-10-04T00:49:35.274Z",
+  "checks": [
+    {
+      "name": "default robot / AGV migration, explicit overrides and six articulated joints",
+      "ok": true,
+      "detail": {
+        "machine": "robot",
+        "source": "none",
+        "robots": 2,
+        "joints": 6,
+        "allRoutesAGV": true,
+        "allMachinesRobot": true,
+        "overrides": "none"
+      }
+    },
+    {
+      "name": "robot LOAD / PROCESS / UNLOAD follows real progress and keeps the Work ID",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "state": "LOAD",
+            "id": "robot-probe",
+            "parent": true,
+            "distance": 2.384185791015625e-7,
+            "pose": [
+              [
+                0,
+                -1.4790810536421393,
+                0
+              ],
+              [
+                -0.03516743286800861,
+                0,
+                0
+              ],
+              [
+                1.460670030550943,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                -1.4255025976829345,
+                0,
+                0
+              ],
+              [
+                0,
+                1.4790810536421393,
+                0
+              ]
+            ]
+          },
+          {
+            "state": "PROCESS",
+            "id": "robot-probe",
+            "parent": true,
+            "distance": 0,
+            "pose": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                -0.6672530193468663,
+                0,
+                0
+              ],
+              [
+                1.8712385491678873,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                -1.2039855298210211,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "state": "UNLOAD",
+            "id": "robot-probe",
+            "parent": true,
+            "distance": 2.384185791015625e-7,
+            "pose": [
+              [
+                0,
+                1.3817757085092022,
+                0
+              ],
+              [
+                -0.2429608203423541,
+                0,
+                0
+              ],
+              [
+                1.6393393107018426,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                -1.3963784903594885,
+                0,
+                0
+              ],
+              [
+                0,
+                -1.3817757085092022,
+                0
+              ]
+            ]
+          }
+        ],
+        "coreUnchanged": true
+      }
+    },
+    {
+      "name": "AGV follows a dogleg, carries Work on its loadAnchor and updates heading",
+      "ok": true,
+      "detail": [
+        {
+          "id": "agv-probe",
+          "state": "TRANSPORT",
+          "parent": true,
+          "position": [
+            2,
+            1.2200000286102295,
+            0
+          ],
+          "heading": 1.5707963267948966,
+          "floor": 0,
+          "distance": 0
+        },
+        {
+          "id": "agv-probe",
+          "state": "TRANSPORT",
+          "parent": true,
+          "position": [
+            4,
+            1.2200000286102295,
+            2
+          ],
+          "heading": 0,
+          "floor": 0,
+          "distance": 0
+        }
+      ]
+    },
+    {
+      "name": "robot proximity reacts to incoming Work; stopped / IDLE poses do not loop",
+      "ok": true,
+      "detail": {
+        "approach": "APPROACH",
+        "frozen": true,
+        "idle": "IDLE",
+        "idleFrozen": true,
+        "workRemoved": true,
+        "vehicleRemoved": true,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "name": "removing equipment detaches its live Work before disposing the robot",
+      "ok": true,
+      "detail": {
+        "attached": true,
+        "retained": true,
+        "coreUnchanged": true
+      }
+    },
+    {
+      "name": "live Core processing drives the default robot and instant deliveries sync AGV",
+      "ok": true,
+      "detail": {
+        "before": 0.2,
+        "after": 0.3665999999999999,
+        "deliveries": 1
+      }
+    },
+    {
+      "name": "real timed carrier mission moves AGV on the independent route",
+      "ok": true,
+      "detail": {
+        "before": [
+          2.9000000000000004,
+          0,
+          2.7422300000000006
+        ],
+        "after": [
+          2.9000000000000004,
+          0,
+          3.2101958433359696
+        ]
+      }
+    },
+    {
+      "name": "animation / transport controls persist and support undo / redo",
+      "ok": true
+    },
+    {
+      "name": "FASTEST suspends all animation and Reset detaches stale Work",
+      "ok": true
+    },
+    {
+      "name": "browser console cleanliness",
+      "ok": true
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "status": "PASS"
+}

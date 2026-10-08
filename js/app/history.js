@@ -7,6 +7,7 @@ function _captureHistory(){
   let snap;
   try{
     const data = App.graph.serialize();
+    if(data.extra?.factory3d){ data.extra = { ...data.extra }; delete data.extra.factory3d; }
     if(typeof App.injectEntityModel === 'function') App.injectEntityModel(data, App.graph);
     if(App.stopGroups && typeof App.stopGroups.injectSerializedData === 'function'){
       App.stopGroups.injectSerializedData(data, App.graph);
@@ -51,6 +52,7 @@ function resetHistory(){
       App.history._timer = null;
     }
     const data = App.graph.serialize();
+    if(data.extra?.factory3d){ data.extra = { ...data.extra }; delete data.extra.factory3d; }
     if(typeof App.injectEntityModel === 'function') App.injectEntityModel(data, App.graph);
     if(App.stopGroups && typeof App.stopGroups.injectSerializedData === 'function'){
       App.stopGroups.injectSerializedData(data, App.graph);
@@ -69,8 +71,11 @@ function applySnapshot(snap){
   App.history.lock = true;
   try{
     const data = JSON.parse(snap);
+    // Graph undo must not undo the independently managed factory layout.
+    const factory3d = App.graph.extra?.factory3d;
     App.graph.clear();
     App.graph.configure(data);
+    if(factory3d){ App.graph.extra ||= {}; App.graph.extra.factory3d = factory3d; }
     if(typeof App.restoreEntityModel === 'function') App.restoreEntityModel(App.graph, data, true);
     if(typeof window.normalizeGraphOverlaySizes === 'function'){
       window.normalizeGraphOverlaySizes(App.graph);

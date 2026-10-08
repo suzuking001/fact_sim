@@ -2,22 +2,23 @@
   'use strict';
   const view3d = root.FactSim3D;
   class ConnectionRenderer3D {
-    constructor(scene){ this.scene = scene; this.mesh = null; this.signature = ''; this.enabled = true; }
+    constructor(scene){ this.scene = scene; this.mesh = null; this.entries = new Map(); this.signature = ''; this.enabled = true; }
     update(connections){
       const signature = JSON.stringify(connections);
       if(signature === this.signature) return;
-      this.signature = signature; this.mesh?.dispose(); this.mesh = null;
+      this.signature = signature; this.disposeMeshes();
       if(!connections.length) return;
       const B = root.BABYLON;
-      this.mesh = B.MeshBuilder.CreateLineSystem('connections', { lines:connections.map(link => [
-        view3d.vector(view3d.graphToWorldPosition(link.fromPosition, 0.12)),
-        view3d.vector(view3d.graphToWorldPosition(link.toPosition, 0.12))
-      ]) }, this.scene);
-      this.mesh.color = B.Color3.FromHexString('#888e99'); this.mesh.isPickable = false;
-      this.mesh.setEnabled(this.enabled);
+      for(const link of connections){
+        const mesh = B.MeshBuilder.CreateLines('connection:' + link.id, { points:link.points.map(view3d.vector) }, this.scene);
+        mesh.color = B.Color3.FromHexString('#888e99'); mesh.intersectionThreshold = 0.15;
+        mesh.metadata = { connectionId:link.id }; mesh.setEnabled(this.enabled);
+        this.entries.set(link.id, mesh); this.mesh ||= mesh;
+      }
     }
-    setEnabled(enabled){ this.enabled = !!enabled; this.mesh?.setEnabled(this.enabled); }
-    dispose(){ this.mesh?.dispose(); this.mesh = null; }
+    setEnabled(enabled){ this.enabled = !!enabled; for(const mesh of this.entries.values()) mesh.setEnabled(this.enabled); }
+    disposeMeshes(){ for(const mesh of this.entries.values()) mesh.dispose(); this.entries.clear(); this.mesh = null; }
+    dispose(){ this.disposeMeshes(); }
   }
   view3d.ConnectionRenderer3D = ConnectionRenderer3D;
 })(window);

@@ -63,11 +63,11 @@ try {
   });
   await check('2D selection → highlight and 3D click → existing inspector', async () => {
     await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[1]], false));
-    await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.graph._nodes[1].id).mesh.renderOutline);
+    await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).mesh.renderOutline);
     await page.locator('[data-camera3d="top"]').click();
     await page.locator('[data-camera3d="fit"]').click();
     const target = await page.evaluate(() => {
-      const viewer = App.view3d.viewer, node = App.graph._nodes[0], mesh = viewer.nodes.entries.get(node.id).mesh;
+      const viewer = App.view3d.viewer, node = App.graph._nodes[0], mesh = viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(node.id).id).mesh;
       const engine = viewer.engine, camera = viewer.camera.camera;
       const point = BABYLON.Vector3.Project(mesh.getAbsolutePosition(), BABYLON.Matrix.Identity(), viewer.scene.getTransformMatrix(),
         camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
@@ -99,7 +99,7 @@ try {
     const after = await page.evaluate(() => App.getVisualizationState());
     assert.ok(after.time > before.time);
     assert.ok(after.works.some(work => { const old = before.works.find(row => row.id === work.id); return old && work.from === old.from && work.to === old.to && work.progress > old.progress; }));
-    assert.ok(after.nodes.some(node => node.state === 'PROCESS'));
+    await page.waitForFunction(() => App.getVisualizationState().nodes.some(node => node.state === 'PROCESS'));
     assert.ok(await page.evaluate(() => [...App.view3d.viewer.works.entries.values()].some(entry => BABYLON.Vector3.Distance(entry.previous, entry.target) > 0)));
     await runtime.stopSimulation();
     await page.waitForFunction(() => App.view3d.viewer.state.time === simNow() / 1000 && !App.view3d.viewer.state.running);
@@ -140,11 +140,12 @@ try {
       node.view3d = { height:1.7, rotation:35, scale:1.1 };
       App.graph._nodes[2].properties.view3d = { kind:'buffer', height:0.6 };
       const saved = App.serializeGraphDataForSave();
+      delete saved.extra.factory3d; // Exercise first-import migration of legacy attributes.
       const rootAttributes = saved.nodes.find(row => row.id === node.id).view3d;
       App.applyGraphData(saved, { source:'file', fitViewport:false });
       const restored = App.graph.getNodeById(node.id);
       return { rootAttributes, restored:restored.view3d,
-        buffer:App.getVisualizationState().nodes.find(row => row.id === App.graph._nodes[2].id).kind };
+        buffer:App.getVisualizationState().nodes.find(row => row.nodeId === App.graph._nodes[2].id).kind };
     });
     assert.deepEqual(result.restored, result.rootAttributes); assert.equal(result.buffer, 'buffer');
     await page.waitForTimeout(120);
@@ -167,14 +168,14 @@ try {
     await fs.writeFile(path.join(temporary, 'view3d-fixture.glb'), Buffer.concat([header, padded, binHeader, binary]));
     await page.evaluate(() => {
       FactSim3D.models.register('test-model', 'tmp/view3d-fixture.glb');
-      App.graph._nodes[1].properties.view3d = { model:'test-model' }; delete App.graph._nodes[1].view3d;
+      App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id, { model:'test-model' });
     });
-    await page.waitForFunction(() => !!App.view3d.viewer.nodes.entries.get(App.graph._nodes[1].id).model);
+    await page.waitForFunction(() => !!App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
     // Verify the imported model reaches a ready scene before testing disposal.
     // Removing it during parallel shader compilation can produce driver warnings.
     await page.waitForFunction(() => App.view3d.viewer.scene.isReady());
-    await page.evaluate(() => { delete App.graph._nodes[1].properties.view3d; });
-    await page.waitForFunction(() => !App.view3d.viewer.nodes.entries.get(App.graph._nodes[1].id).model);
+    await page.evaluate(() => { App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id, { model:'' }); });
+    await page.waitForFunction(() => !App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
   });
   await check('resize and mobile Graph / 3D / Run / Timeline navigation', async () => {
     await page.locator('#aiPanelClose').click();
@@ -205,9 +206,12 @@ try {
     for(const id of ['timelineTabChart','timelineTabProps','timelineTabInspector']) await page.locator('#' + id).click();
     await page.locator('#visualizationTabGraph').click();
     const original = await page.evaluate(() => App.graph._nodes[1].pos[0]);
+    const spatial = await page.evaluate(() => App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).position);
     await page.evaluate(() => { App.graph._nodes[1].pos[0] += 50; App.canvas.setDirty(true, true); });
     await page.locator('#visualizationTab3D').click();
-    await page.waitForFunction(x => App.view3d.viewer.state.nodes[1].position[0] === x + 50, original);
+    await page.waitForFunction(() => App.view3d.viewer.active);
+    assert.equal(await page.evaluate(() => App.graph._nodes[1].pos[0]), original + 50);
+    assert.deepEqual(await page.evaluate(() => App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).position), spatial);
   });
   await check('resource and browser console cleanliness', async () => {
     assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.resourceErrors, []); assert.deepEqual(report.consoleErrors, []);

@@ -32,9 +32,11 @@
         queueMicrotask(() => this.syncActivity(true));
       }, options);
       root.addEventListener('factsim:graph-applied', () => {
+        App.factoryLayout3D.getData(); this.editor?.suspend();
         if(this.viewer) this.viewer.graphKey = null;
         this.syncActivity(true);
       }, options);
+      root.addEventListener('factsim:factory3d-changed', () => this.syncActivity(true), options);
       document.addEventListener('visibilitychange', () => this.syncActivity(true), options);
       root.addEventListener('resize', () => this.resizeLayout(), options);
       root.addEventListener('pagehide', event => { if(event.persisted) this.hide(); else this.dispose(); }, options);
@@ -89,17 +91,19 @@
       const viewer = new view3d.Viewer3D(this.canvas, {
         getState:() => App.getVisualizationState(), shouldPause:() => this.shouldPause(),
         onSelect:(id, additive) => { App.visualization.selectNode(id, additive); this.syncActivity(true); },
-        onState:state => { this.status.textContent = `Time ${state.time.toFixed(2)} s · ${state.nodes.length} nodes · ${state.works.length} works`; }
+        onState:state => { this.status.textContent = `Time ${state.time.toFixed(2)} s · ${state.nodes.length} objects · ${state.works.length} works`; this.editor?.sync(); }
       });
       this.message.hidden = false; this.message.querySelector('p').textContent = 'Loading 3D viewer…';
       document.getElementById('view3dRetry').hidden = true;
       this.pending = viewer.initialize().then(() => {
         if(this.disposed){ viewer.dispose(); return null; }
         this.viewer = viewer; this.message.hidden = true;
+        this.editor = new view3d.FactoryEditor3D(viewer, App.factoryLayout3D);
         viewer.labels.setEnabled(document.getElementById('view3dLabels').checked);
         viewer.connections.setEnabled(document.getElementById('view3dConnections').checked);
         return viewer;
       }).catch(error => {
+        this.editor?.dispose(); this.editor = null; this.viewer = null;
         viewer.dispose();
         if(!this.disposed){
           this.message.hidden = false; this.message.querySelector('p').textContent = '3D Viewer could not be initialized. ' + error.message;
@@ -117,10 +121,11 @@
       if(!this.timer) this.timer = setInterval(() => this.syncActivity(), 120);
       this.resizeLayout(); this.viewer.resize(); this.syncActivity(true);
     }
-    hide(){ this.visible = false; clearInterval(this.timer); this.timer = null; this.viewer?.stop(); }
+    hide(){ this.visible = false; clearInterval(this.timer); this.timer = null; this.editor?.suspend(); this.viewer?.stop(); }
     syncActivity(force = false){
       if(!this.visible || !this.viewer || this.disposed) return;
       const paused = this.shouldPause();
+      this.editor?.sync();
       if(paused){
         this.viewer.stop();
         if(root.isSimRunning?.() && root.isFastestMode?.()) this.status.textContent = 'FASTEST · 3D rendering paused';
@@ -135,16 +140,17 @@
       if(!this.viewer) return;
       if(mode === 'top') this.viewer.camera.top();
       else if(mode === 'perspective') this.viewer.camera.perspective();
+      else if(mode === 'free') this.viewer.camera.free();
       else if(mode === 'focus'){
-        const id = App.visualization.getSelection()[0];
-        if(id === undefined || !this.viewer.focus(id)) App.showToast('Select a node to focus');
+        const id = this.editor?.selectedObjectId || App.visualization.getSelection()[0];
+        if(id === undefined || !this.viewer.focus(id)) App.showToast('Select an object to focus');
       }else this.viewer.fit();
-      document.querySelectorAll('[data-camera3d="top"], [data-camera3d="perspective"]').forEach(button => {
+      document.querySelectorAll('[data-camera3d="top"], [data-camera3d="perspective"], [data-camera3d="free"]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.camera3d === this.viewer.camera.mode));
       });
     }
     dispose(){
-      this.hide(); this.disposed = true; this.listeners.abort(); this.bodyObserver.disconnect(); this.layoutObserver.disconnect(); this.viewer?.dispose(); this.viewer = null;
+      this.hide(); this.disposed = true; this.listeners.abort(); this.bodyObserver.disconnect(); this.layoutObserver.disconnect(); this.editor?.dispose(); this.viewer?.dispose(); this.viewer = null;
     }
   }
   view3d.View3DController = View3DController;

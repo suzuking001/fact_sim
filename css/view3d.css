@@ -27,3 +27,21 @@ body.tablet-ui:not(.timeline-hidden) #view3dPanel { bottom:var(--timeline-height
 body.mobile-ui:not(.sidebar-hidden) #visualizationTabs, body.mobile-ui:not(.timeline-hidden) #visualizationTabs { display:none; }
 body.mobile-ui #mobileNav { grid-template-columns:repeat(6,minmax(0,1fr)); }
 @media (max-width:760px) { #view3dToolbar button { padding:4px 7px; } #view3dToolbar { gap:4px; } }
+#factory3dEditor { position:absolute; z-index:3; top:12px; right:12px; width:280px; max-width:calc(100% - 24px); max-height:calc(100% - 24px); overflow:auto; box-sizing:border-box; padding:12px; background:var(--ui-panel-translucent,white); border:1px solid var(--ui-border,#dfe0e5); border-radius:8px; box-shadow:var(--ui-shadow-sm); color:var(--ui-text,#202124); font:12px var(--ui-font,system-ui); }
+#factory3dEditor[hidden], #factory3dEditor [hidden] { display:none; }
+#factory3dEditor h3 { margin:0 0 10px; font-size:14px; display:flex; align-items:center; gap:8px; }
+#factory3dEditor h3 button:first-of-type { margin-left:auto; }
+#factory3dEditor button { min-height:28px; padding:4px 8px; font:inherit; border:1px solid var(--ui-border,#dfe0e5); border-radius:5px; color:inherit; background:var(--ui-panel,white); cursor:pointer; }
+#factory3dEditor button[aria-pressed="true"] { background:var(--ui-surface-selected,#e9eaee); border-color:var(--ui-info,#176a91); }
+#factory3dEditor button:disabled { opacity:0.45; cursor:default; }
+#factory3dEditor details { margin-top:12px; padding-top:8px; border-top:1px solid var(--ui-border,#dfe0e5); }
+#factory3dEditor summary { font-weight:600; cursor:pointer; margin-bottom:8px; }
+#factory3dEditor label { display:flex; flex-direction:column; gap:3px; margin:6px 0; }
+#factory3dEditor input, #factory3dEditor select { min-width:0; width:100%; box-sizing:border-box; border:1px solid var(--ui-border,#dfe0e5); border-radius:4px; padding:5px; font:inherit; background:var(--ui-panel,white); color:inherit; }
+#factory3dEditor fieldset { border:0; padding:0; margin:8px 0; }
+#factory3dEditor legend { padding:0; color:var(--ui-text-muted,#696d76); }
+.factory3d-vector, .factory3d-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.factory3d-options { grid-template-columns:1fr 1fr; }
+.factory3d-tools { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0; }
+.factory3d-hint { color:var(--ui-text-muted,#696d76); line-height:1.6; font-size:11px; }
+.factory3d-mode { display:flex; border-right:1px solid var(--ui-border,#dfe0e5); padding-right:6px; }

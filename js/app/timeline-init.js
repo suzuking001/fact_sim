@@ -435,6 +435,7 @@ function initTimeline(){
       resizeHandler: null
     };
     popoutStates[view] = state;
+    state.disconnectI18n = App.i18n?.observeDocument(doc);
 
     popup.addEventListener('beforeunload', ()=>{
       if(state.closing) return;
@@ -458,6 +459,7 @@ function initTimeline(){
   function closePopout(view, options){
     const state = popoutStates[view];
     if(!state) return false;
+    state.disconnectI18n?.();
     const opts = options || {};
     state.closing = true;
     try{

@@ -97,7 +97,7 @@
       ctx.save();ctx.translate(x,y);ctx.fillStyle=sensorPalette.chartFill;ctx.strokeStyle=sensorPalette.chartStroke;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(0,0,width,height,7*scale);ctx.fill();ctx.stroke();ctx.fillStyle=sensorPalette.metricValue;ctx.font=`bold ${10*scale}px sans-serif`;ctx.fillText(label,8*scale,12*scale);
       for(let i=0;i<=divisions;i++){const yy=plotTop+(i/divisions)*plotHeight;ctx.strokeStyle=sensorPalette.chartGrid;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(width,yy);ctx.stroke();ctx.fillStyle=sensorPalette.chartAxis;ctx.font=`${9*scale}px sans-serif`;ctx.fillText(format(maxValue*(1-i/divisions)),width+5*scale,Math.max(10*scale,yy+3*scale));}
       let points=0;series.forEach((entry,index)=>{const samples=entry.summary.history || [];if(!samples.length)return;ctx.strokeStyle=sensorColors[index%sensorColors.length];ctx.lineWidth=2;ctx.beginPath();samples.forEach((sample,sampleIndex)=>{const xx=((Number(sample.time) || 0)-minTime)/timeSpan*width,raw=Math.max(0,Number(value(sample)) || 0),yy=plotTop+plotHeight-(raw/maxValue)*Math.max(8,plotHeight-6)-3;if(sampleIndex===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);points++;});ctx.stroke();if(samples.length===1){const sample=samples[0],xx=((Number(sample.time) || 0)-minTime)/timeSpan*width,raw=Math.max(0,Number(value(sample)) || 0),yy=plotTop+plotHeight-(raw/maxValue)*Math.max(8,plotHeight-6)-3;ctx.fillStyle=sensorColors[index%sensorColors.length];ctx.beginPath();ctx.arc(xx,yy,2.5,0,Math.PI*2);ctx.fill();}});
-      if(!points){ctx.fillStyle=sensorPalette.chartEmpty;ctx.font=`${10*scale}px sans-serif`;ctx.fillText('No samples yet',8*scale,plotTop+16*scale);}ctx.restore();
+      if(!points){ctx.fillStyle=sensorPalette.chartEmpty;ctx.font=`${10*scale}px sans-serif`;ctx.fillText(App.i18n?.t('No samples yet') || 'No samples yet',8*scale,plotTop+16*scale);}ctx.restore();
     }
     _drawSensorCharts(ctx,series,options={}){
       const layout=this._sensorChartLayout(series.length,options);this._drawSensorLegend(ctx,series,layout);
@@ -106,7 +106,7 @@
       this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop+layout.chartHeight+layout.gap,width:chartWidth,height:layout.chartHeight,label:'Throughput (1h)',maxValue:Math.max(1,...tph),value:sample=>sample.throughputPerHour,format:formatTph});
       if(options.interactive){
         this.__sensorChartRect={x:10,y:layout.chartTop,width:layout.width-20,height:layout.chartHeight*2+layout.gap};
-        ctx.save();ctx.fillStyle=sensorPalette.chartAxis;ctx.font='9px sans-serif';ctx.textAlign='right';ctx.fillText('Click to enlarge  ⛶',layout.width-14,layout.chartTop+12);ctx.restore();
+        ctx.save();ctx.fillStyle=sensorPalette.chartAxis;ctx.font='9px sans-serif';ctx.textAlign='right';ctx.fillText(App.i18n?.t('Click to enlarge  ⛶') || 'Click to enlarge  ⛶',layout.width-14,layout.chartTop+12);ctx.restore();
       }
       return layout;
     }

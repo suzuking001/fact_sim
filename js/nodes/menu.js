@@ -602,7 +602,7 @@ window.runNodeMutation = runNodeMutation;
     const menuItems = nodes.map((preset)=>({
       value: preset.kind,
       content: [
-        '<span class="factNodeMenuOption">',
+        `<span class="factNodeMenuOption" data-kind="${preset.kind}">`,
         typeof window.App?.nodeIconSvg === 'function'
           ? window.App.nodeIconSvg(preset.kind, { className:'factNodeTypeIcon' })
           : '',

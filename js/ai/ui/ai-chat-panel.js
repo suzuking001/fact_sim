@@ -207,7 +207,7 @@
     const composer=$('aiChatInput').closest('.aiComposer');
     composer.addEventListener('dragover',event=>{if(Array.from(event.dataTransfer?.types || []).includes('Files'))event.preventDefault();});
     composer.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();addImages(event.dataTransfer.files);}});
-    syncProviderUi();appendMessage('assistant','FactSim AI is off until you load or connect a provider. Existing simulation features remain independent.');
+    syncProviderUi();const welcome=appendMessage('assistant','FactSim AI is off until you load or connect a provider. Existing simulation features remain independent.');welcome.setAttribute('data-i18n-ui','');
   }
   AI.initUI=init;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(typeof window==='undefined' ? globalThis : window);

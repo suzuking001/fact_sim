@@ -1104,7 +1104,8 @@ function _drawCompactLinesInsideNode(ctx, node, lines){
     const chipY = layout.boxY + 6;
     const chipHeight = 14;
     ctx.font = '700 8px Inter, ui-sans-serif, system-ui, sans-serif';
-    const stateWidth = Math.ceil(ctx.measureText(model.state).width) + 19;
+    const displayState = window.App?.i18n?.t(model.state) || model.state;
+    const stateWidth = Math.ceil(ctx.measureText(displayState).width) + 19;
     ctx.save();
     ctx.globalAlpha = 0.14;
     ctx.fillStyle = palette.accent;
@@ -1117,24 +1118,24 @@ function _drawCompactLinesInsideNode(ctx, node, lines){
     ctx.fill();
     ctx.fillStyle = palette.ink || overlay.text;
     ctx.textBaseline = 'middle';
-    ctx.fillText(model.state, contentX + 12, chipY + chipHeight * 0.5);
+    ctx.fillText(displayState, contentX + 12, chipY + chipHeight * 0.5);
 
     if(model.statusText){
       ctx.fillStyle = '#64748b';
       ctx.font = '600 8.5px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(_trimOverlayText(ctx, model.statusText, Math.max(36, layout.boxWidth - stateWidth - 28)), contentRight, chipY + chipHeight * 0.5);
+      ctx.fillText(_trimOverlayText(ctx, window.App?.i18n?.t(model.statusText) || model.statusText, Math.max(36, layout.boxWidth - stateWidth - 28)), contentRight, chipY + chipHeight * 0.5);
     }
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#172033';
     ctx.font = '650 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.textBaseline = 'top';
-    ctx.fillText(_trimOverlayText(ctx, model.primary, layout.textMaxWidth), contentX, layout.boxY + 24, layout.textMaxWidth);
+    ctx.fillText(_trimOverlayText(ctx, window.App?.i18n?.t(model.primary) || model.primary, layout.textMaxWidth), contentX, layout.boxY + 24, layout.textMaxWidth);
 
     ctx.fillStyle = '#667085';
     ctx.font = '8.5px Inter, ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(_trimOverlayText(ctx, model.secondary, layout.textMaxWidth), contentX, layout.boxY + 38, layout.textMaxWidth);
+    ctx.fillText(_trimOverlayText(ctx, window.App?.i18n?.t(model.secondary) || model.secondary, layout.textMaxWidth), contentX, layout.boxY + 38, layout.textMaxWidth);
 
     // The progress bar is a thin (2.5px) line: when zoomed out it renders
     // sub-pixel and unreadable, so skip drawing it to save canvas work. The
@@ -1287,7 +1288,7 @@ function _drawHoverDetailBox(ctx, node, lines, x, margin){
   const lowScale = scale < 0.78;
   const title = String(node?.title || node?.type || 'Node');
   const metaText = _nodeHoverMeta(node);
-  const stateText = _nodeHoverState(node);
+  const stateText = window.App?.i18n?.t(_nodeHoverState(node)) || _nodeHoverState(node);
   const cycleModel = _buildNodeHoverCycleModel(node);
   const runtimeRows = _buildNodeHoverRuntimeRows(lines).filter((row)=>{
     if(!cycleModel) return true;
@@ -1370,7 +1371,7 @@ function _drawHoverDetailBox(ctx, node, lines, x, margin){
       ctx.fillStyle = '#94a3b8';
       ctx.font = `800 ${9 * unit}px "SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
       ctx.textBaseline = 'top';
-      ctx.fillText(label, contentX, yy, sectionWidth);
+      ctx.fillText(window.App?.i18n?.t(label) || label, contentX, yy, sectionWidth);
       yy += sectionLabelHeight;
     };
 
@@ -1385,7 +1386,7 @@ function _drawHoverDetailBox(ctx, node, lines, x, margin){
       for(const row of runtimeRows){
         ctx.fillStyle = '#64748b';
         ctx.font = `${10 * unit}px "SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
-        ctx.fillText(_trimOverlayText(ctx, row.label, 92 * unit), contentX, yy + (2 * unit), 92 * unit);
+        ctx.fillText(_trimOverlayText(ctx, window.App?.i18n?.t(row.label) || row.label, 92 * unit), contentX, yy + (2 * unit), 92 * unit);
         ctx.fillStyle = '#334155';
         ctx.font = `600 ${10.5 * unit}px "SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
         ctx.fillText(_trimOverlayText(ctx, row.value, sectionWidth - (98 * unit)), contentX + (98 * unit), yy + (2 * unit), sectionWidth - (98 * unit));
@@ -1440,9 +1441,9 @@ function _drawHoverDetailBox(ctx, node, lines, x, margin){
     ctx.fillStyle = '#94a3b8';
     ctx.font = `${9.5 * unit}px "SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('Current values · Read only', contentX, footerY + footerHeight * 0.5, 160 * unit);
+    ctx.fillText(window.App?.i18n?.t('Current values · Read only') || 'Current values · Read only', contentX, footerY + footerHeight * 0.5, 160 * unit);
 
-    const actionLabel = 'Open Details';
+    const actionLabel = window.App?.i18n?.t('Open Details') || 'Open Details';
     ctx.font = `600 ${9.5 * unit}px "SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
     const actionWidth = Math.ceil(ctx.measureText(actionLabel).width) + (18 * unit);
     const actionHeight = 20 * unit;

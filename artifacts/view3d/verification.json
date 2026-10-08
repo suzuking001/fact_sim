@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-03T14:41:57.219Z",
+  "date": "2026-10-04T00:49:35.274Z",
   "checks": [
     {
       "name": "lazy Babylon load and empty Scene",
@@ -39,8 +39,8 @@
       "name": "live Work motion, node state and final snapshot",
       "ok": true,
       "detail": {
-        "fromTime": 0.008400000071525483,
-        "toTime": 0.25840000007152547,
+        "fromTime": 2.0073000000238417,
+        "toTime": 2.2573000000238417,
         "works": 2
       }
     },
@@ -48,8 +48,8 @@
       "name": "FASTEST stops snapshot / render and restores final state",
       "ok": true,
       "detail": {
-        "pausedFrames": 50,
-        "pausedSnapshots": 16
+        "pausedFrames": 276,
+        "pausedSnapshots": 80
       }
     },
     {
@@ -58,11 +58,11 @@
       "detail": {
         "switches": 8,
         "resources": {
-          "frames": 69,
-          "snapshots": 36,
-          "meshes": 13,
+          "frames": 295,
+          "snapshots": 100,
+          "meshes": 62,
           "textures": 4,
-          "materials": 12,
+          "materials": 19,
           "loops": 1
         }
       }
@@ -93,8 +93,8 @@
       "ok": true,
       "detail": {
         "width": 390,
-        "height": 555,
-        "aspect": 0.7027027027027027
+        "height": 544,
+        "aspect": 0.7169117647058824
       }
     },
     {

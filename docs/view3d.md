@@ -1,67 +1,88 @@
-# FactSim 3D Viewer
+﻿# FactSim 3D Factory World
 
-Graph領域の **Graph / 3D** タブで表示を切り替えます。Runと下部のTimeline / Nodes / Detailsは従来どおり使えます。スマートフォンでは下部ナビにも3Dがあります。
+Graph / 3D タブで切り替えます。Simulation Coreの状態・Entity ID・進捗を読み取り、独立した工場配置と搬送経路に表示します。Equipmentは多関節ロボット、Transport RouteはAGVを既定のアニメーションにします。GLB AnimationGroupの制御やConveyor / Machine専用アニメーションは今後の拡張対象です。
 
-- ドラッグ：回転、ホイール／ピンチ：ズーム、右ドラッグ：パン。
-- Perspective / Top：透視投影／真上からの平行投影。Fit：全設備、Focus selected：選択設備に合わせる。
-- Labels / Connections：ラベルと接続の表示切替。
-- 設備をクリックするとGraph・Nodes・Details・Timelineの選択を同期します。Ctrl / Cmdで追加選択できます。
+## 操作
 
-## 構成
+- **VIEW / PLAY**：設備の選択とカメラ操作。Run中はPLAYとなり配置編集を禁止します。Stop後にEDITへ切り替えられます。
+- **EDIT**：左クリックで選択、左ドラッグで地面上を移動。Move / Rotate / ScaleでBabylon Gizmoを切り替えます。数値入力ではXYZの位置・角度・倍率をまとめて適用できます。
+- 右ドラッグ：カメラ回転。ホイール：ズーム。WASD：地面に沿ったカメラ移動、Shift：高速。Orbit / Free / Topを選択できます。Freeの右ドラッグはMouse Lookです。
+- Q / E：選択物をY軸回転。F：選択物にフォーカス。Esc：ドラッグ・配置・経路点追加をキャンセル。
+- GridはOff / 0.1 / 0.25 / 0.5 / 1 m、AngleはFree / 15 / 30 / 45 / 90°。
+- Ctrl / Cmd+D：関連付けを持たない設備コピー。Delete：3D設備または選択経路点だけを削除。Graph Nodeは残ります。
+- Ctrl / Cmd+Z、Ctrl / Cmd+Y（またはShift+Z）：3D配置のUndo / Redo。移動・回転・倍率・作成・削除・複製・モデル変更・Binding・Port・Routeを独立して履歴管理します。
+- Labels / Connections：表示切替。Fit：全設備。Graphとの選択同期はbound設備に対して行います。VIEWでCtrl / Cmdクリックは追加選択です。
 
-`Simulation Core → VisualizationAdapter → plain VisualizationState → Viewer3D`
+Equipment Libraryでカテゴリから設備やWall / Fence / Table / Columnを選び、**Place on ground → 地面をクリック**で配置します。半透明のプレビューがスナップ位置に追従します。配置物は`nodeId:null`の装飾で、Bind to nodeから既存Nodeに関連付けられます。同じNodeに複数の設備はBindingせず、再Binding時には以前の設備を装飾に戻します。Existing node → Create / select 3D objectは既存の関連設備を選択し、削除済みなら再作成します。
 
-`js/visualization/VisualizationAdapter.js`だけがグラフと既存の`WorkLinkAnimator.sample()`を読みます。状態色は2Dと同じ`_getNodeStatePalette()`のaccentです。選択の正本は`App.canvas.selected_nodes`で、3D専用の選択モデルは作りません。
+## 標準アニメーション
 
-`js/view3d/`はScene / Camera / Node / Connection / Work / Label / Modelの責務に分かれています。CoreにBabylon依存はなく、3Dはシミュレーションを実行しません。Viewerへ過去のplain snapshotを渡す入口もあるため、Replayは別Adapterとして拡張できます。
+Machine / Equipment / Generic / Robot / Robot Cell / Welding / Inspection / Pressは、6関節のprimitiveロボットを既定表示します。旧Projectの空のanimationも移行します。Source / Sink / Bufferや建築物は対象外です。EDITのEquipment animationでMulti-joint robot / Noneを選べます。登録GLBが読み込まれた設備では、そのモデルを表示します。
 
-```javascript
-const snapshot = App.getVisualizationState();
-// schemaVersion, time (seconds), running, fastest, selectedNodeIds,
-// nodes, connections, works (id, from, to, progress, fromPosition, toPosition)
-App.view3d.setView('3d');
-App.visualization.selectNode(2);
-App.view3d.setCamera('fit');
-App.view3d.viewer.update(snapshot); // Replay等はgetState供給元も切り替える
-```
+処理中のWorkは実際の処理進捗に同期してInput → 加工位置 → Outputへ移り、届く位置ではロボットのToolにAttachします。状態はLOAD / PROCESS / UNLOAD、近接する搬入WorkにはAPPROACH、搬出にはRETURNで反応します。停止中やIDLEでは動作をループしません。台座の表示灯は設備状態の共有パレットを使います。
 
-座標変換は`CoordinateConverter.js`に集約しています。Graph X→world X、Graph Y→world Z、100 graph pixels→1 world unitです。ノードの2D矩形中心を設備中心とし、接続は既存ポート位置を使います。
+RouteのTransportはAGVが既定です。Workと同じ折れ線上を移動し、向きを経路に合わせ、WorkをloadAnchorにAttachします。車体は床面を走り、リフトがWorkの高さに追従します。AGV / Carrier / Conveyorとして配置した設備の処理時間は搬送進捗として表示し、通常Equipmentの処理時間は設備内の加工に使います。Coreで瞬時に移るWorkはAGVも搬送先へ即時同期します。独自の移動時間や車両能力をCoreに追加しません。
 
-## optional属性と互換性
+WorkがないRouteには待機AGVを表示します。TransportをWork onlyにするとAGV表示を無効化できます。設定は`objects.animation.type`（robot / none）と`routes.transport`（agv / direct）に保存し、明示したNone / Work onlyを保持します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。ResetではWorkのAttachと車両状態を整理します。
 
-3D属性のない既存データは自動的にprimitive表示します。通常は保存互換性のある`properties.view3d`に指定します。Basic Nodeではトップレベルの`view3d`も保存・読込できます。
+## PortとRoute
+
+Local portsには設備原点からのXYZを保存します。`input` / `output`は既定値、Logical Port ID（例：`input-1` / `output-1`）は特定ポートを上書きします。位置はLocal Scale → Rotation → World Positionの順に変換します。Rotationは度数、BabylonのYaw / Pitch / Rollに対応します。
+
+Physical routeからConnectionを選び、**Add point → 地面をクリック**で中間点を追加します。オレンジの点をドラッグするか、World positionのXYZで編集できます。Delete pointは選択点、Straightは中間点すべてを削除します。地面での追加・ドラッグは高さを保ち、高さは数値入力で調整します。
+
+経路端点は常に送出設備OUTと受入設備INです。中間点はworld座標で保存し、設備を動かしても中間点は動きません。Workは既存`WorkLinkAnimator.sample()`のEntity IDとLogical Connectionの進捗を使い、折れ線の長さに沿って移動します。描画補間も同じ折れ線上で行い、角を直線でショートカットしません。待機Workは関連設備の送出Portを使います。3D設備が削除されたNodeやBindingのないNodeのWorkは3Dから省略され、シミュレーションは従来どおり進みます。
+
+## 保存と互換性
+
+既存FactSim Project形式を保ち、LiteGraphの`extra.factory3d`に保存します。
 
 ```json
 {
-  "properties": {
-    "view3d": { "height": 1.2, "rotation": 45, "scale": 1, "model": "robot", "kind": "equipment" }
+  "extra": {
+    "factory3d": {
+      "schemaVersion": 1,
+      "objects": [{
+        "id": "node:42", "nodeId": 42, "name": "Robot Cell",
+        "equipmentType": "robotCell", "model": "",
+        "position": {"x": 10, "y": 0, "z": 5},
+        "rotation": {"x": 0, "y": 90, "z": 0},
+        "scale": {"x": 1, "y": 1, "z": 1},
+        "dimensions": {"x": 3, "y": 1.8, "z": 2},
+        "ports": {"input": {"x": -1.2, "y": 0.8, "z": 0}, "output": {"x": 1.2, "y": 0.8, "z": 0}},
+        "animation": {"type": "robot"}
+      }],
+      "routes": [{"connectionId": 25, "transport": "agv", "points": [{"x": 5, "y": 0.8, "z": 8}]}],
+      "settings": {"snap": 0.25, "rotationSnap": 15},
+      "suppressedNodeIds": [], "nextId": 1
+    }
   }
 }
 ```
 
-`height`はworld単位の設備高さ、`rotation`はworld Y軸周りの度数、`scale`は全体倍率です。`kind`はequipment / source / sink / buffer / carrier / conveyor。role・名称から推定できない場合にも形状を指定できます。設備／Source／SinkはBox、Bufferは低いBox、Carrier／Conveyorは薄いBox、Workは小さいBoxです。
+旧Projectには各Nodeの初回だけGraph矩形中心から配置を生成します（100 graph pixels = 1 m、Graph Y → World Z）。旧`view3d` / `properties.view3d`のheight / rotation / scale / kind / modelも初回に移行します。それ以降の正本はFactoryLayout3Dで、Graph座標やサイズの編集は配置へ影響しません。削除された3D設備は`suppressedNodeIds`で自動再生成を防ぎます。Simulation ResetとGraphのUndo / Redoも現在の工場配置を保持します。
 
-ModelRegistry / ModelLoaderを通じてprimitiveをGLB / glTFに拡張できます。未登録モデルや読込失敗ではprimitiveを維持します。
+Model keyにはModelRegistryで登録したGLB / glTFを指定できます。未知のキー・読込失敗はprimitiveを維持します。モデルはm単位、設備原点・向きに合わせて用意します。GLB自体はProjectに同梱しません。File登録のモデルはページ再読込時に再登録が必要です。
 
 ```javascript
 FactSim3D.models.register('robot', 'assets/3d/robot.glb');
-// 将来のFile API UIでも、サーバーへの保存は不要
-FactSim3D.models.register('local-equipment', selectedGlbFile);
+App.factoryLayout3D.update('node:42', {model:'robot'});
+// またはFactSim3D.models.register('local-equipment', selectedGlbFile)
 ```
 
-モデルは作者がworld単位・原点・向きを合わせたものを想定します。モデル選択UI、自動サイズ正規化、保存ファイルへのGLB同梱はVer.1の対象外です。モデルにも選択と状態色を示すprimitive envelopeを残します。
+## 構成とLifecycle
 
-## 負荷とLifecycle
+`Simulation Core → VisualizationAdapter.getLogicalState() → SpatialBinding + FactoryLayout3D → plain VisualizationState → Viewer3D`
 
-- Babylon.js 9.29.0を`js/vendor/babylon/`に固定配置（Apache-2.0）。3D初回表示時だけ読み込み、glTF loaderはモデルを使う時だけ読みます。外部CDNやサーバー処理は不要です。
-- Snapshotは最大20回／秒、描画は独立したBabylon loop。Workは前後snapshot間を補間し、シミュレーション時間を進めません。同一形状のWorkにはinstancesを使います。
-- Graph表示、非表示のブラウザタブ、スマートフォンの他パネルでは3D render loopを停止。Graph表示時はsnapshot timerもありません。
-- FASTEST実行中はsnapshotとrenderを停止。120ms間隔の軽い状態確認で再開を検知し、停止後に最終状態を反映します。
-- Sceneは切替時に再利用。ResizeObserverで実際のcanvasサイズに追従し、dispose時にlistener / observer / timer / mesh / texture / material / engineを解放します。
-- WebGLまたはリソース読込の失敗は3Dパネルに閉じ込め、RetryまたはGraphへの復帰ができます。
+- FactoryLayout3D：永続配置、Binding、Port / Route、独立Undo / Redo。BabylonやSimulation Entityを保持しません。
+- VisualizationAdapter：Logical ID・状態・共有パレット・既存Work進捗を読みます。Graph座標はLogical Snapshotに含めません。
+- SpatialBinding：設備TransformとLocal Portからworld位置を求め、Logical進捗をPhysical Routeに関連付けます。
+- EquipmentAnimationController / RobotAnimator / AGVAnimator：モデル、関節、loadAnchor、WorkのAttach / Detachを管理します。NodeRenderer3Dは設備Transformと表示を担当します。
+- FactoryEditor3D / FactoryEditorUI / RouteEditor3D：入力、ライブラリ・数値フォーム、経路ハンドル。編集時にCoreへ変更を加えません。
+- Viewer3D：Scene / Camera / Node / Connection / Work / Label / Modelの責務を分離。描画snapshotは最大20回/秒。schemaVersion 2の`nodes`は設備、`logicalNodes`はLogical Node、`works`はworld `position`とLogical進捗です。
 
-WebGPUは`Viewer3D`の`engineFactory`拡張点、Layout Imageは`SceneManager.setGroundTexture()`拡張点を用意しています。Ver.1はWebGLです。Timeline Replay、AGV専用形状、Layout texture UI、5000 Work規模のthin instancesは今後の拡張です。
+Babylon.js 9.29.0はローカル固定配信し初回3D表示時に読みます。glTF loaderもモデル使用時だけ読みます。Graph表示・非表示タブ・FASTESTではrender loopを停止し、再開時に最新の状態へ同期します。Sceneは切替時に再利用します。dispose時に入力listener、observer、Gizmo、route handle、timer、mesh、material、engineを解放します。WebGPUはengineFactory、床画像はSceneManager.setGroundTextureが拡張点です。
 
 ## 検証
 
-`mcp/`で`npm run check`と`npm run build`後、`node scripts/test-view3d.mjs`を実行します。静的HTTP配信の実ブラウザで表示・Work移動・選択・タブ切替・FASTEST・サイズ変更・旧データ・optional属性の保存互換・エラー復帰を確認し、結果は`artifacts/view3d/`、確認画像は`tmp/`に保存します。
+変更したJSの`node --check`、`mcp/`で`npm run check`と`npm run build`後、`node scripts/test-view3d.mjs`と`node scripts/test-factory-world.mjs`を実行します。前者は既存ビュー・選択・GLB・モバイル・負荷停止・エラー回復、後者は独立座標・実マウス編集・カメラ・履歴・Binding・Transform・Port・Route・Work移動・保存・Reset・PLAY保護を実ブラウザで確認します。`node scripts/test-equipment-animation.mjs`は既定設定の移行、ロボットの関節・処理同期・Work追従、AGVの経路・向き・荷台追従、実Core同期、停止・FASTEST・Reset・保存を確認します。結果は`artifacts/view3d/`と`artifacts/factory3d/`、確認画像は`tmp/`です。Engine Test quickはdt / event / event-fast、全example、strict final parityで確認します。

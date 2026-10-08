@@ -55,10 +55,11 @@ function initLiteContextMenuStyler(){
   const pruneRedundantEntries = (menu)=>{
     if(!(menu instanceof HTMLElement)) return;
     const entries = Array.from(menu.querySelectorAll('.litemenu-entry'));
-    const hasEditGroupDialog = entries.some((entry)=> String(entry.textContent || '').trim() === 'Edit Group...');
+    const menuText = (entry)=> App.i18n ? App.i18n.originalText(entry).trim() : String(entry.textContent || '').trim();
+    const hasEditGroupDialog = entries.some((entry)=> menuText(entry) === 'Edit Group...');
     if(hasEditGroupDialog){
       entries.forEach((entry)=>{
-        const text = String(entry.textContent || '').trim();
+        const text = menuText(entry);
         if(text !== 'Edit Group') return;
         if(entry.classList.contains('has_submenu')){
           entry.remove();
@@ -79,7 +80,7 @@ function initLiteContextMenuStyler(){
 
   const applyEntryStyles = (entry)=>{
     if(!(entry instanceof HTMLElement)) return;
-    const text = String(entry.textContent || '').trim();
+    const text = App.i18n ? App.i18n.originalText(entry).trim() : String(entry.textContent || '').trim();
     const theme = MENU_PALETTE;
     entry.style.setProperty('background', 'transparent', 'important');
     entry.style.setProperty('background-color', 'transparent', 'important');

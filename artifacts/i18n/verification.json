@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Japanese default, static text and accessible labels",
+    "Switching preserves graph, names, input and option values",
+    "New dialogs, status updates, raw data and reversible translations",
+    "English preference persists after runtime reload",
+    "Flow details and authored Entity names",
+    "Details popout responds to language changes",
+    "Switch while running preserves simulation state",
+    "Native confirmation uses current language and keeps its return value",
+    "Language controls fit the sidebar in both languages",
+    "Factory 3D editor labels switch without changing its control values",
+    "No-storage environments use browser language and can switch",
+    "Browser language order, fallback and saved manual overrides"
+  ],
+  "pageErrors": [],
+  "browserLanguageCases": 11
+}

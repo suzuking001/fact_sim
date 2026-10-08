@@ -1093,9 +1093,9 @@
       ctx.fillStyle = palette.axisText;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.fillText('Node', 8, 10);
+      ctx.fillText(window.App?.i18n?.t('Node') || 'Node', 8, 10);
       ctx.textAlign = 'right';
-      ctx.fillText('Utilization', this.leftGutter - 8, 10);
+      ctx.fillText(window.App?.i18n?.t('Utilization') || 'Utilization', this.leftGutter - 8, 10);
       ctx.textAlign = 'left';
       for(let t = startSec; t <= this.offsetSec + this.windowSec + gridSec; t += gridSec){
         const x = this.leftGutter + (t - this.offsetSec) * scale;

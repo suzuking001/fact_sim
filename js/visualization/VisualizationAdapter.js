@@ -3,8 +3,6 @@
 (function(root){
   'use strict';
   const App = root.App = root.App || {};
-  const copy = value => JSON.parse(JSON.stringify(value));
-  const point = value => [Number(value?.[0]) || 0, Number(value?.[1]) || 0];
   class VisualizationAdapter {
     getStateColor(state){
       return root._getNodeStatePalette(state).accent;
@@ -23,44 +21,40 @@
       App.selectionInspector?.setNode?.(node);
       return true;
     }
-    getVisualizationState(){
+    getLogicalState(){
       const graph = App.graph;
       const timeMs = Number(root.simNow?.()) || 0;
       const nodes = (graph?._nodes || []).map(node => {
         const state = String(node._state ?? node._stateName ?? 'IDLE').toUpperCase();
-        const kind = node.properties?.view3d?.kind || node.view3d?.kind ||
-          (['source','sink','buffer','carrier','conveyor'].includes(node.properties?.role) ? node.properties.role :
-            /carrier|shuttle|conveyor/i.test(node.title + ' ' + node.type) ? 'carrier' :
-            /buffer/i.test(node.title + ' ' + node.type) ? 'buffer' : 'equipment');
-        return { id:node.id, name:String(node.title || node.type || node.id), kind,
-          position:point(node.pos), size:point(node.size), state, color:this.getStateColor(state),
-          view3d:copy(node.view3d || node.properties?.view3d || {}) };
+        return { id:node.id, name:String(node.title || node.type || node.id),
+          state, color:this.getStateColor(state) };
       });
       const connections = Object.values(graph?.links || {}).filter(Boolean).flatMap(link => {
         const from = graph.getNodeById(link.origin_id), to = graph.getNodeById(link.target_id);
         if(!from || !to) return [];
         return [{ id:link.id, from:from.id, to:to.id, kind:String(link.type || 'entity'),
-          fromPosition:point(from.getConnectionPos(false, link.origin_slot)),
-          toPosition:point(to.getConnectionPos(true, link.target_slot)) }];
+          fromSlot:link.origin_slot, toSlot:link.target_slot,
+          fromPortId:from.outputs?.[link.origin_slot]?.portId, toPortId:to.inputs?.[link.target_slot]?.portId }];
       });
       const links = new Map(connections.map(link => [String(link.id), link]));
       const works = (root.WorkLinkAnimator?.sample(graph, timeMs) || []).map(row => {
         const link = links.get(String(row.linkId));
         const node = graph.getNodeById(row.nodeId);
-        // Use exactly the same held-output rule as the 2D animation layer.
+        const processing = !row.signal && ['process','recovery'].includes(row.kind) && row.waitingOutputSlot === undefined;
         const held = row.stationary || row.waitingOutputSlot !== undefined || !link;
-        const heldPoint = held && App.canvas ? root.WorkLinkAnimator.position(App.canvas, row) : null;
-        const position = held && node ? point(heldPoint ||
-          [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]) : null;
+        const slot = row.waitingOutputSlot ?? node?._flowRuntime?.offers?.find(offer => offer.entity.instanceId === row.entityId)?.slot ?? 0;
         return { id:String(row.entityId), name:String(row.entity?.id || row.entityId), nodeId:row.nodeId,
           from:held ? row.nodeId : link.from, to:held ? row.nodeId : link.to,
-          fromPosition:held ? position : link.fromPosition, toPosition:held ? position : link.toPosition,
+          connectionId:held ? null : row.linkId, slot, portId:node?.outputs?.[slot]?.portId,
           progress:held ? 1 : Math.max(0, Math.min(1, Number(row.progress) || 0)),
+          operation:String(row.kind || 'held'), operationId:String(row.id || row.entityId), operationProgress:Math.max(0, Math.min(1, Number(row.progress) || 0)),
+          processing:!!processing, signal:!!row.signal,
           stationary:!!held, waiting:!!row.waiting };
-      }).filter(work => work.fromPosition && work.toPosition);
+      });
       return { schemaVersion:1, time:timeMs / 1000, running:!!root.isSimRunning?.(),
         fastest:!!root.isFastestMode?.(), selectedNodeIds:this.getSelection(), nodes, connections, works };
     }
+    getVisualizationState(){ return App.spatialBinding.bind(this.getLogicalState()); }
   }
   App.VisualizationAdapter = VisualizationAdapter;
   App.visualization = new VisualizationAdapter();

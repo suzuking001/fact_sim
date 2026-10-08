@@ -285,6 +285,7 @@ function installClipboardHandlers(c){
 
   window.addEventListener('keydown', (e)=>{
     if(isTextInputTarget(e.target)) return;
+    if(document.body.classList.contains('view3d-active')) return;
     if(e.key === 'Delete' || e.code === 'Delete'){
       const removed = deleteSelectedNodes();
       if(removed > 0){

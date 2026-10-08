@@ -39065,7 +39065,7 @@
     "ui": {
       "sidebarHidden": false,
       "timelineHidden": false,
-      "timelineView": "inspector",
+      "timelineView": "chart",
       "timelineHeight": 120
     }
   }
