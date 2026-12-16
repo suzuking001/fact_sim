@@ -6,8 +6,8 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261217camera"></script>
-  <script src="js/app/i18n.js?v=20261007b"></script>
+  <script src="js/app/i18n-translations.js?v=20261217shortcuts"></script>
+  <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
       try{
@@ -32,14 +32,14 @@
   <script src="js/nodes-config.js?v=20260226a"></script>
   <script src="config/node-definitions.js?v=20260920a"></script>
 
-  <link rel="stylesheet" href="css/app.css?v=20260920stopgroupsmenu" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261217sidebar" />
+  <link rel="stylesheet" href="css/app.css?v=20261217timeline" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261217icons" />
   <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
-  <link rel="stylesheet" href="css/ai-assistant.css?v=20261217sidebar" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261217sidebar" />
-  <link rel="stylesheet" href="css/view3d.css?v=20261217sidebar" />
+  <link rel="stylesheet" href="css/ai-assistant.css?v=20261217icons" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261217icons" />
+  <link rel="stylesheet" href="css/view3d.css?v=20261217shortcuts" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
 <body>
@@ -215,9 +215,9 @@
       <label class="languagePicker sidebarLanguagePicker"><span>Language</span><select id="workspaceLanguageSelect" data-language-select aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
     </div>
   <div id="workspaceTabs" role="tablist" aria-label="Workspace menu">
-    <button id="visualizationTabGraph" type="button" role="tab" aria-selected="true" aria-controls="workspaceNodePanel" data-workspace-tab="graph" data-i18n-ignore lang="en">Graph</button>
-    <button id="visualizationTab3D" type="button" role="tab" aria-selected="false" aria-controls="workspace3DMenu" tabindex="-1" data-workspace-tab="3d">3D</button>
-    <button id="workspaceTabAI" type="button" role="tab" aria-selected="false" aria-controls="aiPanel" tabindex="-1" data-workspace-tab="ai">AI</button>
+    <button id="visualizationTabGraph" type="button" role="tab" aria-selected="true" aria-controls="workspaceNodePanel" data-workspace-tab="graph" data-workspace-icon="flow" data-i18n-ignore lang="en">Graph</button>
+    <button id="visualizationTab3D" type="button" role="tab" aria-selected="false" aria-controls="workspace3DMenu" tabindex="-1" data-workspace-tab="3d" data-workspace-icon="cube">3D</button>
+    <button id="workspaceTabAI" type="button" role="tab" aria-selected="false" aria-controls="aiPanel" tabindex="-1" data-workspace-tab="ai" data-workspace-icon="bot">AI</button>
   </div>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
     <div id="controls">
@@ -260,6 +260,7 @@
         </div>
       </div>
       <button id="btnAddNode">Place Node</button>
+      <button id="btnOpenNodeList" type="button">Show Node List</button>
       <details class="panelDetails nodeDefinitionDetails">
         <summary>Developer menu</summary>
         <div class="nodeDefinitionActions">
@@ -461,17 +462,25 @@
     </div>
   </section>
   <section id="workspace3DMenu" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTab3D" hidden>
-    <div class="workspaceCard view3dOptions">
+    <div class="workspaceSection view3dOptions" data-workspace-icon="view">
       <label><input id="view3dLabels" type="checkbox" checked> Labels</label>
       <label><input id="view3dConnections" type="checkbox" checked> Connections</label>
     </div>
-    <div id="factory3dEditorHost" class="workspaceCard"></div>
+    <div id="factory3dEditorHost" class="workspaceSection"></div>
+    <details class="workspaceSection">
+      <summary class="workspaceSectionHeading" data-workspace-icon="mouse">Mouse Controls</summary>
+      <ul id="view3dMouseHelp">
+        <li><span>Rotate</span> <kbd>Middle drag</kbd></li>
+        <li><span>Pan</span> <kbd>Shift + middle drag</kbd> <span>or</span> <kbd>Middle + right drag</kbd></li>
+        <li><span>Zoom</span> <kbd>Mouse wheel</kbd></li>
+      </ul>
+    </details>
   </section>
   <section id="aiPanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="workspaceTabAI" data-provider="webllm" hidden>
-    <div class="workspaceCard aiProviderCard">
+    <div class="workspaceSection aiProviderSection">
       <div class="aiPanelHeader"><span id="aiProviderStatus" role="status" data-state="idle">Not connected</span></div>
       <details class="aiSettings" open>
-        <summary class="workspaceCardHeading">Provider &amp; model</summary>
+        <summary class="workspaceSectionHeading" data-workspace-icon="server">Provider &amp; model</summary>
         <label>AI Provider<select id="aiProviderSelect"><option value="webllm">Browser AI (WebLLM)</option><option value="ollama">Ollama</option><option value="openai-compatible">OpenAI-compatible</option></select></label>
         <div data-ai-provider-fields="webllm">
           <label>Model<select id="aiModelSelect"></select></label>
@@ -480,7 +489,7 @@
           <label>Endpoint<input id="aiOllamaEndpoint" type="url" spellcheck="false"></label>
           <label>Installed models<select id="aiOllamaModels" disabled><option value="">Get Models to list installed models</option></select></label>
           <label>Thinking<select id="aiOllamaThinking"><option value="off">Fast · thinking off</option><option value="on">Detailed · thinking on</option></select></label>
-          <button id="aiOllamaRefresh" class="aiSecondaryButton" type="button">Get Models</button>
+          <button id="aiOllamaRefresh" type="button">Get Models</button>
         </div>
         <div data-ai-provider-fields="openai-compatible" hidden>
           <label>Base URL<input id="aiApiBaseUrl" type="url" placeholder="https://host.example/v1" spellcheck="false"></label>
@@ -490,49 +499,47 @@
         <p id="aiModelInfo" class="aiModelInfo"></p>
         <progress id="aiLoadProgress" max="100" value="0" hidden></progress>
         <span id="aiLoadProgressText" class="aiProgressText"></span>
-        <button id="aiConnectBtn" class="aiPrimaryButton" type="button">Load Model</button>
+        <button id="aiConnectBtn" type="button" data-workspace-icon="plug">Load Model</button>
         <label>Confirmation<select id="aiConfirmationPolicy"><option value="ask">Ask for model edits</option><option value="allow-safe">Allow safe edits</option></select></label>
         <details id="aiAdvancedSettings" class="aiAdvancedSettings">
-          <summary>詳細設定（応答時間・生成パラメータ）</summary>
+          <summary class="workspaceSectionHeading" data-workspace-icon="settings">詳細設定（応答時間・生成パラメータ）</summary>
           <p class="aiModelInfo">変更は保存され、次の送信から適用されます。再接続は不要です。</p>
           <div id="aiCommonGenerationFields"></div>
           <div id="aiOllamaGenerationFields" data-ai-provider-fields="ollama" hidden></div>
           <p id="aiGenerationSettingsStatus" class="aiModelInfo" role="status"></p>
-          <button id="aiResetGenerationSettings" class="aiSecondaryButton" type="button">生成パラメータを既定値に戻す</button>
+          <button id="aiResetGenerationSettings" type="button">生成パラメータを既定値に戻す</button>
         </details>
       </details>
     </div>
-    <div class="workspaceCard aiChatCard">
+    <div class="workspaceSection aiChatSection">
       <div id="aiChatMessages" class="aiChatMessages" aria-live="polite"></div>
       <div class="aiComposer">
         <div id="aiImagePreviews" class="aiImagePreviews" aria-label="添付画像" hidden></div>
         <textarea id="aiChatInput" rows="3" placeholder="Ask about this model or request a simulation…"></textarea>
         <small class="aiImageHint">画像を貼り付け（Ctrl+V）またはドロップできます。最大4枚・画像対応モデルが必要です。</small>
         <input id="aiImageFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-        <div class="aiComposerActions"><button id="aiClearBtn" type="button">Clear</button><button id="aiAttachBtn" type="button">画像添付</button><button id="aiStopBtn" type="button" disabled>Stop</button><button id="aiSendBtn" class="aiPrimaryButton" type="button">Send</button></div>
+        <div class="aiComposerActions">
+          <button id="aiClearBtn" type="button" data-workspace-icon="trash">Clear</button>
+          <button id="aiAttachBtn" type="button" data-workspace-icon="attach">画像添付</button>
+          <button id="aiStopBtn" type="button" data-workspace-icon="stop" disabled>Stop</button>
+          <button id="aiSendBtn" type="button" data-workspace-icon="send">Send</button>
+        </div>
       </div>
     </div>
   </section>
 </div>
   <div id="fastestModeOverlay" aria-hidden="true"></div>
   <div id="fastestModeNotice" aria-live="polite" role="status">FASTEST mode: Rendering disabled for maximum simulation speed.</div>
-  <canvas id="graph"></canvas>
+  <canvas id="graph" tabindex="0" aria-label="Graph" aria-describedby="workspaceViewShortcuts"></canvas>
   <section id="view3dPanel" aria-label="Factory 3D world" hidden>
-    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Use WASD to move the camera." aria-describedby="view3dMouseHelp"></canvas>
-    <div class="view3dFooter">
-      <ul id="view3dMouseHelp">
-        <li><span>Rotate</span> <kbd>Middle drag</kbd></li>
-        <li><span>Pan</span> <kbd>Shift + middle drag</kbd> <span>or</span> <kbd>Middle + right drag</kbd></li>
-        <li><span>Zoom</span> <kbd>Mouse wheel</kbd></li>
-        <li><span>Move</span> <kbd>WASD</kbd></li>
-      </ul>
-      <div id="view3dCameraControls" role="group" aria-label="3D camera">
-        <button type="button" data-camera3d="fit" title="Fit to Screen">Fit</button>
-        <button type="button" data-camera3d="focus" title="Focus selected">Focus</button>
-      </div>
-    </div>
+    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Use WASD to move the camera." aria-describedby="workspaceViewShortcuts"></canvas>
     <div id="view3dMessage" role="status"><p>Loading 3D viewer…</p><button id="view3dRetry" type="button" hidden>Retry</button></div>
   </section>
+  <ul id="workspaceViewShortcuts" aria-label="Canvas Shortcuts">
+    <li><kbd>F</kbd> <span>Focus</span></li>
+    <li><kbd>H</kbd> <span>Fit All</span></li>
+    <li class="view3dShortcut"><kbd>WASD</kbd> <span>Move</span></li>
+  </ul>
   <div id="stateLegend" aria-label="Simulation state colors" aria-hidden="true">
     <span class="stateLegendItem"><span class="stateLegendDot is-idle" aria-hidden="true"></span>IDLE</span>
     <span class="stateLegendItem"><span class="stateLegendDot is-process" aria-hidden="true"></span>PROCESS</span>
@@ -545,62 +552,51 @@
     <div id="timelineResizeHandle" aria-label="Resize timing chart"></div>
     <div id="timelineHeader">
       <div class="timelineHeaderLeft">
-        <span class="timelineTitle">Workspace</span>
-        <div class="timelineTabs" role="tablist" aria-label="Timeline dock tabs">
-          <button id="timelineTabChart" class="timelineTab is-active" role="tab" aria-selected="true">Timeline</button>
-          <button id="timelineTabProps" class="timelineTab" role="tab" aria-selected="false">Nodes</button>
-          <button id="timelineTabInspector" class="timelineTab" role="tab" aria-selected="false">Details</button>
-        </div>
+        <h2 class="timelineTitle">Timeline</h2>
       </div>
       <span id="timelineSelection" class="timelineSelection">Nothing selected</span>
-      <span id="timelinePropsMeta" class="timelinePropsMeta" aria-live="polite"></span>
       <div id="timelineChartActions" class="timelineActions">
         <button id="timelineAutoOrderBtn" class="timelineBtn">Reset Rows</button>
         <button id="timelineExportBtn" class="timelineBtn">Export CSV</button>
         <button id="timelineFollowBtn" class="timelineBtn">Follow: ON</button>
         <button id="timelineChartPopoutBtn" class="timelineBtn">Pop Out</button>
       </div>
-      <div id="timelinePropsActions" class="timelineActions">
-        <button id="nodePropsRefreshBtn" class="timelineBtn">Refresh</button>
-        <button id="timelinePropsPopoutBtn" class="timelineBtn">Pop Out</button>
+    </div>
+    <div id="timelineBody">
+      <div id="timelineChartPanel"><canvas id="timelineCanvas"></canvas></div>
+    </div>
+  </div>
+  <div id="workspacePopoutPanels" hidden>
+    <div id="nodePropsPanel" aria-label="Node browser">
+      <div class="nodePropsToolbar">
+        <input id="nodePropsFilter" type="text" placeholder="Search node, type, connection, or property..." aria-label="Filter nodes" />
+        <span id="nodePropsSummary">0 rows</span>
       </div>
-      <div id="timelineInspectorActions" class="timelineActions">
-        <button id="timelineInspectorPopoutBtn" class="timelineBtn">Pop Out</button>
+      <div class="nodePropsTableWrap">
+        <table id="nodePropsTable" aria-label="Node list">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Node</th>
+              <th>Type</th>
+              <th>Connected To</th>
+              <th>Property Summary</th>
+            </tr>
+          </thead>
+          <tbody id="nodePropsBody"></tbody>
+        </table>
       </div>
     </div>
-    <div id="timelineBody" class="view-chart">
-      <div id="timelineChartPanel"><canvas id="timelineCanvas"></canvas></div>
-      <div id="nodePropsPanel" aria-label="Node browser">
-        <div class="nodePropsToolbar">
-          <input id="nodePropsFilter" type="text" placeholder="Search node, type, connection, or property..." aria-label="Filter nodes" />
-          <span id="nodePropsSummary">0 rows</span>
-        </div>
-        <div class="nodePropsTableWrap">
-          <table id="nodePropsTable" aria-label="Node list">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Node</th>
-                <th>Type</th>
-                <th>Connected To</th>
-                <th>Property Summary</th>
-              </tr>
-            </thead>
-            <tbody id="nodePropsBody"></tbody>
-          </table>
-        </div>
+    <div id="selectionInspectorPanel" aria-label="Selection details">
+      <div class="nodeDetailsHeader" id="nodeDetailsHeader" hidden>
+        <label class="nodeDetailsHeaderLabel" for="nodeDetailsTitleInput">name:</label>
+        <input type="text" id="nodeDetailsTitleInput" class="nodeDetailsHeaderInput" aria-label="Node title" placeholder="name" autocomplete="off" spellcheck="false" />
+        <span class="nodeDetailsHeaderLabel">id:</span>
+        <span class="nodeDetailsHeaderId" id="nodeDetailsTitleId" aria-hidden="true"></span>
+        <span class="nodeDetailsHeaderLabel">flipIO:</span>
+        <button type="button" id="nodeDetailsFlipIO" class="nodeDetailsHeaderFlip" aria-label="Toggle flip IO" aria-pressed="false" disabled>normal</button>
       </div>
-      <div id="selectionInspectorPanel" aria-label="Selection details">
-        <div class="nodeDetailsHeader" id="nodeDetailsHeader" hidden>
-          <label class="nodeDetailsHeaderLabel" for="nodeDetailsTitleInput">name:</label>
-          <input type="text" id="nodeDetailsTitleInput" class="nodeDetailsHeaderInput" aria-label="Node title" placeholder="name" autocomplete="off" spellcheck="false" />
-          <span class="nodeDetailsHeaderLabel">id:</span>
-          <span class="nodeDetailsHeaderId" id="nodeDetailsTitleId" aria-hidden="true"></span>
-          <span class="nodeDetailsHeaderLabel">flipIO:</span>
-          <button type="button" id="nodeDetailsFlipIO" class="nodeDetailsHeaderFlip" aria-label="Toggle flip IO" aria-pressed="false" disabled>normal</button>
-        </div>
-        <div id="selectionInspectorContent" class="selectionInspectorContent"></div>
-      </div>
+      <div id="selectionInspectorContent" class="selectionInspectorContent"></div>
     </div>
   </div>
   <div id="timelineRevealHandle" aria-label="Drag up to show bottom panel"></div>
@@ -608,14 +604,11 @@
     <button class="mobileNavBtn is-active" data-mobile-panel="canvas" aria-pressed="true">Canvas</button>
     <button class="mobileNavBtn" data-mobile-panel="menu" aria-controls="sidebar" aria-pressed="false">Menu</button>
     <button class="mobileNavBtn" data-mobile-panel="timeline" aria-pressed="false">Timeline</button>
-    <button class="mobileNavBtn" data-mobile-panel="nodes" aria-pressed="false">Nodes</button>
-    <button class="mobileNavBtn" data-mobile-panel="details" aria-pressed="false">Details</button>
   </nav>
   <nav id="tabletActionBar" aria-label="Tablet workspace actions">
     <button class="tabletActionBtn" data-tablet-action="menu" aria-controls="sidebar" aria-pressed="false">Menu</button>
     <button class="tabletActionBtn" data-tablet-action="add-node" aria-pressed="false">Add Node</button>
     <button class="tabletActionBtn" data-tablet-action="timeline" aria-pressed="false">Timeline</button>
-    <button class="tabletActionBtn" data-tablet-action="details" aria-pressed="false">Details</button>
     <button class="tabletActionBtn" data-tablet-action="delete" aria-pressed="false">Delete</button>
   </nav>
   <!-- Script Editor Modal -->
@@ -885,7 +878,7 @@ SOFTWARE.
     <script src="js/nodes/work.js?v=20260914flow2"></script>
   <script src="js/nodes/entity_model.js?v=20260914flow2"></script>
   <script src="js/nodes/sigports.js"></script>
-    <script src="js/nodes/menu.js?v=20261007i18n"></script>
+    <script src="js/nodes/menu.js?v=20261217timeline"></script>
     <script src="js/nodes/ioflip.js?v=20260926flipio"></script>
     <script src="js/litegraph-fliplabels.js"></script>
     <script src="js/litegraph-node-title.js?v=20260921titleid"></script>
@@ -924,20 +917,20 @@ SOFTWARE.
   <script src="js/app/engine-test.js?v=20260929threeengines"></script>
   <script src="js/app/history.js?v=20261004world"></script>
   <script src="js/app/selection.js?v=20261004world"></script>
-  <script src="js/app/fit.js?v=20260919sourcefocus2"></script>
-  <script src="js/app/node-props-panel.js?v=20260914flow2"></script>
-  <script src="js/app/selection-inspector.js?v=20260926flowreveal"></script>
+  <script src="js/app/fit.js?v=20261217viewaction"></script>
+  <script src="js/app/node-props-panel.js?v=20261217timeline"></script>
+  <script src="js/app/selection-inspector.js?v=20261217timeline"></script>
   <script src="js/app/flow-status.js?v=20260926sensor"></script>
   <script src="js/app/flow-view.js?v=20260927flowerrortext"></script>
   <script src="js/app/sensor-chart-ui.js?v=20261007i18n"></script>
   <script src="js/app/entity-ui.js?v=20260922nodeheader"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
-  <script src="js/app/timeline-init.js?v=20261007i18n"></script>
+  <script src="js/app/timeline-init.js?v=20261217timeline"></script>
   <script src="js/app/graph-init.js?v=20260914flow2"></script>
   <script src="js/app/examples.js?v=20260919folderstart"></script>
-  <script src="js/app/file-io.js?v=20261004dockview"></script>
-  <script src="js/app/workspace-ui.js?v=20261217tabs"></script>
-  <script src="js/app/ui.js?v=20261217tabs"></script>
+  <script src="js/app/file-io.js?v=20261217timeline"></script>
+  <script src="js/app/workspace-ui.js?v=20261217icons"></script>
+  <script src="js/app/ui.js?v=20261217timeline"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261004world"></script>
   <script src="js/view3d/FactoryLayout3D.js?v=20261212handoff"></script>
@@ -956,9 +949,9 @@ SOFTWARE.
   <script src="js/view3d/EquipmentAnimationController.js?v=20261212handoff"></script>
   <script src="js/view3d/Viewer3D.js?v=20261217camera"></script>
   <script src="js/view3d/RouteEditor3D.js?v=20261004world"></script>
-  <script src="js/view3d/FactoryEditorUI.js?v=20261217sidebar"></script>
-  <script src="js/view3d/FactoryEditor3D.js?v=20261212pivot"></script>
-  <script src="js/view3d/View3DController.js?v=20261217camera"></script>
+  <script src="js/view3d/FactoryEditorUI.js?v=20261217icons"></script>
+  <script src="js/view3d/FactoryEditor3D.js?v=20261217shortcuts"></script>
+  <script src="js/view3d/View3DController.js?v=20261217shortcuts"></script>
   <script src="js/ai/providers/ai-provider.js?v=20260927vision"></script>
   <script src="js/ai/generation-settings.js?v=20260928settings"></script>
   <script src="js/ai/models/model-registry.js?v=20260927models"></script>

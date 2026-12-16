@@ -18,7 +18,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({channel:'msedge',headless:true});
-const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'}),errors=[];
 page.on('pageerror',error=>errors.push(String(error)));
 try{
   await page.goto(`http://127.0.0.1:${server.address().port}?skipLanding=1`,{waitUntil:'domcontentloaded',timeout:20000});
@@ -40,11 +40,14 @@ try{
   assert.equal(await page.evaluate(()=>JSON.stringify(App.serializeGraphData())),graphBefore);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
 
-  await page.evaluate(()=>{const source=App.graph._nodes.find(node=>node.properties?.role==='source');App.selectionInspector.openNode(source,true,false,{tab:'Flow'});const panel=document.getElementById('selectionInspectorPanel');document.body.append(panel);panel.style.cssText='display:block;position:fixed;inset:0;overflow:auto;z-index:99999;background:white';});
-  await page.locator('#selectionInspectorPanel .flowNode[data-kind="sourceSequence"]').waitFor({state:'visible'});
-  assert.match(await page.locator('#selectionInspectorPanel').innerText(),/Source Sequence/);
-  assert.equal(await page.locator('#selectionInspectorPanel').getByLabel('Source interval seconds',{exact:true}).count(),1);
-  await page.evaluate(()=>{document.getElementById('selectionInspectorPanel').style.display='none';});
+  const opened=page.waitForEvent('popup');
+  await page.evaluate(()=>{const source=App.graph._nodes.find(node=>node.properties?.role==='source');App.selectionInspector.openNodeDetails(source,false);});
+  const details=await opened;
+  details.on('pageerror',error=>errors.push(String(error)));
+  await details.locator('#selectionInspectorPanel .flowNode[data-kind="sourceSequence"]').waitFor({state:'visible'});
+  assert.match(await details.locator('#selectionInspectorPanel').innerText(),/Source Sequence/);
+  assert.equal(await details.locator('#selectionInspectorPanel').getByLabel('Source interval seconds',{exact:true}).count(),1);
+  await details.close();
   graphBefore=await page.evaluate(()=>JSON.stringify(App.serializeGraphData()));
 
   await page.evaluate(()=>{const select=document.getElementById('nodeKindSelect');select.value='machine';select.dispatchEvent(new Event('change',{bubbles:true}));});

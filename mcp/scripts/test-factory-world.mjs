@@ -77,11 +77,13 @@ try {
   });
   await check('VIEW is read-only; 3D mouse help and NX-style camera gestures', async () => {
     const help = page.locator('#view3dMouseHelp');
+    const guide = page.locator('#workspace3DMenu details').filter({ has:help }).locator('summary');
+    await guide.click();
     assert.equal(await help.isVisible(),true);
-    assert.equal(await help.evaluate(element => getComputedStyle(element).pointerEvents),'none');
     const language = await page.evaluate(() => { const current = App.i18n.language; App.i18n.setLanguage('ja'); return current; });
     assert.match(await help.innerText(),/中ボタンドラッグ/);
     await page.evaluate(language => App.i18n.setLanguage(language),language);
+    await guide.click();
     await resetCamera();
     const before = await object(firstId), point = await project('object',firstId);
     await page.mouse.move(point.x,point.y); await page.mouse.down(); await page.mouse.move(point.x+35,point.y+20,{steps:6}); await page.mouse.up();
@@ -197,7 +199,7 @@ try {
     await press('Control+z'); assert.deepEqual((await object(firstId)).scale,before.scale); assert.equal((await object(firstId)).model,before.model);
     await press('Control+y'); assert.equal((await object(firstId)).model,'unregistered-model');
     await page.locator('[data-tool="move"]').click();
-    await page.locator('[data-camera3d="fit"]').click();
+    await page.evaluate(() => App.view3d.fit());
   });
   let decorationId;
   await check('library ghost placement, duplicate / delete and unique binding', async () => {
@@ -260,7 +262,7 @@ try {
       const store=App.factoryLayout3D, route=App.getVisualizationState().connections.find(row=>row.id===id), a=route.points[0], b=route.points.at(-1);
       store.setRoute(id,[{x:a.x,y:a.y,z:a.z+5},{x:b.x,y:b.y,z:a.z+5}]);
     },connectionId);
-    await page.locator('[data-camera3d="fit"]').click();
+    await page.evaluate(() => App.view3d.fit());
     assert.equal(await page.evaluate(()=>{
       const viewer=App.view3d.viewer; return viewer.state.connections.every(connection=>connection.points.every(point=>point.x>=viewer.bounds.minX && point.x<=viewer.bounds.maxX && point.z>=viewer.bounds.minZ && point.z<=viewer.bounds.maxZ));
     }),true);

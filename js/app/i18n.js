@@ -41,7 +41,7 @@
     [/^Cycle ([\d.]+) s$/, n=>`サイクル ${n} 秒`, /^サイクル ([\d.]+) 秒$/, n=>`Cycle ${n} s`],
     [/^(.*) Sensor performance$/, name=>`${name} センサーの測定結果`, /^(.*) センサーの測定結果$/, name=>`${name} Sensor performance`],
     [/^Node #(\d+) · live Cycle Time \/ TPH$/, n=>`ノード #${n} · CT / 時間当たり生産量`, /^ノード #(\d+) · CT \/ 時間当たり生産量$/, n=>`Node #${n} · live Cycle Time / TPH`],
-    [/^(Timeline|Nodes|Details) - FACT_SIM$/, title=>`${t(title)} - FACT_SIM`, /^(タイミングチャート|ノード|詳細) - FACT_SIM$/, title=>`${t(title)} - FACT_SIM`],
+    [/^(Timeline|Node list|Details) - FACT_SIM$/, title=>`${t(title)} - FACT_SIM`, /^(タイミングチャート|ノード一覧|詳細) - FACT_SIM$/, title=>`${t(title)} - FACT_SIM`],
     [/^(\d+) groups?$/, n=>`${n}グループ`, /^(\d+)グループ$/, n=>`${n} groups`],
     [/^capacity (\d+)$/, n=>`容量 ${n}`, /^容量 (\d+)$/, n=>`capacity ${n}`],
     [/^(.*) · (Running|Stopped|Ready)$/, (name,state)=>`${t(name)} · ${t(state)}`, /^(.*) · (実行中|停止中|準備完了)$/, (name,state)=>`${t(name)} · ${t(state)}`],

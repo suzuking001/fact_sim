@@ -812,8 +812,7 @@ if(btnBenchmark){
 (function(){
   const body = document.body;
   const nav = document.getElementById('mobileNav');
-  const dock = document.getElementById('timelineDock');
-  if(!nav || !dock) return;
+  if(!nav) return;
   const buttons = Array.from(nav.querySelectorAll('.mobileNavBtn[data-mobile-panel]'));
   const query = window.matchMedia('(max-width: 760px)');
   let activePanel = 'canvas';
@@ -822,22 +821,10 @@ if(btnBenchmark){
     : body.classList.contains('sidebar-hidden'));
   let desktopTimelineHidden = body.classList.contains('timeline-hidden');
 
-  const panelToDockView = (panel)=>{
-    if(panel === 'nodes') return 'props';
-    if(panel === 'details') return 'inspector';
-    return 'chart';
-  };
-
   const detectActivePanel = ()=>{
     if(!body.classList.contains('mobile-ui')) return activePanel;
     if(!body.classList.contains('sidebar-hidden')) return 'menu';
-    if(!body.classList.contains('timeline-hidden')){
-      const view = dock.dataset.view || 'chart';
-      if(view === 'props') return 'nodes';
-      if(view === 'inspector') return 'details';
-      return 'timeline';
-    }
-    return 'canvas';
+    return body.classList.contains('timeline-hidden') ? 'canvas' : 'timeline';
   };
 
   const syncButtons = ()=>{
@@ -851,22 +838,16 @@ if(btnBenchmark){
     });
   };
 
+  const setPanelVisibility = (panel)=>{
+    App.setSidebarHidden?.(panel !== 'menu', { persist:false, syncMobileUi:false });
+    App.setTimelineHidden?.(panel !== 'timeline', { toast:false });
+  };
+
   const schedulePanelEnforcement = (panel)=>{
     window.requestAnimationFrame(()=>{
       if(!body.classList.contains('mobile-ui')) return;
       if(activePanel !== panel) return;
-      if(panel === 'menu'){
-        if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-        if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
-      }else if(panel === 'canvas'){
-        if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-        if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-      }else{
-        const dockView = panelToDockView(panel);
-        if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-        if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView(dockView);
-        if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
-      }
+      setPanelVisibility(panel);
       syncButtons();
     });
   };
@@ -878,17 +859,7 @@ if(btnBenchmark){
       syncButtons();
       return;
     }
-    if(requestedPanel === 'menu'){
-      if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
-    }else if(requestedPanel === 'canvas'){
-      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-      if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-    }else{
-      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-      if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView(panelToDockView(requestedPanel));
-      if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
-    }
+    setPanelVisibility(requestedPanel);
     activePanel = requestedPanel;
     syncButtons();
     schedulePanelEnforcement(requestedPanel);
@@ -900,15 +871,6 @@ if(btnBenchmark){
 
   buttons.forEach((button)=>{
     button.addEventListener('click', ()=> applyMobilePanel(button.dataset.mobilePanel));
-  });
-
-  ['timelineTabChart', 'timelineTabProps', 'timelineTabInspector'].forEach((id)=>{
-    const button = document.getElementById(id);
-    if(!button) return;
-    button.addEventListener('click', ()=>{
-      if(!body.classList.contains('mobile-ui')) return;
-      syncButtons();
-    });
   });
 
   const updateMode = ()=>{
@@ -933,8 +895,6 @@ if(btnBenchmark){
 
   const bodyObserver = new MutationObserver(syncFromMutations);
   bodyObserver.observe(body, { attributes:true, attributeFilter:['class'] });
-  const dockObserver = new MutationObserver(syncFromMutations);
-  dockObserver.observe(dock, { attributes:true, attributeFilter:['data-view'] });
 
   if(typeof query.addEventListener === 'function'){
     query.addEventListener('change', updateMode);
@@ -1003,11 +963,6 @@ if(btnBenchmark){
       if(typeof App.showToast === 'function') App.showToast('Add Node is ready');
     }else if(activeAction === 'timeline'){
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-      if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView('chart');
-      if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
-    }else if(activeAction === 'details'){
-      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
-      if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView('inspector');
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
     }else if(activeAction === 'delete'){
       const removed = removeSelectedNodes();

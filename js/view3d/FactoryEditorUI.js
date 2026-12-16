@@ -7,8 +7,9 @@
       this.editor = editor; this.store = editor.store; this.listeners = new AbortController(); this.formSignature = '';
       this.editButton = document.createElement('button');
       this.editButton.type = 'button';
-      this.editButton.className = 'workspaceCardHeading';
+      this.editButton.className = 'workspaceSectionHeading';
       this.editButton.dataset.worldMode = 'edit';
+      this.editButton.dataset.workspaceIcon = 'layout';
       this.editButton.textContent = 'Edit Layout';
       this.editButton.setAttribute('aria-controls', 'factory3dEditor');
       this.panel = document.createElement('aside'); this.panel.id = 'factory3dEditor'; this.panel.hidden = true;
@@ -17,12 +18,12 @@
       this.panel.innerHTML = `
         <div class="factory3d-tools factory3d-toolbar"><button type="button" data-tool="move">Move</button><button type="button" data-tool="rotate">Rotate</button><button type="button" data-tool="scale">Scale</button><button type="button" data-action="undo" aria-label="Undo" title="Ctrl+Z">↶</button><button type="button" data-action="redo" aria-label="Redo" title="Ctrl+Y">↷</button></div>
         <div class="factory3d-options"><label>Grid (m)<select data-setting="snap"><option value="0">Off</option><option value="0.1">0.1</option><option value="0.25">0.25</option><option value="0.5">0.5</option><option value="1">1</option></select></label><label>Angle<select data-setting="rotationSnap"><option value="0">Free</option><option>15</option><option>30</option><option>45</option><option>90</option></select></label></div>
-        <details open><summary class="workspaceCardHeading">Equipment Library</summary>
+        <details open><summary class="workspaceSectionHeading" data-workspace-icon="folder">Equipment Library</summary>
           <label>Equipment<select data-field="library"></select></label><button type="button" data-action="place">Place on ground</button>
           <label>Existing node<select data-field="node"></select></label><button type="button" data-action="from-node">Create / select 3D object</button>
           <p class="factory3d-hint" data-placement-hint hidden>Click the ground to place · Esc to cancel</p>
         </details>
-        <details data-object-section open><summary class="workspaceCardHeading">Selected object</summary><p data-selection-label>Select equipment to edit.</p>
+        <details data-object-section open><summary class="workspaceSectionHeading" data-workspace-icon="target">Selected object</summary><p data-selection-label>Select equipment to edit.</p>
           <form data-object-form hidden>
             <label>Name<input data-field="name" maxlength="120"></label>
             <label>Equipment type<select data-field="equipmentType"></select></label>
@@ -34,17 +35,19 @@
           </form>
           <div class="factory3d-tools"><button type="button" data-action="duplicate">Duplicate</button><button type="button" data-action="delete">Delete 3D</button><button type="button" data-action="focus">Focus</button></div>
         </details>
-        <details data-port-section><summary class="workspaceCardHeading">Local ports</summary><form data-port-form>
+        <details data-port-section><summary class="workspaceSectionHeading" data-workspace-icon="plug">Local ports</summary><form data-port-form>
           <label>Port<select data-field="port"></select></label>${vectors('port','Local position (m)','0.1')}<button type="submit">Apply port</button>
         </form></details>
-        <details open><summary class="workspaceCardHeading">Physical route</summary><label>Connection<select data-field="connection"></select></label>
+        <details open><summary class="workspaceSectionHeading" data-workspace-icon="route">Physical route</summary><label>Connection<select data-field="connection"></select></label>
           <label>Transport<select data-field="transport"><option value="agv">AGV</option><option value="direct">Work only</option></select></label>
           <div class="factory3d-tools"><button type="button" data-action="add-point">Add point</button><button type="button" data-action="remove-point">Delete point</button><button type="button" data-action="straight">Straight</button></div>
           <p class="factory3d-hint" data-route-hint hidden>Click the ground to add a waypoint.</p>
           <form data-route-form hidden><label>Waypoint<select data-field="waypoint"></select></label>${vectors('waypoint','World position (m)','0.1')}<button type="submit">Apply point</button></form>
         </details>
         <p class="factory3d-hint">Drag with the left button to move equipment<br>WASD: camera · Shift: faster · Q/E: rotate<br>Ctrl+D: duplicate · Delete: 3D only · F: focus</p>`;
-      document.getElementById('factory3dEditorHost').append(this.editButton, this.panel);
+      const host = document.getElementById('factory3dEditorHost');
+      host.append(this.editButton, this.panel);
+      App.applyWorkspaceIcons?.(host);
       for(const name of ['library','equipmentType']) this.library(this.field(name));
       const options = { signal:this.listeners.signal };
       this.editButton.addEventListener('click', () => editor.setMode(editor.mode === 'edit' ? 'view' : 'edit'), options);

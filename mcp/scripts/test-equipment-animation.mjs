@@ -130,7 +130,7 @@ try{
     const after=await page.evaluate(id=>{const viewer=App.view3d.viewer;return {progress:viewer.works.entries.get(id)?.work.operationProgress,vehicles:viewer.animations.vehicles.size};},before.id);
     assert.ok(after.progress>before.progress);assert.equal(after.vehicles,0);
     await runtime.stopSimulation();await page.waitForFunction(()=>!App.view3d.viewer.state.running);
-    await page.locator('[data-camera3d="fit"]').click();
+    await page.evaluate(() => App.view3d.fit());
     await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot-agv.png')});return {before:before.progress,after:after.progress,vehicles:after.vehicles};
   });
   await check('real timed carrier mission moves AGV on the independent route',async()=>{

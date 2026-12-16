@@ -137,6 +137,15 @@ function _collectSelectedLayoutNodes(){
   return out;
 }
 
+App.focusGraphSelection = function(){
+  const nodes = _collectSelectedLayoutNodes();
+  if(!nodes.length){
+    App.showToast('Select an object to focus');
+    return;
+  }
+  fitToScreen({ silent:true, nodes });
+};
+
 function _captureNodePositions(nodes){
   const out = new Map();
   for(const node of nodes){

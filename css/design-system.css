@@ -93,51 +93,90 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
 :is(input,select,textarea):not([type="checkbox"]):not([type="range"]):not([type="file"]):invalid { border-color: var(--ui-danger); }
 :is(button,input,select,textarea):disabled { opacity: .45; cursor: not-allowed; }
 
-/* Navigation sections share one sidebar surface and use dividers for hierarchy. */
 #appRoot #sidebar {
-  gap: 0;
-  padding: var(--ui-space-2);
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  overflow: hidden;
   color: var(--ui-text);
   border-right: 1px solid var(--ui-border);
-  background: var(--ui-panel-translucent) !important;
+  background: var(--ui-surface) !important;
   box-shadow: none !important;
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
   font-family: var(--ui-font);
 }
-#appRoot #sidebar > #sidebarHeader,
-#appRoot #workspaceNodePanel > :is(#controls,#fileControls,#backgroundPanel,#entityTypesPanel,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel,#advancedPanel,#shortcutPanel) {
+#appRoot #sidebar .workspaceSection,
+#appRoot #sidebar #workspaceNodePanel > .sidebar-panel-collapsible {
+  box-sizing: border-box;
   flex-shrink: 0;
+  min-width: 0;
   margin: 0;
-  padding: var(--ui-space-3) var(--ui-space-2);
-  gap: var(--ui-space-2);
+  padding: 6px 0;
+  gap: 6px;
   border: 0;
-  border-bottom: 1px solid var(--ui-border);
   border-radius: 0;
-  background: var(--ui-panel-translucent-light) !important;
+  background: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none;
 }
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed { padding: var(--ui-space-2); background: transparent !important; }
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed:hover { background: var(--ui-panel-translucent-light) !important; }
-#appRoot #sidebarHeader { height: auto; min-height: 42px; padding: 2px var(--ui-space-2) var(--ui-space-2); margin: 0; }
+#appRoot #sidebar .workspaceSection + .workspaceSection,
+#appRoot #sidebar #workspaceNodePanel > .sidebar-panel-collapsible + .sidebar-panel-collapsible {
+  border-top: 1px solid var(--ui-border);
+}
+#appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading):hover { background: var(--ui-surface-hover); }
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible::before,
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible::after { content: none; }
+#appRoot #sidebarHeader {
+  flex: none;
+  height: auto;
+  min-height: 42px;
+  padding: 2px var(--ui-space-1) 0;
+  margin: 0;
+  border: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 #appRoot #sidebarHeader .appLogo { width: 30px; height: 30px; }
 #appRoot #sidebarHeader .appBrandText { font-size: 15px; letter-spacing: .06em; }
-#appRoot #sidebar .panelHeader { min-height: 26px; gap: var(--ui-space-2); color: var(--ui-text-secondary); font-size: var(--ui-menu-heading-size); font-weight: 700; letter-spacing: .01em; }
-#appRoot .workspacePanelIcon { width: 24px; height: 24px; flex-basis: 24px; border-radius: var(--ui-radius-sm); background: var(--ui-surface-hover); }
-#appRoot .workspacePanelIcon .workspaceIcon { width: 18px; height: 18px; }
+#appRoot .workspacePanelIcon { width: 16px; height: 16px; flex-basis: 16px; background: transparent; color: inherit; }
+#appRoot .workspacePanelIcon .workspaceIcon { width: 16px; height: 16px; }
 #appRoot #sidebar :is(.control-group,.field) { gap: var(--ui-space-1); }
 #appRoot #sidebar label { color: var(--ui-text-secondary); font-size: var(--ui-menu-font-size); }
 #appRoot #sidebar :is(input,select,textarea):not([type="checkbox"]):not([type="range"]):not([type="file"]) {
-  min-height: var(--ui-control-height); padding: 6px 9px; border: 1px solid var(--ui-border-strong);
+  box-sizing: border-box; min-width: 0; min-height: var(--ui-control-height); padding: 6px 9px; border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius-md); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-menu-font-size);
 }
 #appRoot #sidebar input[type="checkbox"] { width: 16px; height: 16px; min-height: 16px; accent-color: var(--ui-primary); }
 #appRoot #sidebar :is(input,select,textarea):focus-visible { border-color: var(--ui-text-secondary); box-shadow: none; }
 #appRoot #sidebar button { min-height: var(--ui-control-height); padding: 6px 10px; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-md); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-menu-font-size); box-shadow: none !important; }
 #appRoot #sidebar button:hover:not(:disabled) { background: var(--ui-surface-hover); border-color: var(--ui-border-strong); }
-#appRoot #sidebar :is(#btnAddNode,#btnAddGroup),
+#appRoot #sidebar .workspaceTabPanel button:where(:not(.nodeKindPickerOption)) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ui-control-height-sm);
+  border-color: var(--ui-border) !important;
+  border-radius: var(--ui-radius-sm) !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#appRoot #sidebar .workspaceTabPanel button:hover:not(:disabled) { background: var(--ui-surface-hover) !important; }
+#appRoot #sidebar .workspaceTabPanel button[aria-pressed="true"] {
+  border-color: var(--ui-text-secondary) !important;
+  background: var(--ui-surface-selected) !important;
+}
+#appRoot #sidebar .workspaceTabPanel button.workspaceSectionHeading {
+  width: 100%;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: start;
+  font-size: var(--ui-menu-font-size);
+  font-weight: 650;
+}
+#appRoot #sidebar :is(#btnAddNode,#btnAddGroup,#aiConnectBtn,#aiSendBtn),
 #appRoot #editorRunHud #btnStart[data-run-state="start"] { min-height: var(--ui-control-height); border-color: var(--ui-primary) !important; background: var(--ui-primary) !important; color: var(--ui-on-primary) !important; }
-#appRoot #sidebar :is(#btnAddNode,#btnAddGroup):hover:not(:disabled),
+#appRoot #sidebar :is(#btnAddNode,#btnAddGroup,#aiConnectBtn,#aiSendBtn):hover:not(:disabled),
 #appRoot #editorRunHud #btnStart[data-run-state="start"]:hover:not(:disabled) { background: var(--ui-primary-hover) !important; }
 #appRoot #sidebar .nodeKindPickerTrigger { min-height: var(--ui-control-height); padding: 4px 8px; }
 #appRoot :is(.nodeKindPickerValue,.nodeKindPickerOptionLabel) { font-size: var(--ui-menu-font-size); }
@@ -163,18 +202,14 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
 #appRoot #speedFactor { font-size: 12px; }
 body.sim-running #appRoot :is(#editorRunHud,#simTimeHud) { background: transparent !important; box-shadow: none !important; }
 
-/* Workspace tabs and dense tables. */
+/* Timeline and detail windows. */
 #appRoot #timelineDock { border-top: 1px solid var(--ui-border); background: var(--ui-panel-translucent); box-shadow: none; backdrop-filter: blur(2px); }
-#appRoot #timelineDock[data-view="props"] { min-height: min(240px, 40vh); }
-#appRoot #timelineDock[data-view="inspector"] { min-height: min(260px, 40vh); }
 #appRoot #timelineHeader { height: 42px; min-height: 42px; padding: 4px var(--ui-space-2); gap: var(--ui-space-2); border-bottom: 1px solid var(--ui-border); background: var(--ui-panel-translucent-light); }
-#appRoot #timelineHeader .timelineTabs,
+#appRoot #timelineHeader .timelineTitle { display: block; margin: 0; color: var(--ui-text); font-size: var(--ui-menu-heading-size); letter-spacing: normal; text-transform: none; }
 #selectionInspectorPanel .entityInspectorTabs { gap: 2px; padding: 2px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface-hover); }
-#appRoot #timelineHeader .timelineTab { min-height: var(--ui-control-height-sm); padding: 0 10px; border-radius: var(--ui-radius-sm); color: var(--ui-text-secondary); font-size: var(--ui-menu-font-size); }
-#appRoot #timelineHeader .timelineTab.is-active,
 #selectionInspectorPanel .entityInspectorTab.is-active { background: var(--ui-surface) !important; color: var(--ui-text) !important; box-shadow: var(--ui-shadow-sm) !important; }
 #appRoot #timelineHeader .timelineBtn { min-height: var(--ui-control-height-sm); padding: 0 8px; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
-#appRoot #timelineHeader :is(.timelineSelection,.timelinePropsMeta) { color: var(--ui-text-muted); font-size: 12px; }
+#appRoot #timelineHeader .timelineSelection { color: var(--ui-text-muted); font-size: 12px; }
 #appRoot :is(#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel) { background: var(--ui-panel-translucent-light); backdrop-filter: none; }
 body.sim-running #appRoot :is(#timelineDock,#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel) { background: var(--ui-panel-translucent-light) !important; box-shadow: none !important; }
 #nodePropsTable { font-size: 12px; }
@@ -247,24 +282,6 @@ body.sim-running #appRoot :is(#timelineDock,#timelineBody,#timelineChartPanel,#n
 .sensorChartButton.is-primary:hover { background: var(--ui-primary-hover); }
 .sensorChartModalCanvas { border-color: var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface); box-shadow: none; }
 
-#aiPanel { color: var(--ui-text); background: var(--ui-panel-translucent); border-color: var(--ui-border); font-family: var(--ui-font); }
-.aiPanelHeader, .aiComposer { border-color: var(--ui-border); background: var(--ui-surface); }
-.aiPanelHeader span, .aiModelInfo, .aiImageHint { color: var(--ui-text-muted); }
-.aiSettings { border-color: var(--ui-border); background: var(--ui-panel-translucent-light); }
-.aiSettings label { color: var(--ui-text-secondary); font-size: var(--ui-menu-font-size); }
-.aiSettings :is(input,select,textarea), .aiComposer textarea { border-color: var(--ui-border-strong); border-radius: var(--ui-radius-md); background: var(--ui-surface); color: var(--ui-text); }
-.aiSettings :is(input,select) { min-height: var(--ui-control-height); padding: 6px 9px; }
-.aiSettings button, .aiComposer button { min-height: var(--ui-control-height); border-color: var(--ui-border-strong); border-radius: var(--ui-radius-md); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-menu-font-size); }
-.aiSettings button:hover:not(:disabled), .aiComposer button:hover:not(:disabled) { background: var(--ui-surface-hover); }
-.aiSettings .aiPrimaryButton, .aiComposer .aiPrimaryButton { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-on-primary); }
-.aiSettings .aiPrimaryButton:hover:not(:disabled), .aiComposer .aiPrimaryButton:hover:not(:disabled) { background: var(--ui-primary-hover); }
-.aiChatMessages { background: var(--ui-panel-translucent-light); }
-.aiMessageBody { border-color: var(--ui-border); background: var(--ui-surface); }
-.aiMessage-user .aiMessageBody { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-on-primary); }
-.aiAdvancedSettings { border-color: var(--ui-border); }
-.aiAdvancedSettings input:invalid, .aiAdvancedSettings [data-state="error"], .aiPanelHeader span[data-state="error"] { color: var(--ui-danger); border-color: var(--ui-danger); }
-.aiPanelHeader span[data-state="ready"] { color: var(--ui-success); }
-
 /* The opening screen uses the same restrained palette while keeping its live graph preview. */
 body:not(.landing-hidden) #appRoot :is(#sidebar,#editorTopHud,#timelineDock,#mobileNav,#tabletActionBar) { visibility: hidden; }
 body:not(.landing-hidden) #landing { background: rgb(245 245 247 / 78%); }
@@ -304,12 +321,10 @@ body:not(.landing-hidden) .landingSection { border-color: var(--ui-border); bord
 }
 
 @media (max-width: 760px) {
-  #appRoot #sidebar { padding: var(--ui-space-2); background: rgb(250 250 252 / 92%) !important; }
-  #aiPanel { background: rgb(250 250 252 / 94%); }
+  #appRoot #sidebar { padding: var(--ui-space-2); }
   body.mobile-ui.sidebar-hidden #sidebar { visibility: hidden; }
   #appRoot #editorTopHud { max-width: calc(100vw - 16px); flex-wrap: wrap; }
   #appRoot #editorTopHud #simTimeHud { min-width: 0; }
   #appRoot #timelineHeader { min-height: var(--timeline-header); }
-  #appRoot #timelineHeader .timelineTab { padding-inline: 7px; }
   #selectionInspectorPanel .selectionInspectorLayout { grid-template-columns: 1fr; }
 }

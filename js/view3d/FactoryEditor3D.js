@@ -141,7 +141,6 @@
       if(!this.active() || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
       const key = event.key.toLowerCase(), modifier = event.ctrlKey || event.metaKey;
       if(['w','a','s','d','shift'].includes(key) && !modifier){ this.keys.add(key); event.preventDefault(); return; }
-      if(key === 'f'){ this.viewer.focus(this.selectedObjectId); event.preventDefault(); return; }
       if(key === 'escape'){ this.suspend(); this.sync(); event.preventDefault(); return; }
       if(!this.editable()) return;
       if(modifier && key === 'z') { event.shiftKey ? this.store.redo() : this.store.undo(); }

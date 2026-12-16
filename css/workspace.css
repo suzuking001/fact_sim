@@ -8,37 +8,6 @@
   --workspace-line: #e8e8eb;
   --workspace-menu-surface: rgba(255,255,255,.58);
   --workspace-menu-surface-strong: rgba(255,255,255,.7);
-  --workspace-menu-line: rgba(255,255,255,.62);
-}
-#appRoot #sidebar{
-  padding: 20px 16px;
-  gap: 6px;
-  overflow: hidden;
-  background: rgba(248,250,253,.88) !important;
-  border-right: 1px solid rgba(255,255,255,.66);
-  box-shadow: 14px 0 42px rgba(31,41,55,.07) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.16);
-  backdrop-filter: blur(22px) saturate(1.16);
-  font-family: var(--ui-font), 'Segoe UI', sans-serif;
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
-  #appRoot #sidebar{
-    background:
-      linear-gradient(180deg, rgba(250,252,255,.28), rgba(241,246,252,.1)),
-      rgba(255,255,255,.08) !important;
-  }
-}
-#appRoot #sidebarHeader{
-  flex-shrink: 0;
-  height: 66px;
-  min-height: 66px;
-  padding: 0 8px 16px;
-  margin-bottom: 8px;
-  border: 0;
-  border-bottom: 1px solid var(--workspace-line);
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
 }
 #appRoot #sidebarHeader .appBrandRow{ width:100%; gap:12px; justify-content:flex-start; }
 #appRoot #sidebarHeader .appLogo{
@@ -70,18 +39,22 @@
 }
 #workspaceTabs{
   display:grid;
-  grid-template-columns:2fr 1fr 1fr;
+  grid-template-columns:repeat(3,minmax(0,1fr));
   gap:2px;
   flex:none;
   border-bottom:1px solid var(--ui-border);
 }
 #appRoot #sidebar #workspaceTabs button{
-  min-height:38px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:34px;
   min-width:0;
   padding:4px 2px;
   border:0 !important;
   border-bottom:2px solid transparent !important;
-  border-radius:6px 6px 0 0 !important;
+  border-radius:0 !important;
   background:transparent !important;
   color:var(--ui-text-secondary) !important;
   font-size:13px;
@@ -89,7 +62,6 @@
 #appRoot #sidebar #workspaceTabs button:hover{ background:var(--ui-surface-hover) !important; }
 #appRoot #sidebar #workspaceTabs button[aria-selected="true"]{
   border-bottom-color:var(--ui-primary) !important;
-  background:var(--ui-surface-selected) !important;
   color:var(--ui-text) !important;
 }
 .workspaceTabPanel{
@@ -98,63 +70,76 @@
   flex:1;
   min-height:0;
   min-width:0;
-  gap:6px;
-  padding:4px 2px;
+  padding:0 2px 2px;
   overflow:auto;
   overscroll-behavior:contain;
 }
 .workspaceTabPanel[hidden]{ display:none; }
-#appRoot :where(#workspaceNodePanel) > :is(#controls, #addNodePanel, #entityTypesPanel, #addGroupPanel, #addSyncroGroupPanel, #backgroundPanel, #advancedPanel, #shortcutPanel, #fileControls){
-  flex-shrink:0;
-  padding:12px;
-  gap:14px;
-  border:1px solid var(--workspace-menu-line);
-  border-radius:18px;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.58), rgba(248,250,253,.4)) !important;
-  box-shadow:0 8px 24px rgba(31,41,55,.045), inset 0 1px 0 rgba(255,255,255,.72) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.08);
-  backdrop-filter: blur(14px) saturate(1.08);
+#appRoot{
+  --workspace-canvas-bottom:var(--timeline-height,260px);
+}
+#workspaceViewShortcuts{
+  position:fixed;
+  z-index:1380;
+  right:10px;
+  bottom:calc(var(--workspace-canvas-bottom) + 10px);
+  max-width:calc(100% - 20px);
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:4px 12px;
   margin:0;
+  padding:0;
+  list-style:none;
+  color:var(--ui-text);
+  font:12px/1.5 var(--ui-font);
+  pointer-events:none;
 }
-#appRoot #sidebar > div::before{ content:none; }
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed{
-  padding:9px 12px;
-  border-color:transparent;
-  background:transparent !important;
+#workspaceViewShortcuts li{ display:flex; align-items:baseline; gap:4px; }
+#workspaceViewShortcuts kbd, #view3dMouseHelp kbd{
+  padding:0 4px;
+  border:1px solid var(--ui-border);
+  border-radius:var(--ui-radius-xs);
+  background:var(--ui-surface);
+  font:inherit;
 }
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed:hover{
-  border-color:var(--workspace-menu-line);
-  background:rgba(255,255,255,.52) !important;
-}
-#appRoot #sidebar .panelHeader{
+body:not(.landing-hidden) #workspaceViewShortcuts,
+body:not(.view3d-active) #workspaceViewShortcuts .view3dShortcut,
+body.mobile-ui:is(:not(.sidebar-hidden),:not(.timeline-hidden)) #workspaceViewShortcuts{ display:none; }
+body.mobile-ui.sidebar-hidden.timeline-hidden #stateLegend{ bottom:calc(var(--workspace-canvas-bottom) + 52px); }
+#appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading){
   display:flex;
   justify-content:flex-start;
   align-items:center;
-  min-height:38px;
+  min-height:28px;
   margin:0;
   padding:0;
-  gap:12px;
-  font-size:17px;
+  gap:var(--ui-space-2);
+  font-size:var(--ui-menu-font-size);
+  font-weight:650;
   line-height:1.3;
   text-transform:none;
-  letter-spacing:-.02em;
+  letter-spacing:normal;
   border:0;
-  color:var(--workspace-ink);
+  color:var(--ui-text);
 }
+#appRoot #sidebar summary.workspaceSectionHeading{ list-style:none; cursor:pointer; }
+#appRoot #sidebar summary.workspaceSectionHeading::-webkit-details-marker{ display:none; }
 #appRoot #sidebar .panelHeader::before{ content:none; }
-#appRoot #sidebar .panelHeader::after{
+#appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading)::after{
   content:"" !important;
-  width:6px;
-  height:6px;
-  flex:0 0 6px;
-  margin:0 4px 3px auto;
+  order:-1;
+  width:5px;
+  height:5px;
+  flex:0 0 5px;
+  margin:0 2px 2px;
   border:solid #85868b;
   border-width:0 1.5px 1.5px 0;
   transform:rotate(45deg);
   background:none;
 }
-#appRoot #sidebar .is-collapsed .panelHeader::after{ transform:rotate(-45deg); margin-bottom:0; }
+#appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading)[aria-expanded="false"]::after,
+#appRoot #sidebar details:not([open]) > .workspaceSectionHeading::after{ transform:rotate(-45deg); margin-bottom:0; }
 #appRoot #sidebar .panelHeaderLabel{ color:inherit; font-weight:650; letter-spacing:inherit; }
 #appRoot .panelHeaderMeta{ display:none; }
 .workspacePanelIcon{
@@ -286,6 +271,15 @@
   -webkit-mask:var(--workspace-icon) center / contain no-repeat;
   mask:var(--workspace-icon) center / contain no-repeat;
 }
+#appRoot #sidebar .workspaceIconButton::before{
+  width:16px;
+  height:16px;
+  flex-basis:16px;
+  margin-inline-end:6px;
+}
+#appRoot #sidebar :is(#workspaceTabs button,.workspaceSectionHeading,.view3dOptions,.projectActionsGrid button,.aiComposerActions button).workspaceIconButton::before{
+  margin:0;
+}
 #appRoot #btnStart[data-run-state="stop"]::before{
   -webkit-mask-image:var(--workspace-stop-icon);
   mask-image:var(--workspace-stop-icon);
@@ -317,8 +311,13 @@
 #appRoot #sidebar .nodeKindPickerOption:is(.is-selected,:hover,:focus-visible){ color:#202123; background:#eeeeF1; border-color:#dddde2; }
 #appRoot #sidebar .nodeKindPicker.is-open .nodeKindPickerTrigger{ color:#202123; border-color:#8c8f99; box-shadow:0 0 0 3px #e8ebef !important; }
 #appRoot #sidebar .group-stop-rate{ font-size:14px; color:#575b62; background:rgba(243,243,246,.62); border:0; }
-#appRoot .projectActionsGrid{ gap:8px; }
-#appRoot #sidebar .projectActionsGrid button{ font-size:13px; padding:9px 6px; }
+#appRoot .projectActionsGrid{ grid-template-columns:minmax(0,1fr); gap:var(--ui-space-1); }
+#appRoot #sidebar .projectActionsGrid button{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  text-align:start;
+}
 #appRoot #sidebar .shortcut-action{ font-size:14px; }
 #appRoot #sidebar .shortcut-key{ font-size:12px; }
 body.sim-running #appRoot #addSyncroGroupPanel{
@@ -373,12 +372,8 @@ body.sim-running #appRoot #addSyncroGroupPanel{
   background:rgba(255,255,255,.14);
   gap:12px;
 }
-#appRoot #timelineHeader .timelineTitle{ display:none; }
-#appRoot #timelineHeader .timelineTabs{ padding:4px; gap:3px; border:1px solid rgba(255,255,255,.44); border-radius:13px; background:rgba(241,241,244,.22); }
-#appRoot #timelineHeader .timelineTab{ min-height:38px; padding:0 13px; font-size:15px; border-radius:10px; }
-#appRoot #timelineHeader .timelineTab.is-active{ color:#1d1e21; background:rgba(255,255,255,.48); }
 #appRoot #timelineHeader .timelineBtn{ min-height:36px; padding:0 11px; border-radius:9px; border-color:rgba(255,255,255,.56); background:rgba(255,255,255,.38); font-size:13px; }
-#appRoot #timelineHeader :is(.timelineSelection,.timelinePropsMeta){ font-size:13px; }
+#appRoot #timelineHeader .timelineSelection{ font-size:13px; }
 #appRoot :is(#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel){
   background:rgba(255,255,255,.12);
   -webkit-backdrop-filter:blur(10px) saturate(1.04);
@@ -429,7 +424,6 @@ body.sim-running.performance-adaptive #appRoot #timelineHeader{
 @media(max-width:1150px){
   #appRoot #timelineHeader .timelineSelection{ display:none; }
   #appRoot #timelineHeader{ padding-inline:8px; gap:6px; }
-  #appRoot #timelineHeader .timelineTab{ padding-inline:9px; }
   #appRoot #timelineHeader .timelineBtn{ padding-inline:8px; }
 }
 @media(max-width:760px){
@@ -442,7 +436,6 @@ body.sim-running.performance-adaptive #appRoot #timelineHeader{
   #appRoot #editorRunHud :is(#btnStart,#btnReset){ min-height:42px; padding-inline:12px !important; }
   #appRoot .editorRunSpeed{ min-height:38px; padding-inline:7px; }
   #appRoot #editorRunHud #speedRange{ width:60px; }
-  #appRoot #timelineHeader .timelineTab{ font-size:14px; padding-inline:10px; }
   #appRoot #timelineHeader .workspaceIconButton::before{ display:none; }
   #appRoot #sidebar :is(input,select,textarea){ font-size:16px; }
 }

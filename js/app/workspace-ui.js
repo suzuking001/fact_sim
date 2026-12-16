@@ -1,4 +1,4 @@
-// Workspace presentation only: brand icons and contextual, accessible help.
+// Shared workspace controls, brand icons and contextual help.
 (function(){
   'use strict';
   const App = window.App || (window.App = {});
@@ -19,12 +19,24 @@
     save: '<path d="M5 4h14v16H5zM9 4v5h6V4M9 20v-6h6v6"/><circle cx="12" cy="9" r="1.4"/>',
     share: '<circle cx="4" cy="12" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M6 12c5 0 6-7 11-7M6 12c5 0 6 7 11 7"/>',
     export: '<path d="M5 5v15h15M10 14c2-5 5-7 10-8M15 5h6v6"/><circle cx="10" cy="14" r="2"/>',
-    timeline: '<path d="M4 4v16h17M6 8h5m0 4h5m0 4h5"/><circle cx="7" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="16" r="1.6"/>',
-    details: '<path d="M7 5h14M7 12h14M7 19h14"/><circle cx="4" cy="5" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="19" r="1.5"/>'
+    details: '<path d="M7 5h14M7 12h14M7 19h14"/><circle cx="4" cy="5" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="19" r="1.5"/>',
+    cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    bot: '<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 7V3M2 12v3m20-3v3m-13 2h6"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/>',
+    view: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.3"/>',
+    layout: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-9 0v10"/>',
+    target: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="2.5"/>',
+    plug: '<path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zm6 9v4"/>',
+    route: '<path d="M5 7h10a3 3 0 0 1 0 6H9a2 2 0 0 0 0 4h10"/><circle cx="5" cy="7" r="2"/><circle cx="19" cy="17" r="2"/>',
+    mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
+    server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M11 7.5h5m-5 9h5"/><circle cx="7.5" cy="7.5" r="1"/><circle cx="7.5" cy="16.5" r="1"/>',
+    settings: '<path d="M4 6h6m4 0h6m-8-2v4M4 12h10m4 0h2m-4-2v4M4 18h3m4 0h9M9 16v4"/>',
+    attach: '<path d="m8 13 6.5-6.5a2 2 0 0 1 2.8 2.8l-8 8a3.5 3.5 0 1 1-5-5l9-9a5 5 0 0 1 7 7l-8 8"/>',
+    send: '<path d="m3 4 18 8-18 8 4-8zM7 12h14"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>'
   };
   const panels = {
     controls: ['example', 'Choose an example model or manage its sample files.'],
-    addNodePanel: ['add', 'Choose a node type, then place it on the canvas. Esc cancels placement.'],
+    addNodePanel: ['add', 'Place a node or open the node list in a separate window.'],
     entityTypesPanel: ['types', 'Define the items and resources that move through your model.'],
     addGroupPanel: ['group', 'Manage stop groups and their shared recovery time settings.'],
     addSyncroGroupPanel: ['syncro', 'Create a synchronization group for nodes that must move together.'],
@@ -36,6 +48,14 @@
   App.workspaceIconSvg = function(key){
     const name = panels[key]?.[0] || key;
     return '<svg xmlns="http://www.w3.org/2000/svg" class="workspaceIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.flow) + '</svg>';
+  };
+  const iconUrl = (name)=> 'url("data:image/svg+xml,' + encodeURIComponent(App.workspaceIconSvg(name).replace(/currentColor/g, '#111').replace(/<circle /g, '<circle fill="#111" ')) + '")';
+  function setWorkspaceIcon(element, name){
+    element.classList.add('workspaceIconButton');
+    element.style.setProperty('--workspace-icon', iconUrl(name));
+  }
+  App.applyWorkspaceIcons = function(container){
+    container.querySelectorAll('[data-workspace-icon]').forEach(element => setWorkspaceIcon(element, element.dataset.workspaceIcon));
   };
 
   function init(){
@@ -70,6 +90,25 @@
         target.focus();
       });
     });
+    const graphCanvas = document.getElementById('graph');
+    const factoryCanvas = document.getElementById('view3dCanvas');
+    window.addEventListener('keydown', event => {
+      if(event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if(key !== 'f' && key !== 'h') return;
+      const focus = key === 'f';
+      const body = document.body;
+      if(!body.classList.contains('landing-hidden')) return;
+      const is3d = body.classList.contains('view3d-active');
+      const canvas = is3d ? factoryCanvas : graphCanvas;
+      if(event.target !== canvas && event.target !== body) return;
+      event.preventDefault();
+      if(is3d){
+        if(focus) App.view3d.focusSelected();
+        else App.view3d.fit();
+      }else if(focus) App.focusGraphSelection();
+      else fitToScreen({ silent:true });
+    });
     // DOM order matches both the visual hierarchy and keyboard navigation.
     const controls = document.getElementById('controls');
     controls.after(document.getElementById('addNodePanel'));
@@ -95,18 +134,15 @@
       if(meta) meta.setAttribute('aria-hidden', 'true');
     }
     const buttonIcons = {
-      btnStart:'play', btnReset:'reset', btnAddNode:'add', btnAddGroup:'group',
+      btnStart:'play', btnReset:'reset', btnAddNode:'add', btnAddGroup:'group', btnOpenNodeList:'details',
       btnSave:'save', btnLoad:'folder', btnShareUrl:'share', btnExportHtml:'export',
-      bgLayoutLoadBtn:'image', btnBenchmark:'performance', btnEngineTest:'tools',
-      timelineTabChart:'timeline', timelineTabProps:'types', timelineTabInspector:'details'
+      bgLayoutLoadBtn:'image', btnBenchmark:'performance', btnEngineTest:'tools'
     };
-    const iconUrl = (name)=> 'url("data:image/svg+xml,' + encodeURIComponent(App.workspaceIconSvg(name).replace(/currentColor/g, '#111').replace(/<circle /g, '<circle fill="#111" ')) + '")';
     for(const [id, name] of Object.entries(buttonIcons)){
       const button = document.getElementById(id);
-      if(!button) continue;
-      button.classList.add('workspaceIconButton');
-      button.style.setProperty('--workspace-icon', iconUrl(name));
+      if(button) setWorkspaceIcon(button, name);
     }
+    App.applyWorkspaceIcons(sidebar);
     document.getElementById('btnStart')?.style.setProperty('--workspace-stop-icon', iconUrl('stop'));
     for(const id of ['btnAddNode', 'btnAddGroup']){
       const button = document.getElementById(id);

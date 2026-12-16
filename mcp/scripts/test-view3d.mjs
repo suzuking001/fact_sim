@@ -43,6 +43,36 @@ try {
   });
   await runtime.loadExample('simple');
   await page.waitForFunction(() => App.view3d.viewer.nodes.entries.size === App.graph._nodes.length && App.graph._nodes.length > 0);
+  const shortcuts = page.locator('#workspaceViewShortcuts');
+  const graphCanvas = page.locator('#graph');
+  const factoryCanvas = page.locator('#view3dCanvas');
+  const shortcutPosition = () => shortcuts.evaluate(guide => {
+    const {right,bottom} = guide.getBoundingClientRect();
+    return {right,bottom};
+  });
+  await check('Graph and 3D provide separate Fit and Focus keyboard shortcuts', async () => {
+    await page.locator('#visualizationTabGraph').click();
+    await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[0]], false));
+    assert.equal(await page.locator('#workspaceViewAction').count(), 0);
+    assert.deepEqual(await shortcuts.locator('li:visible kbd').allTextContents(), ['F','H']);
+    await graphCanvas.press('h');
+    const graphFitScale = await page.evaluate(() => App.canvas.ds.scale);
+    await graphCanvas.press('f');
+    assert.ok(await page.evaluate(scale => App.canvas.ds.scale > scale, graphFitScale));
+    await graphCanvas.press('h');
+    assert.equal(await page.evaluate(() => App.canvas.ds.scale), graphFitScale);
+    const graphPosition = await shortcutPosition();
+    await page.locator('#visualizationTab3D').click();
+    await page.waitForFunction(() => App.view3d.viewer.active);
+    assert.deepEqual(await shortcutPosition(), graphPosition);
+    assert.deepEqual(await shortcuts.locator('li:visible kbd').allTextContents(), ['F','H','WASD']);
+    await factoryCanvas.press('h');
+    const factoryFitRadius = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
+    await factoryCanvas.press('f');
+    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.camera.radius < radius, factoryFitRadius));
+    await factoryCanvas.press('h');
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.radius), factoryFitRadius);
+  });
   await check('legacy layout, connections, shared palette, read-only plain snapshots', async () => {
     const result = await page.evaluate(() => {
       const before = JSON.stringify(App.serializeGraphData());
@@ -64,7 +94,7 @@ try {
   await check('2D selection → highlight and 3D click → existing inspector', async () => {
     await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[1]], false));
     await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).mesh.renderOutline);
-    await page.locator('[data-camera3d="fit"]').click();
+    await factoryCanvas.press('h');
     const target = await page.evaluate(() => {
       const viewer = App.view3d.viewer, node = App.graph._nodes[0], mesh = viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(node.id).id).mesh;
       const engine = viewer.engine, camera = viewer.camera.camera;
@@ -78,10 +108,9 @@ try {
     return { selectedNodeId:target.id };
   });
   await check('camera, labels and connection controls', async () => {
-    assert.deepEqual(await page.locator('#view3dCameraControls button').evaluateAll(buttons => buttons.map(button => button.dataset.camera3d)), ['fit','focus']);
-    await page.locator('[data-camera3d="focus"]').click();
+    await factoryCanvas.press('f');
     const focused = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
-    await page.locator('[data-camera3d="fit"]').click();
+    await factoryCanvas.press('h');
     assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.camera.radius > radius, focused));
     assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.mode === BABYLON.Camera.PERSPECTIVE_CAMERA), true);
     await page.locator('#view3dLabels').uncheck(); await page.locator('#view3dConnections').uncheck();
@@ -225,20 +254,29 @@ try {
     assert.equal(await page.locator('#aiChatInput').isVisible(), true);
     await page.locator('[data-mobile-panel="timeline"]').click();
     await page.locator('[data-mobile-panel="canvas"]').click(); await page.waitForFunction(() => App.view3d.viewer.active);
-    await page.locator('[data-camera3d="fit"]').click();
+    const mobilePosition = await shortcutPosition();
     await page.screenshot({ path:path.join(temporary, 'view3d-mobile.png') });
     await page.locator('[data-mobile-panel="menu"]').click();
     await page.locator('#visualizationTabGraph').click();
     await page.locator('[data-mobile-panel="canvas"]').click();
     assert.equal(await page.evaluate(() => document.body.classList.contains('view3d-active')), false);
+    assert.deepEqual(await shortcutPosition(), mobilePosition);
     await page.setViewportSize({ width:1440, height:900 });
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(() => App.view3d.viewer.active);
-    await page.locator('[data-camera3d="fit"]').click();
+    await page.evaluate(() => App.view3d.fit());
     return size;
   });
-  await check('existing docks and Graph editing still work', async () => {
-    for(const id of ['timelineTabChart','timelineTabProps','timelineTabInspector']) await page.locator('#' + id).click();
+  await check('the bottom dock shows only Timeline and can still pop out', async () => {
+    assert.equal(await page.locator('#timelineDock [role="tab"]').count(), 0);
+    const opened = page.waitForEvent('popup');
+    await page.locator('#timelineChartPopoutBtn').click();
+    const popup = await opened;
+    assert.equal(await popup.locator('#timelineCanvas').isVisible(), true);
+    await popup.locator('.workspacePopoutActions button').last().click();
+    await page.locator('#timelineDock #timelineCanvas').waitFor({ state:'visible' });
+  });
+  await check('Graph editing still works after switching the canvas', async () => {
     await page.locator('#visualizationTabGraph').click();
     const original = await page.evaluate(() => App.graph._nodes[1].pos[0]);
     const spatial = await page.evaluate(() => App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).position);

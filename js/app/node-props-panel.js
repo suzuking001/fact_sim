@@ -203,7 +203,7 @@ var App = window.App || (window.App = {});
         return true;
       }
       if(App.selectionInspector && typeof App.selectionInspector.openNode === 'function'){
-        App.selectionInspector.openNode(row.node, true, true, { tab:'Flow', popout:true });
+        App.selectionInspector.openNode(row.node, true, true, { tab:'Flow' });
         return true;
       }
       return false;

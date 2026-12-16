@@ -25,12 +25,11 @@ function _captureViewState(){
   try{
     const body = document.body;
     const root = document.documentElement;
-    const dock = document.getElementById('timelineDock');
     const cssHeight = parseFloat(getComputedStyle(root).getPropertyValue('--timeline-height'));
     out.ui = {
       sidebarHidden: !!body && body.classList.contains('sidebar-hidden'),
       timelineHidden: !!body && body.classList.contains('timeline-hidden'),
-      timelineView: String((dock && dock.dataset && dock.dataset.view) || 'chart')
+      timelineView: 'chart'
     };
     if(isFinite(cssHeight) && cssHeight > 0){
       out.ui.timelineHeight = cssHeight;
@@ -69,12 +68,7 @@ function _scheduleFitViewport(){
   }
 }
 
-// Payload sources whose saved bottom-panel tab should be restored.
-const DOCK_VIEW_RESTORE_SOURCES = new Set(['file', 'share', 'embedded']);
-// Payload sources that must always open the bottom panel on the Timeline tab.
-const DOCK_VIEW_TIMELINE_DEFAULT_SOURCES = new Set(['example']);
-
-function _applyViewState(view, source){
+function _applyViewState(view){
   if(!view || typeof view !== 'object') return false;
   let applied = false;
 
@@ -120,18 +114,6 @@ function _applyViewState(view, source){
       const h = Number(ui.timelineHeight);
       if(isFinite(h) && h > 0){
         document.documentElement.style.setProperty('--timeline-height', `${Math.round(h)}px`);
-      }
-
-      // Default bottom-panel tab is Timeline (chart). A saved tab is restored
-      // only for user-saved/shared graphs; examples always open on Timeline and
-      // a simulation reset keeps whatever tab is currently open.
-      const normalizedSource = String(source || '').toLowerCase();
-      const savedTimelineView = String(ui.timelineView || '').toLowerCase();
-      const timelineView = DOCK_VIEW_TIMELINE_DEFAULT_SOURCES.has(normalizedSource)
-        ? 'chart'
-        : (DOCK_VIEW_RESTORE_SOURCES.has(normalizedSource) ? savedTimelineView : '');
-      if((timelineView === 'chart' || timelineView === 'props' || timelineView === 'inspector') && typeof App.setTimelineDockView === 'function'){
-        App.setTimelineDockView(timelineView);
       }
     }
   }catch(_e){}
@@ -292,7 +274,7 @@ function _applyGraphData(data, options){
     App.backgroundLayout.restore(data.__factSimBackground || null);
   }
   if(viewState){
-    _applyViewState(viewState, source);
+    _applyViewState(viewState);
   }else if(opts.fitViewport !== false){
     _scheduleFitViewport();
   }

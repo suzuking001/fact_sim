@@ -1378,25 +1378,6 @@ body.timeline-hidden #timelineRevealHandle{
   color: #d4d4d4;
   text-transform: uppercase;
 }
-#timelineHeader .timelineTabs{
-  display:flex;
-  gap:6px;
-}
-#timelineHeader .timelineTab{
-  border: 1px solid rgba(255,255,255,0.22);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  background: rgba(255,255,255,0.08);
-  color: #d4d4d4;
-  cursor: pointer;
-}
-#timelineHeader .timelineTab.is-active{
-  background: #2a2a2a;
-  color: #fff;
-  border-color: rgba(255,255,255,0.28);
-}
 #timelineHeader .timelineSelection{
   flex: 1 1 auto;
   text-align: center;
@@ -1406,22 +1387,10 @@ body.timeline-hidden #timelineRevealHandle{
   text-transform: none;
   font-size: 11px;
 }
-#timelineHeader .timelinePropsMeta{
-  display:none;
-  flex: 1 1 auto;
-  text-align: center;
-  font-size: 11px;
-  color: #d4d4d4;
-  letter-spacing: 0.03em;
-  text-transform: none;
-}
 #timelineHeader .timelineActions{
   display:flex;
   align-items:center;
   gap:6px;
-}
-#timelineHeader #timelinePropsActions{
-  display:none;
 }
 #timelineHeader .timelineBtn{
   border: 1px solid rgba(255,255,255,0.2);
@@ -1450,24 +1419,6 @@ body.timeline-hidden #timelineRevealHandle{
   display: block;
   background: #ffffff;
   touch-action: none;
-}
-#timelineBody.view-props #timelineChartPanel,
-#timelineBody.view-inspector #timelineChartPanel{
-  display: none;
-}
-#timelineBody.view-chart #nodePropsPanel,
-#timelineBody.view-chart #selectionInspectorPanel,
-#timelineBody.view-props #selectionInspectorPanel,
-#timelineBody.view-inspector #nodePropsPanel{
-  display: none;
-}
-#timelineBody.view-chart .workspacePopoutPlaceholder[data-view="props"],
-#timelineBody.view-chart .workspacePopoutPlaceholder[data-view="inspector"],
-#timelineBody.view-props .workspacePopoutPlaceholder[data-view="chart"],
-#timelineBody.view-props .workspacePopoutPlaceholder[data-view="inspector"],
-#timelineBody.view-inspector .workspacePopoutPlaceholder[data-view="chart"],
-#timelineBody.view-inspector .workspacePopoutPlaceholder[data-view="props"]{
-  display: none;
 }
 
 #nodePropsPanel{
@@ -1610,33 +1561,7 @@ body.timeline-hidden #timelineRevealHandle{
   box-shadow: 0 0 0 2px rgba(239,68,68,0.12);
 }
 
-#timelineDock[data-view="props"] #timelineSelection{
-  display: none;
-}
-#timelineDock[data-view="props"] #timelinePropsMeta,
-#timelineDock[data-view="inspector"] #timelinePropsMeta{
-  display: inline;
-}
-#timelineDock[data-view="props"] #timelineChartActions,
-#timelineDock[data-view="inspector"] #timelineChartActions{
-  display: none;
-}
-#timelineDock[data-view="props"] #timelinePropsActions{
-  display: flex;
-}
-#timelineDock[data-view="inspector"] #timelinePropsActions{
-  display: none;
-}
-#timelineDock[data-view="inspector"] #timelineSelection{
-  display: none;
-}
-#timelineDock[data-view="inspector"] #timelineInspectorActions{
-  display: flex;
-}
 
-#timelineHeader #timelineInspectorActions{
-  display: none;
-}
 
 .selectionInspectorEmpty{
   margin: auto;
@@ -2690,10 +2615,6 @@ body:not(.sidebar-hidden) #graph{ right: 352px; }
   background: #111111;
   border-bottom: 1px solid rgba(255,255,255,0.12);
 }
-#timelineHeader .timelineTab.is-active{
-  background: var(--accent);
-  border-color: rgba(255,255,255,0.3);
-}
 #timelineHeader .timelineBtn{
   background: #262626;
   border-color: rgba(255,255,255,0.26);
@@ -3136,19 +3057,8 @@ body:not(.sidebar-hidden) #graph{
   border-bottom: 1px solid rgba(17,17,17,0.08);
 }
 #timelineHeader .timelineTitle,
-#timelineHeader .timelineSelection,
-#timelineHeader .timelinePropsMeta{
+#timelineHeader .timelineSelection{
   color: #111111;
-}
-#timelineHeader .timelineTab{
-  color: #555555;
-  background: rgba(255,255,255,0.96);
-  border: 1px solid rgba(17,17,17,0.1);
-}
-#timelineHeader .timelineTab.is-active{
-  background: #111111;
-  color: #ffffff;
-  border-color: #111111;
 }
 #timelineHeader .timelineBtn{
   background: rgba(255,255,255,0.96);
@@ -3514,7 +3424,6 @@ select,
 textarea,
 button,
 .timelineTitle,
-.timelineTab,
 .panelHeader,
 .landingShell{
   font-family: var(--ui-font) !important;
@@ -3524,7 +3433,6 @@ code,
 pre,
 .benchMono,
 #simTime,
-#timelinePropsMeta,
 #nodePropsTable td.col-id,
 #nodePropsTable td.col-connected{
   font-family: var(--ui-mono) !important;
@@ -4015,34 +3923,11 @@ body:not(.sidebar-hidden) #graph{
   border-bottom: 1px solid rgba(255,255,255,0.46);
 }
 
-#timelineHeader .timelineTabs{
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.26);
-  border: 1px solid rgba(255,255,255,0.56);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.34);
-}
 
-#timelineHeader .timelineTab{
-  border: 1px solid transparent;
-  background: transparent;
-  color: rgba(29,29,31,0.56);
-  border-radius: 999px;
-  min-height: 34px;
-  padding: 0 14px;
-  font-weight: 600;
-}
 
-#timelineHeader .timelineTab.is-active{
-  color: #1d1d1f;
-  background: rgba(255,255,255,0.58);
-  border-color: rgba(255,255,255,0.62);
-  box-shadow: 0 6px 16px rgba(15,23,42,0.05);
-}
 
 #timelineHeader .timelineTitle,
-#timelineHeader .timelineSelection,
-#timelineHeader .timelinePropsMeta{
+#timelineHeader .timelineSelection{
   color: #1d1d1f;
 }
 
@@ -4645,14 +4530,8 @@ body.sidebar-hidden #timelineRevealHandle{
   flex-wrap: wrap;
 }
 
-#timelineHeader .timelineTabs{
-  display: flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-}
 
-#timelineHeader .timelineSelection,
-#timelineHeader .timelinePropsMeta{
+#timelineHeader .timelineSelection{
   grid-area: meta;
   flex: none;
   width: 100%;
@@ -4944,7 +4823,7 @@ body.mobile-ui #mobileNav{
   bottom: 0;
   z-index: 2060;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
@@ -5161,16 +5040,7 @@ body.tablet-ui #toast{
   border-bottom: 1px solid rgba(255,255,255,0.34);
 }
 
-#timelineHeader .timelineTabs{
-  background: rgba(255,255,255,0.16);
-  border-color: rgba(255,255,255,0.4);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
-}
 
-#timelineHeader .timelineTab.is-active{
-  background: rgba(255,255,255,0.34);
-  border-color: rgba(255,255,255,0.44);
-}
 
 #timelineCanvas{
   background: transparent;
@@ -5710,19 +5580,9 @@ body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelineTitle{
   letter-spacing: .11em;
 }
 
-body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelineTabs{
-  flex-wrap: nowrap;
-  padding: 3px;
-}
 
-body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelineTab{
-  min-height: 30px;
-  padding: 0 11px;
-  font-size: 11px;
-}
 
-body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelineSelection,
-body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelinePropsMeta{
+body:not(.mobile-ui):not(.tablet-ui) #timelineHeader .timelineSelection{
   width: auto;
   overflow: hidden;
   text-align: left;
@@ -6452,36 +6312,11 @@ summary:focus-visible{
   color: #1d1d1f;
 }
 
-#timelineHeader .timelineTabs{
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid #dcdce1;
-  border-radius: 8px;
-  background: #eeeeF0;
-  box-shadow: none;
-}
 
-#timelineHeader .timelineTab{
-  min-height: 29px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #515154;
-  font-size: 12px;
-  font-weight: 600;
-}
 
-#timelineHeader .timelineTab.is-active{
-  border: 0;
-  background: #ffffff;
-  color: #1d1d1f;
-  box-shadow: 0 1px 3px rgba(0,0,0,.11);
-}
 
 #timelineHeader .timelineTitle,
-#timelineHeader .timelineSelection,
-#timelineHeader .timelinePropsMeta{
+#timelineHeader .timelineSelection{
   color: #515154;
   font-size: 11px;
 }

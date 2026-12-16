@@ -292,19 +292,6 @@ var App = window.App || (window.App = {});
     }
   }
 
-  function showNodeInTable(node){
-    if(!node || !App.nodePropsPanel) return false;
-    App.nodePropsPanel.setSelectedNodeId(node.id, {
-      ensureVisible: true,
-      highlightGraph: true,
-      syncTimeline: true,
-      forceRefresh: true
-    });
-    if(App.setTimelineDockView) App.setTimelineDockView('props');
-    if(App.showToast) App.showToast('Opened node properties table');
-    return true;
-  }
-
   function removeNode(node){
     return !!node && withGraphChange(()=> App.graph.remove(node));
   }
@@ -439,8 +426,7 @@ var App = window.App || (window.App = {});
     }
 
     setMeta(text){
-      const meta = document.getElementById('timelinePropsMeta');
-      if(meta) meta.textContent = text;
+      this.metaText = text;
     }
 
     nodeFlipIOOn(node){
@@ -475,7 +461,7 @@ var App = window.App || (window.App = {});
       if(!this.header) return;
       if(node){
         this.header.hidden = false;
-        if(this.headerInput && document.activeElement !== this.headerInput) this.headerInput.value = String(node.title || node.type || 'Node');
+        if(this.headerInput && this.headerInput.ownerDocument.activeElement !== this.headerInput) this.headerInput.value = String(node.title || node.type || 'Node');
         if(this.headerId) this.headerId.textContent = '#' + String(node.id);
         this.syncNodeFlipIOButton(node);
       }else{
@@ -524,21 +510,17 @@ var App = window.App || (window.App = {});
       if(opts.tab) this._entityTab = String(opts.tab);
       if(!this.setNode(node)) return false;
       if(App.canvas) App.canvas.selected_group = null;
-      if(activate){
-        if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView('inspector');
-        if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
-      }
       if(highlight !== false){
         try{
           if(App.canvas && typeof App.canvas.selectNode === 'function') App.canvas.selectNode(node);
         }catch(_e){}
       }
-      if(opts.popout && typeof App.openWorkspacePopout === 'function') App.openWorkspacePopout('inspector');
+      if(activate) App.openWorkspacePopout?.('inspector');
       return true;
     }
 
     openNodeDetails(node, highlight){
-      return this.openNode(node, true, highlight, { tab:'Flow', popout:true });
+      return this.openNode(node, true, highlight, { tab:'Flow' });
     }
 
     setGroup(group){
@@ -551,18 +533,14 @@ var App = window.App || (window.App = {});
     openGroup(group, activate){
       if(!this.setGroup(group)) return false;
       if(App.canvas) App.canvas.selected_group = group;
-      if(activate){
-        if(typeof App.setTimelineDockView === 'function') App.setTimelineDockView('inspector');
-        if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
-      }
+      if(activate) App.openWorkspacePopout?.('inspector');
       return true;
     }
 
-    clear(keepView){
+    clear(){
       this.target = { kind: 'empty', nodeId: null, group: null };
       if(App.canvas) App.canvas.selected_group = null;
       this.refresh();
-      if(!keepView && typeof App.setTimelineDockView === 'function') App.setTimelineDockView('chart');
     }
 
     attachCanvas(canvas){
@@ -658,7 +636,7 @@ var App = window.App || (window.App = {});
           canvas.selected_group = null;
           canvas.setDirty(true, true);
         }
-        if(this.target.kind === 'group') this.clear(true);
+        if(this.target.kind === 'group') this.clear();
       }, opts);
     }
 
@@ -856,7 +834,7 @@ var App = window.App || (window.App = {});
       side.appendChild(actionsCard);
       [
         { label: 'Focus on Canvas', cls: ' is-primary', onClick: ()=> centerNode(node) },
-        { label: 'Delete', cls: ' is-danger', onClick: ()=>{ if(window.confirm('Delete this node?')){ removeNode(node); if(App.showToast) App.showToast('Node deleted'); this.clear(true); } } }
+        { label: 'Delete', cls: ' is-danger', onClick: ()=>{ if(window.confirm('Delete this node?')){ removeNode(node); if(App.showToast) App.showToast('Node deleted'); this.clear(); } } }
       ].forEach((def)=>{
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -916,10 +894,10 @@ var App = window.App || (window.App = {});
       const actionRow = actionsCard.querySelector('.selectionInspectorActionsRow');
       side.appendChild(actionsCard);
       [
-        { label: 'Edit Nodes', cls: ' is-primary', onClick: ()=>{ const count = selectGroupNodes(group); if(count && App.setTimelineDockView) App.setTimelineDockView('props'); } },
+        { label: 'Edit Nodes', cls: ' is-primary', onClick: ()=>{ if(selectGroupNodes(group)) App.openWorkspacePopout?.('props'); } },
         { label: 'Edit Group', cls: '', onClick: ()=>{ if(meta && typeof stopGroups().openGroupEditor === 'function') stopGroups().openGroupEditor(group); } },
         { label: 'Fit View', cls: '', onClick: ()=> fitGroup(group) },
-        { label: 'Delete', cls: ' is-danger', onClick: ()=>{ if(window.confirm('Delete this group?')){ removeGroup(group); if(App.showToast) App.showToast('Group deleted'); this.clear(true); } } }
+        { label: 'Delete', cls: ' is-danger', onClick: ()=>{ if(window.confirm('Delete this group?')){ removeGroup(group); if(App.showToast) App.showToast('Group deleted'); this.clear(); } } }
       ].forEach((def)=>{
         const btn = document.createElement('button');
         btn.type = 'button';

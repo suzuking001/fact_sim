@@ -20,15 +20,8 @@ function initTimeline(){
     if(root) App.selectionInspector = new App.SelectionInspector(root);
   }
 
-  const tabChart = document.getElementById('timelineTabChart');
-  const tabProps = document.getElementById('timelineTabProps');
-  const tabInspector = document.getElementById('timelineTabInspector');
   const chartPanel = document.getElementById('timelineChartPanel');
   const chartPopoutBtn = document.getElementById('timelineChartPopoutBtn');
-  const propsPopoutBtn = document.getElementById('timelinePropsPopoutBtn');
-  const inspectorPopoutBtn = document.getElementById('timelineInspectorPopoutBtn');
-  const propsMeta = document.getElementById('timelinePropsMeta');
-  if(propsMeta) propsMeta.textContent = 'Browse nodes and open Details.';
   const minH = 120;
   const hideSnapH = 72;
   const clamp = (v, min, max)=> Math.max(min, Math.min(max, v));
@@ -36,9 +29,7 @@ function initTimeline(){
   const applyHeight = (h)=>{
     const next = clamp(h, minH, maxH());
     document.documentElement.style.setProperty('--timeline-height', `${Math.round(next)}px`);
-    if(App.timelineChart && dock.dataset.view === 'chart' && typeof App.timelineChart.resize === 'function'){
-      App.timelineChart.resize();
-    }
+    App.timelineChart?.resize();
     window.dispatchEvent(new Event('resize'));
   };
   const setTimelineHidden = (hidden, options)=>{
@@ -49,9 +40,7 @@ function initTimeline(){
     rootBody.classList.toggle('timeline-hidden', next);
     try{
       if(App.canvas && typeof App.canvas.setDirty === 'function') App.canvas.setDirty(true, true);
-      if(App.timelineChart && !next && dock.dataset.view === 'chart' && typeof App.timelineChart.resize === 'function'){
-        App.timelineChart.resize();
-      }
+      if(!next) App.timelineChart?.resize();
       window.dispatchEvent(new Event('resize'));
     }catch(_e){}
     if(opt.toast !== false && typeof App.showToast === 'function'){
@@ -62,48 +51,9 @@ function initTimeline(){
   App.setTimelineHidden = setTimelineHidden;
   App.isTimelineHidden = ()=> rootBody.classList.contains('timeline-hidden');
   App.toggleTimelineHidden = ()=> setTimelineHidden(!rootBody.classList.contains('timeline-hidden'));
-  const setView = (mode)=>{
-    const view = (mode === 'props' || mode === 'inspector') ? mode : 'chart';
-    dock.dataset.view = view;
-    body.classList.toggle('view-chart', view === 'chart');
-    body.classList.toggle('view-props', view === 'props');
-    body.classList.toggle('view-inspector', view === 'inspector');
-    if(tabChart){
-      const active = view === 'chart';
-      tabChart.classList.toggle('is-active', active);
-      tabChart.setAttribute('aria-selected', active ? 'true' : 'false');
-    }
-    if(tabProps){
-      const active = view === 'props';
-      tabProps.classList.toggle('is-active', active);
-      tabProps.setAttribute('aria-selected', active ? 'true' : 'false');
-    }
-    if(tabInspector){
-      const active = view === 'inspector';
-      tabInspector.classList.toggle('is-active', active);
-      tabInspector.setAttribute('aria-selected', active ? 'true' : 'false');
-    }
-    if(propsMeta){
-      if(view === 'props') propsMeta.textContent = 'Browse nodes and open Details.';
-      else if(view === 'inspector') propsMeta.textContent = 'Edit the selected node or group with focused controls.';
-    }
-    if(view === 'chart'){
-      if(App.timelineChart && typeof App.timelineChart.resize === 'function') App.timelineChart.resize();
-    }else if(view === 'props'){
-      if(App.nodePropsPanel && typeof App.nodePropsPanel.refresh === 'function') App.nodePropsPanel.refresh();
-    }else if(App.selectionInspector && typeof App.selectionInspector.refresh === 'function'){
-      App.selectionInspector.refresh();
-    }
-    if(typeof App.syncWorkspacePopouts === 'function') App.syncWorkspacePopouts();
-  };
-  App.setTimelineDockView = setView;
-  const activateView = view=>{setView(view);setTimelineHidden(false,{toast:false});};
-  if(tabChart) tabChart.addEventListener('click', ()=> activateView('chart'));
-  if(tabProps) tabProps.addEventListener('click', ()=> activateView('props'));
-  if(tabInspector) tabInspector.addEventListener('click', ()=> activateView('inspector'));
-  setView('chart');
-  // Always show timeline by default on load.
+  // Always show the timeline by default on load.
   rootBody.classList.remove('timeline-hidden');
+  App.timelineChart.resize();
 
   const followBtn = document.getElementById('timelineFollowBtn');
   if(followBtn){
@@ -135,21 +85,11 @@ function initTimeline(){
       }
     });
   }
-  const propsRefreshBtn = document.getElementById('nodePropsRefreshBtn');
-  if(propsRefreshBtn){
-    propsRefreshBtn.addEventListener('click', ()=>{
-      if(App.nodePropsPanel && typeof App.nodePropsPanel.refresh === 'function'){
-        App.nodePropsPanel.refresh();
-        if(typeof App.showToast === 'function') App.showToast('Properties refreshed');
-      }
-    });
-  }
   const popoutStates = {};
   const popupConfigs = {
     chart: {
       title: 'Timeline',
       panel: chartPanel,
-      button: chartPopoutBtn,
       metaText: ()=> (document.getElementById('timelineSelection')?.textContent || 'Nothing selected'),
       createActions(doc, close){
         const actions = [];
@@ -189,14 +129,9 @@ function initTimeline(){
       }
     },
     props: {
-      title: 'Nodes',
+      title: 'Node list',
       panel: document.getElementById('nodePropsPanel'),
-      button: propsPopoutBtn,
-      metaText: ()=>{
-        const meta = document.getElementById('timelinePropsMeta')?.textContent || 'Browse nodes and open Details.';
-        const summary = document.getElementById('nodePropsSummary')?.textContent || '';
-        return summary ? `${meta} ${String(meta).endsWith('.') ? '' : '•'} ${summary}`.trim() : meta;
-      },
+      onOpen: ()=> App.nodePropsPanel?.refresh(),
       createActions(doc, close){
         return {
           buttons: [
@@ -206,7 +141,7 @@ function initTimeline(){
                 if(typeof App.syncWorkspacePopouts === 'function') App.syncWorkspacePopouts();
               }
             }),
-            makePopupActionButton(doc, 'Return to Dock', close)
+            makePopupActionButton(doc, 'Close', close)
           ]
         };
       }
@@ -214,8 +149,7 @@ function initTimeline(){
     inspector: {
       title: 'Details',
       panel: document.getElementById('selectionInspectorPanel'),
-      button: inspectorPopoutBtn,
-      metaText: ()=> (document.getElementById('timelinePropsMeta')?.textContent || 'Edit the selected node or group with focused controls.'),
+      metaText: ()=> App.selectionInspector?.metaText || '',
       createActions(doc, close){
         return {
           buttons: [
@@ -227,11 +161,11 @@ function initTimeline(){
             }),
             makePopupActionButton(doc, 'Clear', ()=>{
               if(App.selectionInspector && typeof App.selectionInspector.clear === 'function'){
-                App.selectionInspector.clear(true);
+                App.selectionInspector.clear();
                 if(typeof App.syncWorkspacePopouts === 'function') App.syncWorkspacePopouts();
               }
             }),
-            makePopupActionButton(doc, 'Return to Dock', close)
+            makePopupActionButton(doc, 'Close', close)
           ]
         };
       },
@@ -293,15 +227,14 @@ function initTimeline(){
     }
   }
 
-  function buildPlaceholder(view, close){
+  function buildTimelinePlaceholder(close){
     const placeholder = document.createElement('div');
     placeholder.className = 'workspacePopoutPlaceholder';
-    placeholder.dataset.view = view;
     const card = document.createElement('div');
     card.className = 'workspacePopoutPlaceholderCard';
     const title = document.createElement('div');
     title.className = 'workspacePopoutPlaceholderTitle';
-    title.textContent = `${popupConfigs[view].title} is open in a separate window`;
+    title.textContent = 'Timeline is open in a separate window';
     const text = document.createElement('div');
     text.className = 'workspacePopoutPlaceholderText';
     text.textContent = 'You can move it to another monitor. Use the button below to return it to the dock.';
@@ -333,15 +266,12 @@ function initTimeline(){
     }
   }
 
-  function syncPopoutButtons(){
-    Object.keys(popupConfigs).forEach((view)=>{
-      const state = popoutStates[view];
-      const btn = popupConfigs[view].button;
-      if(!btn) return;
-      const opened = !!(state && state.popup && !state.popup.closed);
-      btn.textContent = opened ? 'Return to Dock' : 'Pop Out';
-      btn.classList.toggle('is-active', opened);
-    });
+  function syncTimelinePopoutButton(){
+    if(!chartPopoutBtn) return;
+    const state = popoutStates.chart;
+    const opened = !!(state && state.popup && !state.popup.closed);
+    chartPopoutBtn.textContent = opened ? 'Return to Dock' : 'Pop Out';
+    chartPopoutBtn.classList.toggle('is-active', opened);
   }
 
   function syncPopouts(){
@@ -360,7 +290,7 @@ function initTimeline(){
         }
       }catch(_e){}
     });
-    syncPopoutButtons();
+    syncTimelinePopoutButton();
     clearSyncTimerIfIdle();
   }
 
@@ -396,16 +326,18 @@ function initTimeline(){
     const title = doc.createElement('div');
     title.className = 'workspacePopoutTitle';
     title.textContent = config.title;
-    const meta = doc.createElement('div');
-    meta.className = 'workspacePopoutMeta';
-    meta.textContent = config.metaText();
+    const meta = config.metaText ? doc.createElement('div') : null;
+    if(meta){
+      meta.className = 'workspacePopoutMeta';
+      meta.textContent = config.metaText();
+    }
     const actions = doc.createElement('div');
     actions.className = 'workspacePopoutActions';
     heading.appendChild(eyebrow);
     heading.appendChild(title);
     header.appendChild(heading);
     header.appendChild(actions);
-    header.appendChild(meta);
+    if(meta) header.appendChild(meta);
     root.appendChild(header);
     const content = doc.createElement('div');
     content.className = 'workspacePopoutContent';
@@ -417,10 +349,10 @@ function initTimeline(){
     const buttons = Array.isArray(actionBundle.buttons) ? actionBundle.buttons : [];
     buttons.forEach((btn)=> actions.appendChild(btn));
 
-    const placeholder = buildPlaceholder(view, close);
     const panel = config.panel;
     const originalParent = panel.parentNode;
-    originalParent.insertBefore(placeholder, panel);
+    const placeholder = view === 'chart' ? buildTimelinePlaceholder(close) : null;
+    if(placeholder) originalParent.insertBefore(placeholder, panel);
     content.appendChild(panel);
 
     const state = {
@@ -463,9 +395,8 @@ function initTimeline(){
     const opts = options || {};
     state.closing = true;
     try{
-      if(state.panel && state.originalParent && state.placeholder && state.placeholder.parentNode === state.originalParent){
-        state.originalParent.insertBefore(state.panel, state.placeholder);
-      }
+      const anchor = state.placeholder?.parentNode === state.originalParent ? state.placeholder : null;
+      state.originalParent.insertBefore(state.panel, anchor);
     }catch(_e){}
     try{
       if(state.placeholder && state.placeholder.parentNode) state.placeholder.parentNode.removeChild(state.placeholder);
@@ -487,9 +418,8 @@ function initTimeline(){
   App.syncWorkspacePopouts = syncPopouts;
 
   if(chartPopoutBtn) chartPopoutBtn.addEventListener('click', ()=> (popoutStates.chart ? closePopout('chart') : openPopout('chart')));
-  if(propsPopoutBtn) propsPopoutBtn.addEventListener('click', ()=> (popoutStates.props ? closePopout('props') : openPopout('props')));
-  if(inspectorPopoutBtn) inspectorPopoutBtn.addEventListener('click', ()=> (popoutStates.inspector ? closePopout('inspector') : openPopout('inspector')));
-  syncPopoutButtons();
+  document.getElementById('btnOpenNodeList')?.addEventListener('click', ()=> openPopout('props'));
+  syncTimelinePopoutButton();
 
   const handle = document.getElementById('timelineResizeHandle');
   if(dock && handle){
@@ -556,7 +486,7 @@ function initTimeline(){
 
   window.addEventListener('resize', ()=>{
     if(rootBody.classList.contains('timeline-hidden')) return;
-    if(App.timelineChart && dock.dataset.view === 'chart') App.timelineChart.resize();
+    App.timelineChart?.resize();
   });
 }
 

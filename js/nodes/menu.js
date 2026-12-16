@@ -103,7 +103,7 @@ function openInspectorForNode(node){
     return window.App.selectionInspector.openNodeDetails(node, true);
   }
   if(window.App?.selectionInspector?.openNode){
-    return window.App.selectionInspector.openNode(node, true, true, { tab:'Flow', popout:true });
+    return window.App.selectionInspector.openNode(node, true, true, { tab:'Flow' });
   }
   return false;
 }
@@ -142,7 +142,7 @@ function removeCanvasGroup(group, isStopGroup){
     try{ window.App.canvas.setDirty(true, true); }catch(_e){}
   }
   if(window.App?.selectionInspector?.clear){
-    try{ window.App.selectionInspector.clear(true); }catch(_e){}
+    try{ window.App.selectionInspector.clear(); }catch(_e){}
   }
   if(window.App?.showToast){
     window.App.showToast(isStopGroup ? 'Stop group deleted' : 'Group deleted');
@@ -413,7 +413,7 @@ window.runNodeMutation = runNodeMutation;
         content: 'Open Nodes in Table',
         callback: ()=>{
           const count = window.App?.stopGroups?.selectGroupNodes ? window.App.stopGroups.selectGroupNodes(group) : 0;
-          if(count && window.App?.setTimelineDockView) window.App.setTimelineDockView('props');
+          if(count) window.App?.openWorkspacePopout?.('props');
           if(window.App?.showToast) window.App.showToast(count ? `Selected ${count} nodes` : 'No nodes inside group');
         }
       }, {
@@ -527,7 +527,7 @@ window.runNodeMutation = runNodeMutation;
           callback: ()=>{
             try{ this.deselectAllNodes(); }catch(_e){}
             this.selected_group = null;
-            if(window.App?.selectionInspector?.clear) window.App.selectionInspector.clear(true);
+            if(window.App?.selectionInspector?.clear) window.App.selectionInspector.clear();
             this.setDirty(true, true);
           }
         });

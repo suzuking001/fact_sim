@@ -90,20 +90,37 @@ try {
   await runtime.stopSimulation();
   await runtime.loadExample('simple');
   await page.waitForTimeout(300);
-  await check('Flow details and authored Entity names', async ()=>{
+  let detailsPopup;
+  await check('Sidebar opens the node list separately and its rows open Flow details', async ()=>{
     await page.evaluate(()=>{
       App.entityModelForGraph(App.graph).list().forEach(type=>{ type.name = 'Save'; });
-      App.selectionInspector.openNode(App.graph._nodes[0],true,false);
+      App.graph._nodes[0].title = 'Popup test source';
     });
-    await page.waitForFunction(()=>document.querySelector('.entityInspectorTab')?.textContent === 'フロー');
-    assert.equal(await page.locator('.flowSourceRow select option').first().textContent(),'Save');
-    assert.equal(await page.locator('.flowSourceRepeat').textContent(),' 生成順序を繰り返す');
-    await page.screenshot({ path:path.join(repoRoot,'tmp/i18n-workspace-ja.png') });
+    if(await page.locator('#addNodePanel .panelHeader').getAttribute('aria-expanded') === 'false'){
+      await page.locator('#addNodePanel .panelHeader').click();
+    }
+    const listOpened = page.waitForEvent('popup');
+    await page.locator('#btnOpenNodeList').click();
+    const list = await listOpened;
+    await list.waitForFunction(()=>document.title === 'ノード一覧 - FACT_SIM');
+    assert.equal(await list.locator('#nodePropsBody > tr').count(), await page.evaluate(()=>App.graph._nodes.length));
+    assert.equal(await page.locator('#timelineDock #nodePropsPanel, #timelineDock #selectionInspectorPanel').count(), 0);
+    assert.equal(await page.locator('#timelineCanvas').isVisible(), true);
+    await list.locator('#nodePropsFilter').fill('Popup test source');
+    await list.waitForFunction(()=>document.querySelectorAll('#nodePropsBody .nodePropsInspectBtn').length === 1);
+    const detailsOpened = page.context().waitForEvent('page');
+    await list.locator('#nodePropsBody .nodePropsInspectBtn').click();
+    detailsPopup = await detailsOpened;
+    await detailsPopup.waitForFunction(()=>document.querySelector('.entityInspectorTab')?.textContent === 'フロー');
+    assert.equal(await detailsPopup.locator('.flowSourceRow select option').first().textContent(),'Save');
+    assert.equal(await detailsPopup.locator('.flowSourceRepeat').textContent(),' 生成順序を繰り返す');
+    await list.locator('.workspacePopoutActions').getByRole('button',{name:'閉じる'}).click();
+    assert.equal(await page.locator('#workspacePopoutPanels #nodePropsPanel').count(), 1);
+    assert.equal(await page.locator('#timelineCanvas').isVisible(), true);
+    await detailsPopup.screenshot({ path:path.join(repoRoot,'tmp/i18n-workspace-ja.png') });
   });
   await check('Details popout responds to language changes', async ()=>{
-    const opened = page.waitForEvent('popup');
-    await page.evaluate(()=>App.openWorkspacePopout('inspector'));
-    const popup = await opened;
+    const popup = detailsPopup;
     await popup.waitForFunction(()=>document.querySelector('.workspacePopoutTitle')?.textContent === '詳細');
     assert.equal(await popup.getAttribute('html','lang'),'ja');
     const dialogPromise = popup.waitForEvent('dialog');
@@ -146,17 +163,23 @@ try {
       assert.equal(await page.evaluate(()=>{
         const control = document.getElementById('workspaceLanguageSelect').getBoundingClientRect();
         const sidebar = document.getElementById('sidebar').getBoundingClientRect();
-        return control.left >= sidebar.left && control.right <= sidebar.right;
+        const widths = Array.from(document.querySelectorAll('#workspaceTabs button'), tab => tab.getBoundingClientRect().width);
+        return control.left >= sidebar.left && control.right <= sidebar.right && Math.max(...widths) - Math.min(...widths) < 1;
       }),true);
     }
     await page.screenshot({ path:path.join(repoRoot,'tmp/i18n-workspace-ja.png') });
   });
   await check('Factory 3D editor labels switch without changing its control values', async ()=>{
-    assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'グラフ');
+    assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'Graph');
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(()=>!!document.getElementById('factory3dEditor'));
     await page.locator('[data-world-mode="edit"]').click();
     await page.waitForFunction(()=>document.querySelector('#factory3dEditor [data-action="place"]').textContent === '床面に配置');
+    await page.evaluate(()=>{
+      const object = App.factoryLayout3D.getData().objects[0];
+      App.view3d.editor.select(object.id);
+    });
+    assert.equal(await page.locator('#workspace3DMenu').evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1), true);
     assert.equal(await page.locator('#factory3dEditor optgroup').first().getAttribute('label'),'一般設備');
     const before = await page.locator('#factory3dEditor [data-field="library"]').inputValue();
     await page.selectOption('#workspaceLanguageSelect','en');

@@ -10,8 +10,6 @@
       this.visible = false; this.viewer = null; this.pending = null; this.timer = null;
       this.listeners = new AbortController();
       const options = { signal:this.listeners.signal };
-      document.querySelector('[data-camera3d="fit"]').addEventListener('click', () => this.viewer?.fit(), options);
-      document.querySelector('[data-camera3d="focus"]').addEventListener('click', () => this.focusSelected(), options);
       document.getElementById('view3dLabels').addEventListener('change', event => this.viewer?.labels.setEnabled(event.target.checked), options);
       document.getElementById('view3dConnections').addEventListener('change', event => this.viewer?.connections.setEnabled(event.target.checked), options);
       document.getElementById('view3dRetry').addEventListener('click', () => this.show(), options);
@@ -40,14 +38,15 @@
       const body = document.body, mobile = body.classList.contains('mobile-ui'), tablet = body.classList.contains('tablet-ui');
       const sidebar = document.getElementById('sidebar'), dock = document.getElementById('timelineDock');
       const nav = document.getElementById(mobile ? 'mobileNav' : 'tabletActionBar');
-      // The dock's computed height can exceed --timeline-height when Details is
-      // expanded. Observe the actual panels rather than duplicating UI rules.
+      // Read the actual dock and nav sizes so the canvas and shortcut hints stay aligned.
       const left = body.classList.contains('sidebar-hidden') || mobile || tablet ? 0 : sidebar.offsetLeft + sidebar.offsetWidth;
       const dockInset = body.classList.contains('timeline-hidden') ? 0 : root.innerHeight - dock.offsetTop;
       const bottom = mobile ? nav.offsetHeight : Math.max(dockInset, tablet ? nav.offsetHeight : 0);
-      for(const [key, value] of Object.entries({ left, bottom })){
-        const next = value + 'px'; if(this.panel.style[key] !== next) this.panel.style[key] = next;
-      }
+      const rootStyle = this.panel.parentElement.style;
+      const bottomInset = bottom + 'px';
+      if(rootStyle.getPropertyValue('--workspace-canvas-bottom') !== bottomInset) rootStyle.setProperty('--workspace-canvas-bottom', bottomInset);
+      const leftInset = left + 'px';
+      if(this.panel.style.left !== leftInset) this.panel.style.left = leftInset;
       this.viewer?.resize();
     }
     shouldPause(){
@@ -112,6 +111,7 @@
       }
       this.viewer.start();
     }
+    fit(){ this.viewer?.fit(); }
     focusSelected(){
       if(!this.viewer) return;
       const id = this.editor?.selectedObjectId || App.visualization.getSelection()[0];
