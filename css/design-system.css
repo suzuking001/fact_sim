@@ -104,7 +104,8 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
   backdrop-filter: blur(2px);
   font-family: var(--ui-font);
 }
-#appRoot #sidebar > :is(#sidebarHeader,#controls,#fileControls,#backgroundPanel,#entityTypesPanel,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel,#advancedPanel,#shortcutPanel) {
+#appRoot #sidebar > #sidebarHeader,
+#appRoot #workspaceNodePanel > :is(#controls,#fileControls,#backgroundPanel,#entityTypesPanel,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel,#advancedPanel,#shortcutPanel) {
   flex-shrink: 0;
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-2);
@@ -116,8 +117,8 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
   box-shadow: none !important;
   backdrop-filter: none;
 }
-#appRoot #sidebar > .sidebar-panel-collapsible.is-collapsed { padding: var(--ui-space-2); background: transparent !important; }
-#appRoot #sidebar > .sidebar-panel-collapsible.is-collapsed:hover { background: var(--ui-panel-translucent-light) !important; }
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed { padding: var(--ui-space-2); background: transparent !important; }
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed:hover { background: var(--ui-panel-translucent-light) !important; }
 #appRoot #sidebarHeader { height: auto; min-height: 42px; padding: 2px var(--ui-space-2) var(--ui-space-2); margin: 0; }
 #appRoot #sidebarHeader .appLogo { width: 30px; height: 30px; }
 #appRoot #sidebarHeader .appBrandText { font-size: 15px; letter-spacing: .06em; }
@@ -246,9 +247,7 @@ body.sim-running #appRoot :is(#timelineDock,#timelineBody,#timelineChartPanel,#n
 .sensorChartButton.is-primary:hover { background: var(--ui-primary-hover); }
 .sensorChartModalCanvas { border-color: var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface); box-shadow: none; }
 
-/* The AI panel now consumes the same tokens without changing its layout. */
 #aiPanel { color: var(--ui-text); background: var(--ui-panel-translucent); border-color: var(--ui-border); font-family: var(--ui-font); }
-#aiPanelToggle { border-color: var(--ui-border); background: var(--ui-primary); color: var(--ui-on-primary); }
 .aiPanelHeader, .aiComposer { border-color: var(--ui-border); background: var(--ui-surface); }
 .aiPanelHeader span, .aiModelInfo, .aiImageHint { color: var(--ui-text-muted); }
 .aiSettings { border-color: var(--ui-border); background: var(--ui-panel-translucent-light); }
@@ -267,7 +266,7 @@ body.sim-running #appRoot :is(#timelineDock,#timelineBody,#timelineChartPanel,#n
 .aiPanelHeader span[data-state="ready"] { color: var(--ui-success); }
 
 /* The opening screen uses the same restrained palette while keeping its live graph preview. */
-body:not(.landing-hidden) #appRoot :is(#sidebar,#editorTopHud,#timelineDock,#aiPanel,#mobileNav,#tabletActionBar) { visibility: hidden; }
+body:not(.landing-hidden) #appRoot :is(#sidebar,#editorTopHud,#timelineDock,#mobileNav,#tabletActionBar) { visibility: hidden; }
 body:not(.landing-hidden) #landing { background: rgb(245 245 247 / 78%); }
 body:not(.landing-hidden) #landing::before,
 body:not(.landing-hidden) #landing::after,

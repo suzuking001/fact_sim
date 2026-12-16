@@ -721,6 +721,7 @@ if(btnBenchmark){
   }catch(e){}
   const updateRailState = ()=>{
     const hidden = body.classList.contains('sidebar-hidden');
+    sidebar.inert = hidden;
     rail.setAttribute('aria-expanded', hidden ? 'false' : 'true');
     const label = hidden ? 'Drag right to show side panel' : 'Drag left on edge to hide side panel';
     rail.setAttribute('aria-label', label);
@@ -805,22 +806,6 @@ if(btnBenchmark){
     updateRailState();
   });
 
-  // Sidebar should always be wheel-scrollable even if graph handlers consume wheel events.
-  if(sidebar && !sidebar.__wheelScrollHooked){
-    sidebar.addEventListener('wheel', (e)=>{
-      if(body.classList.contains('sidebar-hidden')) return;
-      const max = Math.max(0, sidebar.scrollHeight - sidebar.clientHeight);
-      if(max <= 0) return;
-      const delta = Number(e.deltaY) || 0;
-      if(delta === 0) return;
-      const next = Math.max(0, Math.min(max, sidebar.scrollTop + delta));
-      if(next === sidebar.scrollTop) return;
-      sidebar.scrollTop = next;
-      e.preventDefault();
-      e.stopPropagation();
-    }, { passive: false });
-    sidebar.__wheelScrollHooked = true;
-  }
 })();
 
 // Phone viewer layout and bottom navigation
@@ -831,7 +816,7 @@ if(btnBenchmark){
   if(!nav || !dock) return;
   const buttons = Array.from(nav.querySelectorAll('.mobileNavBtn[data-mobile-panel]'));
   const query = window.matchMedia('(max-width: 760px)');
-  let activePanel = 'graph';
+  let activePanel = 'canvas';
   let desktopSidebarHidden = !!(typeof App.getSavedSidebarHidden === 'function'
     ? App.getSavedSidebarHidden()
     : body.classList.contains('sidebar-hidden'));
@@ -845,14 +830,14 @@ if(btnBenchmark){
 
   const detectActivePanel = ()=>{
     if(!body.classList.contains('mobile-ui')) return activePanel;
-    if(!body.classList.contains('sidebar-hidden')) return 'run';
+    if(!body.classList.contains('sidebar-hidden')) return 'menu';
     if(!body.classList.contains('timeline-hidden')){
       const view = dock.dataset.view || 'chart';
       if(view === 'props') return 'nodes';
       if(view === 'inspector') return 'details';
       return 'timeline';
     }
-    return body.classList.contains('view3d-active') ? '3d' : 'graph';
+    return 'canvas';
   };
 
   const syncButtons = ()=>{
@@ -870,10 +855,10 @@ if(btnBenchmark){
     window.requestAnimationFrame(()=>{
       if(!body.classList.contains('mobile-ui')) return;
       if(activePanel !== panel) return;
-      if(panel === 'run'){
+      if(panel === 'menu'){
         if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
         if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
-      }else if(panel === 'graph' || panel === '3d'){
+      }else if(panel === 'canvas'){
         if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
         if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
       }else{
@@ -887,16 +872,16 @@ if(btnBenchmark){
   };
 
   const applyMobilePanel = (panel)=>{
-    const requestedPanel = String(panel || 'graph');
+    const requestedPanel = String(panel || 'canvas');
     activePanel = requestedPanel;
     if(!body.classList.contains('mobile-ui')){
       syncButtons();
       return;
     }
-    if(requestedPanel === 'run'){
+    if(requestedPanel === 'menu'){
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
-    }else if(requestedPanel === 'graph' || requestedPanel === '3d'){
+    }else if(requestedPanel === 'canvas'){
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
     }else{
@@ -905,7 +890,6 @@ if(btnBenchmark){
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(false, { toast:false });
     }
     activePanel = requestedPanel;
-    if(requestedPanel === 'graph' || requestedPanel === '3d') App.view3d?.setView(requestedPanel);
     syncButtons();
     schedulePanelEnforcement(requestedPanel);
     window.dispatchEvent(new Event('resize'));
@@ -933,7 +917,7 @@ if(btnBenchmark){
     if(mobile){
       desktopSidebarHidden = body.classList.contains('sidebar-hidden');
       desktopTimelineHidden = body.classList.contains('timeline-hidden');
-      applyMobilePanel('graph');
+      applyMobilePanel('canvas');
     }else{
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(desktopSidebarHidden, { persist:false });
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(desktopTimelineHidden, { toast:false });
@@ -959,11 +943,6 @@ if(btnBenchmark){
   }
 
   window.addEventListener('resize', syncFromMutations);
-  window.addEventListener('load', ()=>{
-    if(!body.classList.contains('mobile-ui')) return;
-    window.setTimeout(()=> applyMobilePanel('graph'), 0);
-    window.setTimeout(()=> applyMobilePanel('graph'), 240);
-  });
   updateMode();
 })();
 
@@ -974,7 +953,7 @@ if(btnBenchmark){
   if(!bar) return;
   const buttons = Array.from(bar.querySelectorAll('.tabletActionBtn[data-tablet-action]'));
   const query = window.matchMedia('(min-width: 761px) and (max-width: 1180px)');
-  let activeAction = 'run';
+  let activeAction = '';
   let desktopSidebarHidden = !!(typeof App.getSavedSidebarHidden === 'function'
     ? App.getSavedSidebarHidden()
     : body.classList.contains('sidebar-hidden'));
@@ -1007,14 +986,16 @@ if(btnBenchmark){
   };
 
   const applyAction = (action)=>{
-    activeAction = String(action || 'run');
+    activeAction = String(action || 'menu');
     if(!body.classList.contains('tablet-ui')){
       syncButtons();
       return;
     }
-    if(activeAction === 'run'){
-      if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
+    if(activeAction === 'menu'){
+      const open = body.classList.contains('sidebar-hidden');
+      if(open && typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
+      if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(!open, { persist:false, syncMobileUi:false });
+      if(!open) activeAction = '';
     }else if(activeAction === 'add-node'){
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(false, { persist:false, syncMobileUi:false });
@@ -1052,7 +1033,7 @@ if(btnBenchmark){
       desktopTimelineHidden = body.classList.contains('timeline-hidden');
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(true, { persist:false, syncMobileUi:false });
       if(typeof App.setTimelineHidden === 'function') App.setTimelineHidden(true, { toast:false });
-      activeAction = 'run';
+      activeAction = '';
       syncButtons();
     }else{
       if(typeof App.setSidebarHidden === 'function') App.setSidebarHidden(desktopSidebarHidden, { persist:false, syncMobileUi:false });
@@ -1548,7 +1529,7 @@ window.beginGroupPlacement = beginGroupPlacement;
 })();
 
 (function(){
-  const sidebar = document.getElementById('sidebar');
+  const nodePanel = document.getElementById('workspaceNodePanel');
   const exampleSelect = document.getElementById('exampleSelect');
   const renderFpsSelect = document.getElementById('renderFpsSelect');
   const realtimeFactor = document.getElementById('realtimeFactorValue');
@@ -1561,7 +1542,7 @@ window.beginGroupPlacement = beginGroupPlacement;
   const nodeKindSelect = document.getElementById('nodeKindSelect');
   const overviewQuickTip = document.getElementById('overviewQuickTip');
   const bgLayoutEnabled = document.getElementById('bgLayoutEnabled');
-  if(!sidebar) return;
+  if(!nodePanel) return;
   const defaultCollapseState = {
     controls: false,
     backgroundPanel: true,
@@ -1594,19 +1575,19 @@ window.beginGroupPlacement = beginGroupPlacement;
   const collapseState = readCollapseState();
 
   function revealSidebarPanel(panel){
-    if(!panel || !sidebar || typeof panel.getBoundingClientRect !== 'function') return;
+    if(!panel || nodePanel.hidden) return;
     window.requestAnimationFrame(()=>{
       try{
         const panelRect = panel.getBoundingClientRect();
-        const sidebarRect = sidebar.getBoundingClientRect();
+        const sidebarRect = nodePanel.getBoundingClientRect();
         const topGap = panelRect.top - sidebarRect.top;
         const bottomGap = panelRect.bottom - sidebarRect.bottom;
         if(topGap < 12){
-          sidebar.scrollTop += topGap - 12;
+          nodePanel.scrollTop += topGap - 12;
           return;
         }
         if(bottomGap > -12){
-          sidebar.scrollTop += bottomGap + 12;
+          nodePanel.scrollTop += bottomGap + 12;
         }
       }catch(_e){}
     });
@@ -1717,6 +1698,7 @@ window.beginGroupPlacement = beginGroupPlacement;
   App.focusSidebarPanel = function(panelId){
     const panel = document.getElementById(panelId);
     if(!panel) return false;
+    if(nodePanel.hidden && nodePanel.contains(panel)) App.selectWorkspaceTab?.('graph');
     if(accordionIds.includes(panelId)) expandPanelExclusive(panelId);
     else{
       setPanelCollapsed(panel, false);

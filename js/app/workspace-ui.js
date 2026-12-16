@@ -41,6 +41,35 @@
   function init(){
     const sidebar = document.getElementById('sidebar');
     if(!sidebar) return;
+    const tabs = Array.from(sidebar.querySelectorAll('#workspaceTabs [role="tab"]'));
+    App.selectWorkspaceTab = function(name){
+      const selected = tabs.find(tab => tab.dataset.workspaceTab === name);
+      if(!selected) return;
+      for(const tab of tabs){
+        const active = tab === selected;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+      }
+      if(name !== 'ai') App.view3d?.setView(name);
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => App.selectWorkspaceTab(tab.dataset.workspaceTab));
+      tab.addEventListener('keydown', event => {
+        let next;
+        switch(event.key){
+          case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+          case 'ArrowRight': next = (index + 1) % tabs.length; break;
+          case 'Home': next = 0; break;
+          case 'End': next = tabs.length - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        const target = tabs[next];
+        App.selectWorkspaceTab(target.dataset.workspaceTab);
+        target.focus();
+      });
+    });
     // DOM order matches both the visual hierarchy and keyboard navigation.
     const controls = document.getElementById('controls');
     controls.after(document.getElementById('addNodePanel'));

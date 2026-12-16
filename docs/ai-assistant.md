@@ -1,6 +1,6 @@
 # FactSim AI Assistant
 
-FactSim AI Assistant is an optional browser-side layer. Closing the panel or leaving every provider disconnected does not change the existing editor or simulation workflow.
+Open **AI** in the left workspace menu to configure a provider or use the chat. The active graph or 3D canvas stays in view. Switching workspace tabs keeps the chat and its draft.
 
 ## Architecture
 

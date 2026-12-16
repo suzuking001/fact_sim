@@ -63,7 +63,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({channel:'msedge',headless:true});
-const page=await browser.newPage({viewport:{width:1440,height:960}});
+const page=await browser.newPage({viewport:{width:1440,height:960},locale:'en-US'});
 const pageErrors=[];page.on('pageerror',error=>pageErrors.push(String(error)));page.on('console',message=>{if(message.type()==='error')pageErrors.push(`console: ${message.text()}`);});
 const report={generatedAt:new Date().toISOString(),checks:[],pageErrors};
 function check(name,pass,details=null){report.checks.push({name,pass:!!pass,details});if(!pass)throw new Error(`${name}: ${JSON.stringify(details)}`);}
@@ -73,15 +73,16 @@ try{
   await page.waitForFunction(()=>window.App?.AI?.agent && window.App?.graph?._nodes?.length,{timeout:20000});
   await page.evaluate(()=>applyExampleData(EXAMPLES.simple,'simple'));
   await page.waitForTimeout(300);
+  check('node editor opens by default with AI available in the left menu',await page.locator('#workspaceNodePanel').isVisible() && !await page.locator('#aiPanel').isVisible());
+  await page.locator('#workspaceTabAI').click();
   const initial=await page.evaluate(()=>({
-    panelVisible:!!document.getElementById('aiPanel')?.offsetWidth,
-    panelOpen:document.body.classList.contains('ai-panel-open'),
+    panelVisible:!!document.querySelector('#sidebar #aiPanel:not([hidden])')?.offsetWidth,
     providers:Array.from(document.getElementById('aiProviderSelect').options).map(option=>option.value),
     models:Array.from(document.getElementById('aiModelSelect').options).map(option=>option.value),
     tools:App.AI.toolRegistry.list().map(tool=>({name:tool.name,mode:tool.mode,risk:tool.risk})),
     summary:App.AI.FactSimTools.modelSummary()
   }));
-  check('panel loads independently',initial.panelVisible && initial.panelOpen,initial);
+  check('AI panel loads independently in the left menu',initial.panelVisible,initial);
   check('all providers are selectable',initial.providers.join(',')==='webllm,ollama,openai-compatible',initial.providers);
   check('webllm model registry has profiles',initial.models.length>=3,initial.models);
   const requestedBrowserModels=[
@@ -697,17 +698,21 @@ try{
   check('UI accepts and persists an unlimited Ollama timeout',await page.evaluate(()=>App.AI.agent.provider.requestTimeoutMs===0 && App.AI.agent.generationOptions.requestTimeoutMs===0 && JSON.parse(localStorage.getItem('factsim-ai-settings')).generation.requestTimeoutSeconds===0));
   await page.locator('#aiRequestTimeoutSeconds').evaluate(input=>input.parentElement.scrollIntoView({block:'start'}));
   await page.screenshot({path:path.join(root,'tmp','ai-generation-settings-desktop.png'),fullPage:true});
-  await page.setViewportSize({width:390,height:844});await page.locator('#aiRequestTimeoutSeconds').evaluate(input=>input.parentElement.scrollIntoView({block:'start'}));
-  const mobileSettings=await page.evaluate(()=>{const panel=document.getElementById('aiPanel').getBoundingClientRect(),input=document.getElementById('aiRequestTimeoutSeconds').getBoundingClientRect(),composer=document.querySelector('.aiComposer').getBoundingClientRect();return {inBounds:input.left>=panel.left && input.right<=panel.right && panel.right<=innerWidth,composerVisible:composer.bottom<=innerHeight && composer.height>0};});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('[data-mobile-panel="menu"]').click();
+  await page.waitForFunction(()=>document.getElementById('sidebar').getBoundingClientRect().left>=0);
+  await page.locator('#aiRequestTimeoutSeconds').evaluate(input=>input.parentElement.scrollIntoView({block:'start'}));
+  const mobileSettings=await page.evaluate(()=>{const panel=document.getElementById('aiPanel').getBoundingClientRect(),input=document.getElementById('aiRequestTimeoutSeconds').getBoundingClientRect(),composer=document.querySelector('.aiComposer').getBoundingClientRect();return {inBounds:input.left>=panel.left && input.right<=panel.right && panel.right<=innerWidth,composerVisible:composer.bottom<=panel.bottom && composer.height>0};});
   check('advanced settings stay within the mobile panel and leave the composer accessible',mobileSettings.inBounds && mobileSettings.composerVisible,mobileSettings);
   await page.screenshot({path:path.join(root,'tmp','ai-generation-settings-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:960});
   await page.screenshot({path:screenshotPath,fullPage:true});
-  await page.getByRole('button',{name:'Toggle AI Assistant'}).click();
-  check('panel collapses without stopping FactSim',await page.evaluate(()=>!document.body.classList.contains('ai-panel-open') && !isSimRunning()),null);
+  await page.locator('#visualizationTabGraph').click();
+  check('switching to the node editor hides AI and preserves its draft',!await page.locator('#aiPanel').isVisible() && await page.locator('#aiChatInput').inputValue()==='[test-generation-settings] invalid');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.App?.AI?.agent && !document.getElementById('aiOllamaModels').disabled);
   check('reopening saved Ollama settings restores the chosen model and automatically fetches the full list',await page.locator('#aiProviderSelect').inputValue()==='ollama' && await page.locator('#aiOllamaModels').inputValue()==='mock-ollama' && await page.locator('#aiOllamaModels option[value="mock-text"]').count()===1);
   check('reopening restores zero timeout and all generation values',await page.evaluate(()=>document.getElementById('aiRequestTimeoutSeconds').value==='0' && document.getElementById('aiMaxOutputTokens').value==='1234' && document.getElementById('aiOllamaSeed').value==='42' && App.AI.agent.maxToolIterations===2));
+  await page.locator('#workspaceTabAI').click();
   await page.locator('#aiAdvancedSettings summary').click();await page.locator('#aiResetGenerationSettings').click();
   check('reset restores generation defaults while retaining provider, model and endpoint',await page.evaluate(()=>{const settings=JSON.parse(localStorage.getItem('factsim-ai-settings'));return settings.generation.requestTimeoutSeconds===90 && settings.generation.temperature===0.2 && settings.generation.maxOutputTokens===null && settings.generation.numCtx===null && settings.provider==='ollama' && settings.ollamaModel==='mock-ollama' && settings.ollamaEndpoint.endsWith('/mock-ollama');}));
   await page.evaluate(()=>{const settings=JSON.parse(localStorage.getItem('factsim-ai-settings'));settings.ollamaModel='removed-model:tag';localStorage.setItem('factsim-ai-settings',JSON.stringify(settings));});

@@ -152,6 +152,7 @@ try {
     await page.screenshot({ path:path.join(repoRoot,'tmp/i18n-workspace-ja.png') });
   });
   await check('Factory 3D editor labels switch without changing its control values', async ()=>{
+    assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'グラフ');
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(()=>!!document.getElementById('factory3dEditor'));
     await page.locator('[data-world-mode="edit"]').click();
@@ -159,6 +160,7 @@ try {
     assert.equal(await page.locator('#factory3dEditor optgroup').first().getAttribute('label'),'一般設備');
     const before = await page.locator('#factory3dEditor [data-field="library"]').inputValue();
     await page.selectOption('#workspaceLanguageSelect','en');
+    assert.equal(await page.locator('#visualizationTabGraph').textContent(),'Graph');
     assert.equal(await page.locator('#factory3dEditor [data-action="place"]').textContent(),'Place on ground');
     assert.equal(await page.locator('#factory3dEditor [data-field="library"]').inputValue(),before);
     await page.selectOption('#workspaceLanguageSelect','ja');

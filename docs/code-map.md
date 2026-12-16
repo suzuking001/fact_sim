@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 起動・script 読込順 | `index.html` | `js/app.js`, `js/core.js`, `js/app/state.js`, `js/app/graph-init.js` |
 | ダブルクリックでローカル HTTP 起動 | `Start_FactSim.bat` | `scripts/start-factsim.ps1`（Python 3・localhost 限定サーバー・既存サーバー再利用） |
-| 全体 UI・画面切替 | `js/app/ui.js`, `js/app/workspace-ui.js` | `js/app/landing.js`, `css/design-system.css`, `css/app.css`, `css/workspace.css` |
+| 全体 UI・画面切替・左メニューのタブ | `js/app/ui.js`, `js/app/workspace-ui.js` | `index.html`（タブとメニュー）、`js/app/landing.js`, `css/design-system.css`, `css/app.css`, `css/workspace.css` |
 | 日本語・英語切替（初回はブラウザ設定、未対応時は日本語） | `js/app/i18n.js`, `js/app/i18n-translations.js` | `css/i18n.css`, `index.html`（言語選択）、`docs/i18n.md`, `mcp/scripts/test-i18n.mjs` |
 | 3D工場配置・編集・Port / Route・可視化・Camera・GLB | `js/view3d/View3DController.js`, `js/view3d/FactoryLayout3D.js`, `js/visualization/VisualizationAdapter.js` | `js/view3d/SpatialBinding.js`, `js/view3d/FactoryEditor3D.js`, `js/view3d/FactoryEditorUI.js`, `js/view3d/RouteEditor3D.js`, `js/view3d/*Renderer3D.js`, `js/view3d/CameraController.js`, `js/view3d/ModelLoader.js`, `css/view3d.css`, `docs/view3d.md` |
 | 3D設備アニメーション・多関節ロボット・AGV・Work追従 | `js/view3d/EquipmentAnimationController.js` | `js/view3d/RobotAnimator.js`, `js/view3d/AGVAnimator.js`, `js/view3d/WorkRenderer3D.js`, `js/view3d/SpatialBinding.js`, `mcp/scripts/test-equipment-animation.mjs`, `docs/view3d.md` |

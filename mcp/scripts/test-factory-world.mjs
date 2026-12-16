@@ -20,9 +20,8 @@ try {
   page.on('console', message => { if(['error','warning'].includes(message.type())) report.consoleErrors.push(message.text()); });
   await runtime.reloadPage(); await runtime.loadExample('simple'); await runtime.stopSimulation();
   await page.setViewportSize({ width:1440, height:1100 });
-  await page.evaluate(() => { document.body.classList.add('landing-hidden','sidebar-hidden','timeline-hidden'); });
+  await page.evaluate(() => { App.setSidebarHidden(false, { persist:false }); document.body.classList.add('landing-hidden','timeline-hidden'); });
   await page.locator('#visualizationTab3D').click(); await page.waitForFunction(() => App.view3d.viewer?.active);
-  await page.locator('#aiPanelClose').click();
   const project = (kind, id) => page.evaluate(({ kind, id }) => {
     const viewer = App.view3d.viewer, B = BABYLON;
     const position = kind === 'object' ? viewer.nodes.entries.get(id).mesh.getAbsolutePosition() : new B.Vector3(id.x,id.y,id.z);
@@ -33,6 +32,12 @@ try {
     return { x:rect.left + projected.x * rect.width / viewer.engine.getRenderWidth(), y:rect.top + projected.y * rect.height / viewer.engine.getRenderHeight() };
   }, {kind,id});
   const object = id => page.evaluate(id => JSON.parse(JSON.stringify(App.factoryLayout3D.object(id))), id);
+  const resetCamera = () => page.evaluate(() => {
+    const viewer = App.view3d.viewer;
+    viewer.camera.camera.alpha = -Math.PI / 2;
+    viewer.camera.camera.beta = Math.PI / 3;
+    viewer.fit();
+  });
   const press = async key => { await page.locator('#view3dCanvas').focus(); await page.keyboard.press(key); };
   const field = name => page.locator(`#factory3dEditor [data-field="${name}"]`);
   const setVector = async (name, vector) => {
@@ -77,7 +82,7 @@ try {
     const language = await page.evaluate(() => { const current = App.i18n.language; App.i18n.setLanguage('ja'); return current; });
     assert.match(await help.innerText(),/中ボタンドラッグ/);
     await page.evaluate(language => App.i18n.setLanguage(language),language);
-    await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
+    await resetCamera();
     const before = await object(firstId), point = await project('object',firstId);
     await page.mouse.move(point.x,point.y); await page.mouse.down(); await page.mouse.move(point.x+35,point.y+20,{steps:6}); await page.mouse.up();
     assert.deepEqual((await object(firstId)).position,before.position);
@@ -92,13 +97,13 @@ try {
       const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
       return {alpha,beta,radius,target:target.asArray()};
     });
-    const topBefore = await orbit();
+    const panBefore = await orbit();
     await page.keyboard.down('Shift'); await drag('middle'); await page.keyboard.up('Shift');
-    const topAfter = await orbit();
-    assert.notDeepEqual(topAfter.target,topBefore.target);
-    assert.equal(topAfter.alpha,topBefore.alpha); assert.equal(topAfter.radius,topBefore.radius);
+    const panAfter = await orbit();
+    assert.notDeepEqual(panAfter.target,panBefore.target);
+    assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.radius,panBefore.radius);
     await page.evaluate(() => App.view3d.editor.select(null));
-    await page.locator('[data-camera3d="perspective"]').click();
+    await resetCamera();
     const orbitBefore = await orbit();
     await drag('right'); assert.deepEqual(await orbit(),orbitBefore);
     await drag('middle');
@@ -118,25 +123,13 @@ try {
     const radius = (await orbit()).radius;
     await page.mouse.wheel(0,-120);
     await page.waitForFunction(radius => App.view3d.viewer.camera.camera.radius < radius,radius);
-    await page.locator('[data-camera3d="free"]').click();
-    const free = () => page.evaluate(() => {
-      const {position,rotation} = App.view3d.viewer.camera.camera;
-      return {position:position.asArray(),rotation:rotation.asArray()};
-    });
-    const freeBefore = await free();
-    await drag('middle','right');
-    const freePanned = await free();
-    assert.notDeepEqual(freePanned.position,freeBefore.position);
-    assert.deepEqual(freePanned.rotation,freeBefore.rotation);
-    await drag('middle');
-    const cameraBefore = await free();
-    assert.notDeepEqual(cameraBefore.rotation,freePanned.rotation);
+    const cameraBefore = await orbit();
     await page.locator('#view3dCanvas').focus(); await page.keyboard.down('w'); await page.waitForTimeout(180); await page.keyboard.up('w');
-    const cameraAfter = await free();
-    assert.ok(Math.hypot(...cameraAfter.position.map((value,index)=>value-cameraBefore.position[index]))>0.25);
-    assert.equal(await page.evaluate(()=>App.view3d.viewer.scene.activeCamera===App.view3d.viewer.camera.freeCamera),true);
+    const cameraAfter = await orbit();
+    assert.ok(Math.hypot(...cameraAfter.target.map((value,index)=>value-cameraBefore.target[index]))>0.25);
+    assert.equal(cameraAfter.alpha,cameraBefore.alpha); assert.equal(cameraAfter.beta,cameraBefore.beta);
   });
-  await check('orbit and top rotation keep the selected equipment fixed on screen', async () => {
+  await check('camera rotation keeps the selected equipment fixed on screen', async () => {
     const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
       .map(node => App.factoryLayout3D.objectForNode(node.id).id));
     const camera = () => page.evaluate(() => {
@@ -145,8 +138,8 @@ try {
     });
     const displacement = (point,before) => Math.hypot(point.x - before.x,point.y - before.y);
     const rect = await page.locator('#view3dCanvas').boundingBox();
-    for(const [mode,id,otherId] of [['perspective',ids[0],ids[1]],['perspective',ids[1],ids[0]],['top',ids[0],ids[1]]]){
-      await page.locator(`[data-camera3d="${mode}"]`).click();
+    for(const [id,otherId] of [ids, [...ids].reverse()]){
+      await resetCamera();
       const pivot = await project('object',id), other = await project('object',otherId), before = await camera();
       await page.mouse.click(pivot.x,pivot.y);
       await page.waitForFunction(id => App.view3d.editor.selectedObjectId === id,id);
@@ -156,8 +149,8 @@ try {
       const after = await camera();
       assert.ok(Math.abs(after.alpha - before.alpha)>0.02);
       assert.equal(after.radius,before.radius);
-      assert.ok(displacement(await project('object',id),pivot)<1,`${mode} pivot drift for ${id}`);
-      assert.ok(displacement(await project('object',otherId),other)>10,`${mode} should rotate around ${id}`);
+      assert.ok(displacement(await project('object',id),pivot)<1,`Pivot drift for ${id}`);
+      assert.ok(displacement(await project('object',otherId),other)>10,`Camera should rotate around ${id}`);
     }
     await page.mouse.click(rect.x+25,rect.y+90);
     await page.waitForFunction(() => App.view3d.editor.selectedObjectId === null);
@@ -168,7 +161,7 @@ try {
     assert.notEqual(after.alpha,before.alpha);
     assert.deepEqual(after.target,before.target);
   });
-  await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
+  await resetCamera();
   await page.locator('[data-world-mode="edit"]').click();
   await check('left drag grid snapping and spatial undo / redo', async () => {
     const before = await object(firstId), graphBefore = await page.evaluate(()=>App.graph._nodes.map(node=>[...node.pos]));
@@ -186,7 +179,6 @@ try {
     assert.equal(await page.evaluate(()=>App.view3d.editor.gizmos.rotationGizmoEnabled && !!App.view3d.editor.gizmos.attachedNode),true);
     const before = await object(firstId); await press('e'); assert.equal((await object(firstId)).rotation.y,before.rotation.y+15);
     await press('Control+z'); assert.equal((await object(firstId)).rotation.y,before.rotation.y);
-    await page.locator('[data-camera3d="perspective"]').click();
     await page.locator('[data-tool="scale"]').click();
     assert.equal(await page.evaluate(()=>App.view3d.editor.gizmos.scaleGizmoEnabled),true);
     await page.waitForTimeout(80);
@@ -205,7 +197,7 @@ try {
     await press('Control+z'); assert.deepEqual((await object(firstId)).scale,before.scale); assert.equal((await object(firstId)).model,before.model);
     await press('Control+y'); assert.equal((await object(firstId)).model,'unregistered-model');
     await page.locator('[data-tool="move"]').click();
-    await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
+    await page.locator('[data-camera3d="fit"]').click();
   });
   let decorationId;
   await check('library ghost placement, duplicate / delete and unique binding', async () => {
@@ -298,9 +290,8 @@ try {
   await check('save, page reload, load and simulation reset preserve the full layout', async () => {
     const saved=await page.evaluate(()=>App.serializeGraphDataForSave());
     await runtime.reloadPage();
-    await page.evaluate(saved=>{ stopSimulation(); App.applyGraphData(saved,{source:'file'}); document.body.classList.add('landing-hidden','sidebar-hidden','timeline-hidden'); },saved);
+    await page.evaluate(saved=>{ stopSimulation(); App.applyGraphData(saved,{source:'file'}); App.setSidebarHidden(false, { persist:false }); document.body.classList.add('landing-hidden','timeline-hidden'); },saved);
     await page.locator('#visualizationTab3D').click(); await page.waitForFunction(()=>App.view3d.viewer?.active);
-    if(await page.evaluate(()=>!document.getElementById('aiPanel').classList.contains('is-collapsed'))) await page.locator('#aiPanelClose').click();
     assert.deepEqual(await page.evaluate(()=>App.factoryLayout3D.getData()),saved.extra.factory3d);
     const before=await page.evaluate(()=>JSON.parse(JSON.stringify(App.factoryLayout3D.getData())));
     await page.evaluate(()=>App.restoreInitialGraphState());

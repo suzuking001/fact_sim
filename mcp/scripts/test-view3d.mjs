@@ -64,7 +64,6 @@ try {
   await check('2D selection → highlight and 3D click → existing inspector', async () => {
     await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[1]], false));
     await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).mesh.renderOutline);
-    await page.locator('[data-camera3d="top"]').click();
     await page.locator('[data-camera3d="fit"]').click();
     const target = await page.evaluate(() => {
       const viewer = App.view3d.viewer, node = App.graph._nodes[0], mesh = viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(node.id).id).mesh;
@@ -79,16 +78,15 @@ try {
     return { selectedNodeId:target.id };
   });
   await check('camera, labels and connection controls', async () => {
+    assert.deepEqual(await page.locator('#view3dCameraControls button').evaluateAll(buttons => buttons.map(button => button.dataset.camera3d)), ['fit','focus']);
     await page.locator('[data-camera3d="focus"]').click();
+    const focused = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
     await page.locator('[data-camera3d="fit"]').click();
-    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.mode === BABYLON.Camera.ORTHOGRAPHIC_CAMERA), true);
-    assert.ok(await page.evaluate(() => App.view3d.viewer.camera.camera.beta < 0.01));
+    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.camera.radius > radius, focused));
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.mode === BABYLON.Camera.PERSPECTIVE_CAMERA), true);
     await page.locator('#view3dLabels').uncheck(); await page.locator('#view3dConnections').uncheck();
     assert.equal(await page.evaluate(() => [...App.view3d.viewer.labels.labels.values()].every(row => !row.mesh.isEnabled()) && !App.view3d.viewer.connections.mesh.isEnabled()), true);
     await page.locator('#view3dLabels').check(); await page.locator('#view3dConnections').check();
-    await page.locator('[data-camera3d="perspective"]').click();
-    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.mode === BABYLON.Camera.PERSPECTIVE_CAMERA), true);
-    assert.ok(await page.evaluate(() => Math.abs(App.view3d.viewer.camera.camera.beta - Math.PI / 3) < 0.01));
   });
   await check('live Work motion, node state and final snapshot', async () => {
     await runtime.setPlaybackSpeed(1, false);
@@ -180,10 +178,41 @@ try {
     await page.evaluate(() => { App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id, { model:'' }); });
     await page.waitForFunction(() => !App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
   });
-  await check('resize and mobile Graph / 3D / Run / Timeline navigation', async () => {
-    await page.locator('#aiPanelClose').click();
+  await check('workspace tabs switch one left menu at a time and keep the canvas visible', async () => {
+    const graphTab = page.locator('#visualizationTabGraph');
+    const viewTab = page.locator('#visualizationTab3D');
+    const aiTab = page.locator('#workspaceTabAI');
+    const visiblePanels = () => page.locator('#sidebar [role="tabpanel"]:visible').evaluateAll(panels => panels.map(panel => panel.id));
+    await viewTab.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await visiblePanels(), ['aiPanel']);
+    assert.equal(await aiTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => App.view3d.viewer.active), true);
+    await page.locator('#aiChatInput').fill('Draft');
+    await aiTab.focus();
+    await page.keyboard.press('Home');
+    assert.deepEqual(await visiblePanels(), ['workspaceNodePanel']);
+    assert.equal(await graphTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#view3dPanel').isVisible(), false);
+    await graphTab.focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual(await visiblePanels(), ['aiPanel']);
+    assert.equal(await page.locator('#aiChatInput').inputValue(), 'Draft');
+    assert.equal(await page.locator('#graph').isVisible(), true);
+    await viewTab.click();
+    await page.waitForFunction(() => App.view3d.viewer.active);
+    assert.deepEqual(await visiblePanels(), ['workspace3DMenu']);
+    const editorToggle = page.locator('[data-world-mode="edit"]');
+    await editorToggle.click();
+    assert.equal(await page.locator('#workspace3DMenu #factory3dEditor').isVisible(), true);
+    await editorToggle.click();
+    assert.equal(await page.locator('#factory3dEditor').isVisible(), false);
+  });
+  await check('mobile Menu / Canvas / Timeline navigation shares the workspace tabs', async () => {
     await page.setViewportSize({ width:390, height:844 });
-    await page.locator('[data-mobile-panel="3d"]').click();
+    await page.locator('[data-mobile-panel="menu"]').click();
+    await page.locator('#visualizationTab3D').click();
+    await page.locator('[data-mobile-panel="canvas"]').click();
     await page.waitForFunction(() => App.view3d.viewer.active && App.view3d.canvas.clientWidth > 0 && App.view3d.canvas.clientHeight > 0);
     const size = await page.evaluate(() => {
       const viewer = App.view3d.viewer;
@@ -191,18 +220,21 @@ try {
         aspect:viewer.engine.getRenderWidth() / viewer.engine.getRenderHeight() };
     });
     assert.ok(Math.abs(size.aspect - size.width / size.height) < 0.01);
-    await page.locator('[data-mobile-panel="run"]').click(); await page.waitForFunction(() => !App.view3d.viewer.active);
+    await page.locator('[data-mobile-panel="menu"]').click(); await page.waitForFunction(() => !App.view3d.viewer.active);
+    await page.locator('#workspaceTabAI').click();
+    assert.equal(await page.locator('#aiChatInput').isVisible(), true);
     await page.locator('[data-mobile-panel="timeline"]').click();
-    await page.locator('[data-mobile-panel="3d"]').click(); await page.waitForFunction(() => App.view3d.viewer.active);
-    await page.locator('[data-camera3d="top"]').click();
+    await page.locator('[data-mobile-panel="canvas"]').click(); await page.waitForFunction(() => App.view3d.viewer.active);
+    await page.locator('[data-camera3d="fit"]').click();
     await page.screenshot({ path:path.join(temporary, 'view3d-mobile.png') });
-    await page.locator('[data-mobile-panel="graph"]').click();
+    await page.locator('[data-mobile-panel="menu"]').click();
+    await page.locator('#visualizationTabGraph').click();
+    await page.locator('[data-mobile-panel="canvas"]').click();
     assert.equal(await page.evaluate(() => document.body.classList.contains('view3d-active')), false);
     await page.setViewportSize({ width:1440, height:900 });
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(() => App.view3d.viewer.active);
-    await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
-    await page.screenshot({ path:path.join(temporary, 'view3d-top.png') });
+    await page.locator('[data-camera3d="fit"]').click();
     return size;
   });
   await check('existing docks and Graph editing still work', async () => {

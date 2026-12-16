@@ -13,6 +13,7 @@
 #appRoot #sidebar{
   padding: 20px 16px;
   gap: 6px;
+  overflow: hidden;
   background: rgba(248,250,253,.88) !important;
   border-right: 1px solid rgba(255,255,255,.66);
   box-shadow: 14px 0 42px rgba(31,41,55,.07) !important;
@@ -67,7 +68,43 @@
   font-size:16px;
   font-weight:700;
 }
-#appRoot :where(#sidebar) > :is(#controls, #addNodePanel, #entityTypesPanel, #addGroupPanel, #addSyncroGroupPanel, #backgroundPanel, #advancedPanel, #shortcutPanel, #fileControls){
+#workspaceTabs{
+  display:grid;
+  grid-template-columns:2fr 1fr 1fr;
+  gap:2px;
+  flex:none;
+  border-bottom:1px solid var(--ui-border);
+}
+#appRoot #sidebar #workspaceTabs button{
+  min-height:38px;
+  min-width:0;
+  padding:4px 2px;
+  border:0 !important;
+  border-bottom:2px solid transparent !important;
+  border-radius:6px 6px 0 0 !important;
+  background:transparent !important;
+  color:var(--ui-text-secondary) !important;
+  font-size:13px;
+}
+#appRoot #sidebar #workspaceTabs button:hover{ background:var(--ui-surface-hover) !important; }
+#appRoot #sidebar #workspaceTabs button[aria-selected="true"]{
+  border-bottom-color:var(--ui-primary) !important;
+  background:var(--ui-surface-selected) !important;
+  color:var(--ui-text) !important;
+}
+.workspaceTabPanel{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  min-height:0;
+  min-width:0;
+  gap:6px;
+  padding:4px 2px;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.workspaceTabPanel[hidden]{ display:none; }
+#appRoot :where(#workspaceNodePanel) > :is(#controls, #addNodePanel, #entityTypesPanel, #addGroupPanel, #addSyncroGroupPanel, #backgroundPanel, #advancedPanel, #shortcutPanel, #fileControls){
   flex-shrink:0;
   padding:12px;
   gap:14px;
@@ -81,12 +118,12 @@
   margin:0;
 }
 #appRoot #sidebar > div::before{ content:none; }
-#appRoot #sidebar > .sidebar-panel-collapsible.is-collapsed{
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed{
   padding:9px 12px;
   border-color:transparent;
   background:transparent !important;
 }
-#appRoot #sidebar > .sidebar-panel-collapsible.is-collapsed:hover{
+#appRoot #workspaceNodePanel > .sidebar-panel-collapsible.is-collapsed:hover{
   border-color:var(--workspace-menu-line);
   background:rgba(255,255,255,.52) !important;
 }

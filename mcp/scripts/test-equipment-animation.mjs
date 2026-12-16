@@ -13,9 +13,8 @@ try{
   const page=await runtime.ensureReady();page.on('pageerror',error=>report.pageErrors.push(error.message));
   page.on('console',message=>{if(['warning','error'].includes(message.type()))report.consoleErrors.push(message.text());});
   await runtime.reloadPage();await runtime.loadExample('simple');await runtime.stopSimulation();await page.setViewportSize({width:1440,height:1000});
-  await page.evaluate(()=>document.body.classList.add('landing-hidden','sidebar-hidden','timeline-hidden'));
+  await page.evaluate(()=>{ App.setSidebarHidden(false, { persist:false }); document.body.classList.add('landing-hidden','timeline-hidden'); });
   await page.locator('#visualizationTab3D').click();await page.waitForFunction(()=>App.view3d.viewer?.active);
-  await page.locator('#aiPanelClose').click();
   await check('default robot / AGV migration, explicit overrides and six articulated joints',async()=>{
     const result=await page.evaluate(()=>{
       const store=App.factoryLayout3D, data=store.getData(),viewer=App.view3d.viewer;
@@ -131,7 +130,7 @@ try{
     const after=await page.evaluate(id=>{const viewer=App.view3d.viewer;return {progress:viewer.works.entries.get(id)?.work.operationProgress,vehicles:viewer.animations.vehicles.size};},before.id);
     assert.ok(after.progress>before.progress);assert.equal(after.vehicles,0);
     await runtime.stopSimulation();await page.waitForFunction(()=>!App.view3d.viewer.state.running);
-    await page.locator('[data-camera3d="perspective"]').click();await page.locator('[data-camera3d="fit"]').click();
+    await page.locator('[data-camera3d="fit"]').click();
     await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot-agv.png')});return {before:before.progress,after:after.progress,vehicles:after.vehicles};
   });
   await check('real timed carrier mission moves AGV on the independent route',async()=>{

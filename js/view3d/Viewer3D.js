@@ -61,7 +61,7 @@
     }
     start(){ if(!this.engine || this.active || this.disposed) return; this.active = true; this.lastFrame = 0; this.engine.runRenderLoop(this.loop); }
     stop(){ this.active = false; this.engine?.stopRenderLoop(this.loop); }
-    resize(){ if(this.disposed || !this.engine || !this.canvas.clientWidth || !this.canvas.clientHeight) return; this.engine.resize(); this.camera?.resize(); }
+    resize(){ if(this.disposed || !this.engine || !this.canvas.clientWidth || !this.canvas.clientHeight) return; this.engine.resize(); }
     fit(){ this.camera?.fit(this.bounds); }
     focus(id){ return this.camera?.focus(this.state?.nodes.find(node => node.id === id || node.nodeId === id)) || false; }
     dispose(){

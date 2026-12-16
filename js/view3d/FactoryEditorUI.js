@@ -5,22 +5,24 @@
   class FactoryEditorUI {
     constructor(editor){
       this.editor = editor; this.store = editor.store; this.listeners = new AbortController(); this.formSignature = '';
-      this.modeBar = document.createElement('span'); this.modeBar.className = 'factory3d-mode';
-      this.modeBar.innerHTML = '<button type="button" data-world-mode="view">VIEW</button><button type="button" data-world-mode="edit">EDIT</button>';
-      document.getElementById('view3dToolbar').prepend(this.modeBar);
+      this.editButton = document.createElement('button');
+      this.editButton.type = 'button';
+      this.editButton.className = 'workspaceCardHeading';
+      this.editButton.dataset.worldMode = 'edit';
+      this.editButton.textContent = 'Edit Layout';
+      this.editButton.setAttribute('aria-controls', 'factory3dEditor');
       this.panel = document.createElement('aside'); this.panel.id = 'factory3dEditor'; this.panel.hidden = true;
       this.panel.setAttribute('aria-label', 'Factory layout editor');
       const vectors = (prefix, title) => `<fieldset><legend>${title}</legend><div class="factory3d-vector">${axes.map(axis => `<label>${axis.toUpperCase()}<input type="number" step="any" data-vector="${prefix}" data-axis="${axis}" aria-label="${title} ${axis.toUpperCase()}"></label>`).join('')}</div></fieldset>`;
       this.panel.innerHTML = `
-        <h3>Factory Layout <button type="button" data-action="undo" title="Ctrl+Z">↶</button><button type="button" data-action="redo" title="Ctrl+Y">↷</button></h3>
-        <div class="factory3d-tools"><button type="button" data-tool="move">Move</button><button type="button" data-tool="rotate">Rotate</button><button type="button" data-tool="scale">Scale</button></div>
+        <div class="factory3d-tools factory3d-toolbar"><button type="button" data-tool="move">Move</button><button type="button" data-tool="rotate">Rotate</button><button type="button" data-tool="scale">Scale</button><button type="button" data-action="undo" aria-label="Undo" title="Ctrl+Z">↶</button><button type="button" data-action="redo" aria-label="Redo" title="Ctrl+Y">↷</button></div>
         <div class="factory3d-options"><label>Grid (m)<select data-setting="snap"><option value="0">Off</option><option value="0.1">0.1</option><option value="0.25">0.25</option><option value="0.5">0.5</option><option value="1">1</option></select></label><label>Angle<select data-setting="rotationSnap"><option value="0">Free</option><option>15</option><option>30</option><option>45</option><option>90</option></select></label></div>
-        <details open><summary>Equipment Library</summary>
+        <details open><summary class="workspaceCardHeading">Equipment Library</summary>
           <label>Equipment<select data-field="library"></select></label><button type="button" data-action="place">Place on ground</button>
           <label>Existing node<select data-field="node"></select></label><button type="button" data-action="from-node">Create / select 3D object</button>
           <p class="factory3d-hint" data-placement-hint hidden>Click the ground to place · Esc to cancel</p>
         </details>
-        <details data-object-section open><summary>Selected object</summary><p data-selection-label>Select equipment to edit.</p>
+        <details data-object-section open><summary class="workspaceCardHeading">Selected object</summary><p data-selection-label>Select equipment to edit.</p>
           <form data-object-form hidden>
             <label>Name<input data-field="name" maxlength="120"></label>
             <label>Equipment type<select data-field="equipmentType"></select></label>
@@ -32,20 +34,20 @@
           </form>
           <div class="factory3d-tools"><button type="button" data-action="duplicate">Duplicate</button><button type="button" data-action="delete">Delete 3D</button><button type="button" data-action="focus">Focus</button></div>
         </details>
-        <details data-port-section><summary>Local ports</summary><form data-port-form>
+        <details data-port-section><summary class="workspaceCardHeading">Local ports</summary><form data-port-form>
           <label>Port<select data-field="port"></select></label>${vectors('port','Local position (m)','0.1')}<button type="submit">Apply port</button>
         </form></details>
-        <details open><summary>Physical route</summary><label>Connection<select data-field="connection"></select></label>
+        <details open><summary class="workspaceCardHeading">Physical route</summary><label>Connection<select data-field="connection"></select></label>
           <label>Transport<select data-field="transport"><option value="agv">AGV</option><option value="direct">Work only</option></select></label>
           <div class="factory3d-tools"><button type="button" data-action="add-point">Add point</button><button type="button" data-action="remove-point">Delete point</button><button type="button" data-action="straight">Straight</button></div>
           <p class="factory3d-hint" data-route-hint hidden>Click the ground to add a waypoint.</p>
           <form data-route-form hidden><label>Waypoint<select data-field="waypoint"></select></label>${vectors('waypoint','World position (m)','0.1')}<button type="submit">Apply point</button></form>
         </details>
         <p class="factory3d-hint">Drag with the left button to move equipment<br>WASD: camera · Shift: faster · Q/E: rotate<br>Ctrl+D: duplicate · Delete: 3D only · F: focus</p>`;
-      document.getElementById('view3dPanel').append(this.panel);
+      document.getElementById('factory3dEditorHost').append(this.editButton, this.panel);
       for(const name of ['library','equipmentType']) this.library(this.field(name));
       const options = { signal:this.listeners.signal };
-      this.modeBar.addEventListener('click', event => { const mode = event.target.dataset.worldMode; if(mode) editor.setMode(mode); }, options);
+      this.editButton.addEventListener('click', () => editor.setMode(editor.mode === 'edit' ? 'view' : 'edit'), options);
       this.panel.addEventListener('click', event => {
         const tool = event.target.dataset.tool; if(tool) editor.setTool(tool);
         const action = event.target.dataset.action; if(!action || !editor.editable()) return;
@@ -86,6 +88,7 @@
       this.panel.querySelector('[data-route-form]').addEventListener('submit', event => {
         event.preventDefault(); if(editor.editable()) editor.routes.updatePoint(this.readVector('waypoint'));
       }, options);
+      this.refresh();
     }
     field(name){ return this.panel.querySelector('[data-field="' + name + '"]'); }
     library(select){
@@ -111,20 +114,29 @@
     }
     action(action){
       const editor = this.editor, routes = editor.routes;
-      if(action === 'place') editor.beginPlacement(this.field('library').value);
+      if(action === 'place'){
+        if(editor.beginPlacement(this.field('library').value)) this.focusCanvas();
+      }
       if(action === 'from-node') editor.select(this.store.createForNode(Number(this.field('node').value)));
       if(action === 'undo') this.store.undo(); if(action === 'redo') this.store.redo();
       if(action === 'duplicate') editor.select(this.store.duplicate(editor.selectedObjectId));
       if(action === 'delete') this.store.remove(editor.selectedObjectId);
       if(action === 'focus') editor.viewer.focus(editor.selectedObjectId);
-      if(action === 'add-point') routes.add();
+      if(action === 'add-point'){
+        routes.add();
+        if(routes.adding) this.focusCanvas();
+      }
       if(action === 'remove-point') routes.removeSelectedPoint();
       if(action === 'straight' && routes.connectionId !== null) this.store.setRoute(routes.connectionId, []);
     }
+    focusCanvas(){
+      if(document.body.classList.contains('mobile-ui')) App.setMobileUiPanel?.('canvas');
+      this.editor.viewer.canvas.focus({ preventScroll:true });
+    }
     refresh(){
       const editor = this.editor, running = !this.store.canEdit(), object = this.store.object(editor.selectedObjectId);
-      this.modeBar.querySelectorAll('button').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.worldMode === editor.mode)); button.disabled = running && button.dataset.worldMode === 'edit'; });
-      this.modeBar.querySelector('[data-world-mode="view"]').textContent = running ? 'PLAY' : 'VIEW';
+      this.editButton.disabled = running;
+      this.editButton.setAttribute('aria-expanded', String(editor.mode === 'edit'));
       this.panel.hidden = editor.mode !== 'edit'; if(this.panel.hidden) return;
       this.panel.querySelectorAll('[data-tool]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.tool === editor.tool)));
       this.panel.querySelector('[data-action="undo"]').disabled = !this.store.undoStack.length;
@@ -167,7 +179,7 @@
       }
       if(points[index]) this.writeVector('waypoint', points[index]);
     }
-    dispose(){ this.listeners.abort(); this.panel.remove(); this.modeBar.remove(); }
+    dispose(){ this.listeners.abort(); this.panel.remove(); this.editButton.remove(); }
   }
   world.FactoryEditorUI = FactoryEditorUI;
 })(window);

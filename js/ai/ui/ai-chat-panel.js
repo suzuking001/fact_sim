@@ -21,52 +21,6 @@
   }
   AI.prepareChatImage=prepareChatImage;
   function imageElement(image){const picture=document.createElement('img');picture.src=`data:${image.mimeType};base64,${image.data}`;picture.alt=image.name || '添付画像';return picture;}
-  function initPanelResize(panel){
-    const handle=$('aiPanelResizeHandle');if(!handle)return;
-    const storageKey='factsim-ai-panel-width';
-    let preferredWidth=panel.getBoundingClientRect().width,appliedWidth=0,drag=null,resizeFrame=0;
-    try{const saved=Number(localStorage.getItem(storageKey));if(Number.isFinite(saved) && saved>0)preferredWidth=saved;}catch(_e){}
-    function bounds(){
-      const viewport=root.innerWidth;
-      // Keep some canvas space on desktop; small screens use the existing overlay layout.
-      const graphLeft=document.body.classList.contains('sidebar-hidden') ? 0 : Math.max(0,$('sidebar')?.getBoundingClientRect().right || 0);
-      const max=Math.max(1,Math.floor(viewport<=520 ? viewport : viewport<=900 ? viewport*.92 : Math.max(280,viewport-graphLeft-240)));
-      return {min:Math.min(280,max),max};
-    }
-    function applyWidth(value){
-      const {min,max}=bounds(),width=Math.max(min,Math.min(max,Math.round(value)));
-      handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(max));handle.setAttribute('aria-valuenow',String(width));handle.setAttribute('aria-valuetext',`${width} px`);
-      if(width!==appliedWidth){
-        appliedWidth=width;document.documentElement.style.setProperty('--ai-panel-width',`${width}px`);
-        if(!resizeFrame)resizeFrame=root.requestAnimationFrame(()=>{resizeFrame=0;root.dispatchEvent(new Event('resize'));});
-      }
-      return width;
-    }
-    function persistWidth(){try{localStorage.setItem(storageKey,String(preferredWidth));}catch(_e){}}
-    function finishDrag(event){
-      if(!drag || event.pointerId!==drag.pointerId)return;
-      const pointerId=drag.pointerId;drag=null;document.body.classList.remove('ai-panel-resizing');
-      if(handle.hasPointerCapture(pointerId))handle.releasePointerCapture(pointerId);
-      persistWidth();
-    }
-    handle.addEventListener('pointerdown',event=>{
-      if(event.button!==0 || !event.isPrimary || panel.classList.contains('is-collapsed'))return;
-      event.preventDefault();handle.focus({preventScroll:true});
-      drag={pointerId:event.pointerId,startX:event.clientX,startWidth:panel.getBoundingClientRect().width};
-      handle.setPointerCapture(event.pointerId);document.body.classList.add('ai-panel-resizing');
-    });
-    handle.addEventListener('pointermove',event=>{
-      if(!drag || event.pointerId!==drag.pointerId)return;
-      preferredWidth=applyWidth(drag.startWidth+drag.startX-event.clientX);
-    });
-    for(const name of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(name,finishDrag);
-    handle.addEventListener('keydown',event=>{
-      if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-      event.preventDefault();const {min,max}=bounds(),step=event.shiftKey ? 50 : 10;
-      preferredWidth=applyWidth(event.key==='Home' ? min : event.key==='End' ? max : appliedWidth+(event.key==='ArrowLeft' ? step : -step));persistWidth();
-    });
-    root.addEventListener('resize',()=>applyWidth(preferredWidth));applyWidth(preferredWidth);
-  }
   function init(){
     const panel=$('aiPanel');if(!panel || panel.dataset.ready)return;panel.dataset.ready='true';
     let provider=null,streamBody=null,pendingImages=[],loadingImages=0,attachmentEpoch=0,ollamaModelsRequest=0;
@@ -182,20 +136,7 @@
     });
     agent.addEventListener('error',e=>{const message=e.detail.error?.message || String(e.detail.error);appendMessage('error',message);setStatus(message,'error');});
     agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);if(provider?.status==='ready')setStatus(`${provider.name} · ${provider.modelId}`,'ready');});
-    document.body.classList.add('ai-panel-open');
-    initPanelResize(panel);
-    $('aiPanelToggle').addEventListener('click',()=>{
-      const closed=panel.classList.toggle('is-collapsed');
-      document.body.classList.toggle('ai-panel-open',!closed);
-      $('aiPanelToggle').setAttribute('aria-expanded',String(!closed));
-      root.dispatchEvent(new Event('resize'));
-      // Resizing the canvas clears its bitmap; redraw even while simulation is paused.
-      if(App.canvas && typeof App.canvas.setDirty==='function') App.canvas.setDirty(true,true);
-      root.setTimeout(()=>{
-        if(App.canvas && typeof App.canvas.setDirty==='function') App.canvas.setDirty(true,true);
-      },230);
-    });
-    $('aiPanelClose').addEventListener('click',()=>$('aiPanelToggle').click());providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});$('aiChatInput').addEventListener('keydown',event=>{if(event.key==='Enter' && !event.shiftKey){event.preventDefault();send();}});
+    providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});$('aiChatInput').addEventListener('keydown',event=>{if(event.key==='Enter' && !event.shiftKey){event.preventDefault();send();}});
     $('aiOllamaModels').addEventListener('change',()=>{selectedOllamaModel=$('aiOllamaModels').value;persist();});
     $('aiOllamaEndpoint').addEventListener('change',()=>{persist();refreshOllamaModels();});
     $('aiAttachBtn').addEventListener('click',()=>$('aiImageFiles').click());
