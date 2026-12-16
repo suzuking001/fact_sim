@@ -16,6 +16,16 @@
     table:['Table','BUILDING',[2,0.8,1]], column:['Column','BUILDING',[0.4,3,0.4]]
   };
   world.defaultEquipmentAnimation = type => ['machine','equipment','generic','robot','robotCell','welding','inspection','press'].includes(type) ? 'robot' : 'none';
+  function equipmentTypeForNode(node){
+    const legacy = node.view3d || node.properties?.view3d || {}, role = node.properties?.role;
+    if(legacy.equipmentType || legacy.kind) return legacy.equipmentType || legacy.kind;
+    if(['source','sink','buffer','conveyor','agv'].includes(role)) return role;
+    const name = node.title + ' ' + node.type;
+    if(/carrier|shuttle|agv|transport route/i.test(name) || /^route R\d+$/i.test(node.title)) return 'agv';
+    if(/conveyor/i.test(name)) return 'conveyor';
+    if(/buffer/i.test(name)) return 'buffer';
+    return 'machine';
+  }
   class FactoryLayout3D {
     constructor(){ this.graph = null; this.data = null; this.undoStack = []; this.redoStack = []; this.transaction = null; }
     getData(graph = App.graph){
@@ -56,9 +66,7 @@
       const data = this.getData(graph);
       for(const node of graph?._nodes || []){
         if(data.objects.some(object => String(object.nodeId) === String(node.id)) || data.suppressedNodeIds.includes(String(node.id))) continue;
-        const legacy = node.view3d || node.properties?.view3d || {}, role = node.properties?.role;
-        const type = legacy.equipmentType || legacy.kind || (['source','sink','buffer','conveyor'].includes(role) ? role :
-          /carrier|shuttle|agv/i.test(node.title + ' ' + node.type) ? 'agv' : /conveyor/i.test(node.title) ? 'conveyor' : /buffer/i.test(node.title) ? 'buffer' : 'machine');
+        const legacy = node.view3d || node.properties?.view3d || {}, type = equipmentTypeForNode(node);
         const base = world.graphToWorldPosition([node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]);
         const size = world.graphToWorldPosition(node.size);
         data.objects.push(this.normalize({ ...legacy, id:'node:' + node.id, nodeId:node.id, name:String(node.title || node.id), equipmentType:type,
@@ -148,7 +156,7 @@
       const existing = this.objectForNode(nodeId); if(existing) return existing.id;
       const node = App.graph?.getNodeById(nodeId); if(!node) return null;
       const position = world.graphToWorldPosition([node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]);
-      return this.create(node.properties?.role === 'source' ? 'source' : node.properties?.role === 'sink' ? 'sink' : 'machine', position, nodeId);
+      return this.create(equipmentTypeForNode(node), position, nodeId);
     }
     setRoute(connectionId, points, preview = false){
       if(!this.canEdit()) return false;

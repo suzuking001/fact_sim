@@ -4,6 +4,10 @@ body.timeline-hidden #view3dPanel { bottom:0; }
 body.ai-panel-open #view3dPanel { right:var(--ai-panel-width,380px); }
 #view3dPanel[hidden], #view3dMessage[hidden], #view3dRetry[hidden] { display:none; }
 #view3dCanvas { width:100%; height:100%; display:block; touch-action:none; outline:none; }
+#view3dMouseHelp { position:absolute; bottom:12px; left:12px; max-width:calc(100% - 24px); box-sizing:border-box; display:flex; flex-wrap:wrap; gap:6px 16px; margin:0; padding:7px 10px; list-style:none; pointer-events:none; user-select:none; border-radius:var(--ui-radius-md,8px); background:var(--ui-panel-translucent-light,rgb(255 255 255 / 58%)); color:var(--ui-text-muted,#696d76); font:12px/1.5 var(--ui-font,system-ui); }
+#view3dMouseHelp li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; }
+#view3dMouseHelp kbd { padding:0 4px; border:1px solid var(--ui-border,#dfe0e5); border-radius:4px; font:inherit; }
+@media (pointer:coarse) and (hover:none) { #view3dMouseHelp { display:none; } }
 body.view3d-active #graph { visibility:hidden; pointer-events:none; }
 #visualizationTabs { position:absolute; z-index:15; top:68px; left:calc(var(--sidebar-width,280px) + 16px); display:flex; gap:4px; padding:4px; background:var(--ui-panel-translucent,white); border:1px solid var(--ui-border,#dfe0e5); border-radius:var(--ui-radius-md,8px); }
 body.sidebar-hidden #visualizationTabs { left:16px; }

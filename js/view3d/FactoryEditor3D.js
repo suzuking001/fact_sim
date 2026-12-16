@@ -53,7 +53,7 @@
       }
       else if(metadata.connectionId !== undefined && this.editable()){
         this.selectedObjectId = null; this.routes.select(metadata.connectionId); this.sync();
-      }else if(event?.button === 0 && this.editable()) this.select(null);
+      }else if(event?.button === 0 && metadata.connectionId === undefined) this.select(null);
     }
     setTool(tool){ this.tool = ['move','rotate','scale'].includes(tool) ? tool : 'move'; this.sync(); }
     sync(){

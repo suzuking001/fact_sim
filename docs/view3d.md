@@ -6,7 +6,9 @@ Graph / 3D タブで切り替えます。Simulation Coreの状態・Entity ID・
 
 - **VIEW / PLAY**：設備の選択とカメラ操作。Run中はPLAYとなり配置編集を禁止します。Stop後にEDITへ切り替えられます。
 - **EDIT**：左クリックで選択、左ドラッグで地面上を移動。Move / Rotate / ScaleでBabylon Gizmoを切り替えます。数値入力ではXYZの位置・角度・倍率をまとめて適用できます。
-- 右ドラッグ：カメラ回転。ホイール：ズーム。WASD：地面に沿ったカメラ移動、Shift：高速。Orbit / Free / Topを選択できます。Freeの右ドラッグはMouse Lookです。
+- 中ボタンを押してドラッグすると回転します。Shift＋中ボタン、または中＋右ボタンを押してドラッグするとパンします。ホイールでズームします。操作ガイドは3D画面の左下に表示されます。
+- Orbit / Topで設備を選ぶと、その設備を支点に回転します。支点は画面上の位置を保ちます。空いている場所を左クリックすると選択を解除し、画面中央を支点に戻します。
+- Orbit / Free / Topを選択できます。Freeでは中ドラッグで視線を動かし、Topでは水平方向のドラッグで上面の向きを変えます。WASDは地面に沿った移動、Shift＋WASDは高速移動です。
 - Q / E：選択物をY軸回転。F：選択物にフォーカス。Esc：ドラッグ・配置・経路点追加をキャンセル。
 - GridはOff / 0.1 / 0.25 / 0.5 / 1 m、AngleはFree / 15 / 30 / 45 / 90°。
 - Ctrl / Cmd+D：関連付けを持たない設備コピー。Delete：3D設備または選択経路点だけを削除。Graph Nodeは残ります。
@@ -19,11 +21,11 @@ Equipment Libraryでカテゴリから設備やWall / Fence / Table / Columnを�
 
 Machine / Equipment / Generic / Robot / Robot Cell / Welding / Inspection / Pressは、6関節のprimitiveロボットを既定表示します。旧Projectの空のanimationも移行します。Source / Sink / Bufferや建築物は対象外です。EDITのEquipment animationでMulti-joint robot / Noneを選べます。登録GLBが読み込まれた設備では、そのモデルを表示します。
 
-処理中のWorkは実際の処理進捗に同期してInput → 加工位置 → Outputへ移り、届く位置ではロボットのToolにAttachします。状態はLOAD / PROCESS / UNLOAD、近接する搬入WorkにはAPPROACH、搬出にはRETURNで反応します。停止中やIDLEでは動作をループしません。台座の表示灯は設備状態の共有パレットを使います。
+標準工程では、受け取ったWorkを1個ずつ処理します。Workは実際の処理進捗に同期してInput → 加工位置 → Outputへ移り、届く位置ではロボットのToolにAttachします。ロボットの状態はLOAD / PROCESS / UNLOADです。搬送中のWorkはAGVが保持し、受入設備のロボットはWorkが設備に入ってから動きます。停止中やIDLEでは動作をループしません。台座の表示灯は設備状態の共有パレットを使います。Recoveryの完了信号は3DのWorkとして表示しません。
 
-RouteのTransportはAGVが既定です。Workと同じ折れ線上を移動し、向きを経路に合わせ、WorkをloadAnchorにAttachします。車体は床面を走り、リフトがWorkの高さに追従します。AGV / Carrier / Conveyorとして配置した設備の処理時間は搬送進捗として表示し、通常Equipmentの処理時間は設備内の加工に使います。Coreで瞬時に移るWorkはAGVも搬送先へ即時同期します。独自の移動時間や車両能力をCoreに追加しません。
+RouteのTransportはAGVが既定です。Workを搬送する間だけAGVを表示します。Workと同じ折れ線上を移動し、向きを経路に合わせ、WorkをloadAnchorにAttachします。車体は床面を走り、リフトがWorkの高さに追従します。AGV / Carrier / Conveyorとして配置した設備の処理時間は搬送進捗として表示します。Multi-joint robotを明示した設備と通常Equipmentでは、処理時間を設備内の加工に使います。旧Projectから配置を初めて生成するときは、Transport Routeなどの搬送ノードをAGVとして配置します。Coreで瞬時に移るWorkは受渡先に即時同期します。
 
-WorkがないRouteには待機AGVを表示します。TransportをWork onlyにするとAGV表示を無効化できます。設定は`objects.animation.type`（robot / none）と`routes.transport`（agv / direct）に保存し、明示したNone / Work onlyを保持します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。ResetではWorkのAttachと車両状態を整理します。
+TransportをWork onlyにすると、搬送中のWorkだけを表示します。設定は`objects.animation.type`（robot / none）と`routes.transport`（agv / direct）に保存し、明示したNone / Work onlyを保持します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。ResetではWorkのAttachと車両状態を整理します。
 
 ## PortとRoute
 

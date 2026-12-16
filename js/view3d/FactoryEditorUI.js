@@ -41,7 +41,7 @@
           <p class="factory3d-hint" data-route-hint hidden>Click the ground to add a waypoint.</p>
           <form data-route-form hidden><label>Waypoint<select data-field="waypoint"></select></label>${vectors('waypoint','World position (m)','0.1')}<button type="submit">Apply point</button></form>
         </details>
-        <p class="factory3d-hint">Left: select / move · Right: camera · Wheel: zoom<br>WASD: camera · Shift: faster · Q/E: rotate<br>Ctrl+D: duplicate · Delete: 3D only · F: focus</p>`;
+        <p class="factory3d-hint">Drag with the left button to move equipment<br>WASD: camera · Shift: faster · Q/E: rotate<br>Ctrl+D: duplicate · Delete: 3D only · F: focus</p>`;
       document.getElementById('view3dPanel').append(this.panel);
       for(const name of ['library','equipmentType']) this.library(this.field(name));
       const options = { signal:this.listeners.signal };

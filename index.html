@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261007a"></script>
+  <script src="js/app/i18n-translations.js?v=20261212camera"></script>
   <script src="js/app/i18n.js?v=20261007b"></script>
   <script>
     (function(){
@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20260928settings" />
   <link rel="stylesheet" href="css/design-system.css?v=20261003readablemenu" />
-  <link rel="stylesheet" href="css/view3d.css?v=20261004world" />
+  <link rel="stylesheet" href="css/view3d.css?v=20261212camera" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
 <body>
@@ -463,7 +463,13 @@
     <button id="visualizationTab3D" type="button" role="tab" aria-selected="false" aria-controls="view3dPanel" tabindex="-1" data-visualization-view="3d">3D</button>
   </div>
   <section id="view3dPanel" role="tabpanel" aria-labelledby="visualizationTab3D" hidden>
-    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Left click selects or moves equipment in EDIT. Right drag rotates the camera. WASD moves the camera, wheel zooms."></canvas>
+    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Use WASD to move the camera." aria-describedby="view3dMouseHelp"></canvas>
+    <ul id="view3dMouseHelp">
+      <li><span>Select</span> <kbd>Left click</kbd></li>
+      <li><span>Rotate</span> <kbd>Middle drag</kbd></li>
+      <li><span>Pan</span> <kbd>Shift + middle drag</kbd> <span>or</span> <kbd>Middle + right drag</kbd></li>
+      <li><span>Zoom</span> <kbd>Mouse wheel</kbd></li>
+    </ul>
     <div id="view3dToolbar" aria-label="3D view controls">
       <button type="button" data-camera3d="perspective" aria-pressed="true">Orbit</button>
       <button type="button" data-camera3d="free" aria-pressed="false">Free</button>
@@ -933,24 +939,24 @@ SOFTWARE.
   <script src="js/app/ui.js?v=20261007i18n"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261004world"></script>
-  <script src="js/view3d/FactoryLayout3D.js?v=20261004motion"></script>
+  <script src="js/view3d/FactoryLayout3D.js?v=20261212handoff"></script>
   <script src="js/visualization/VisualizationAdapter.js?v=20261004motion"></script>
-  <script src="js/view3d/SpatialBinding.js?v=20261004motion"></script>
+  <script src="js/view3d/SpatialBinding.js?v=20261212handoff"></script>
   <script src="js/view3d/ModelRegistry.js?v=20261003a"></script>
   <script src="js/view3d/ModelLoader.js?v=20261003a"></script>
   <script src="js/view3d/SceneManager.js?v=20261004world"></script>
-  <script src="js/view3d/CameraController.js?v=20261004motion"></script>
+  <script src="js/view3d/CameraController.js?v=20261212pivot"></script>
   <script src="js/view3d/LabelRenderer3D.js?v=20261003a"></script>
   <script src="js/view3d/NodeRenderer3D.js?v=20261004motion"></script>
   <script src="js/view3d/ConnectionRenderer3D.js?v=20261004world"></script>
   <script src="js/view3d/WorkRenderer3D.js?v=20261004motion"></script>
   <script src="js/view3d/RobotAnimator.js?v=20261004motion"></script>
   <script src="js/view3d/AGVAnimator.js?v=20261004motion"></script>
-  <script src="js/view3d/EquipmentAnimationController.js?v=20261004motion"></script>
-  <script src="js/view3d/Viewer3D.js?v=20261004motion"></script>
+  <script src="js/view3d/EquipmentAnimationController.js?v=20261212handoff"></script>
+  <script src="js/view3d/Viewer3D.js?v=20261212pivot"></script>
   <script src="js/view3d/RouteEditor3D.js?v=20261004world"></script>
-  <script src="js/view3d/FactoryEditorUI.js?v=20261004motion"></script>
-  <script src="js/view3d/FactoryEditor3D.js?v=20261004world"></script>
+  <script src="js/view3d/FactoryEditorUI.js?v=20261212camera"></script>
+  <script src="js/view3d/FactoryEditor3D.js?v=20261212pivot"></script>
   <script src="js/view3d/View3DController.js?v=20261004world"></script>
   <script src="js/ai/providers/ai-provider.js?v=20260927vision"></script>
   <script src="js/ai/generation-settings.js?v=20260928settings"></script>

@@ -93,12 +93,15 @@ try {
   await check('live Work motion, node state and final snapshot', async () => {
     await runtime.setPlaybackSpeed(1, false);
     await runtime.startSimulation();
-    await page.waitForFunction(() => App.getVisualizationState().works.some(work => !work.stationary && work.progress > 0 && work.progress < 1));
+    await page.waitForFunction(() => App.getVisualizationState().works.some(work => work.processing && work.operationProgress > 0 && work.operationProgress < 1));
     const before = await page.evaluate(() => App.getVisualizationState());
     await page.waitForTimeout(250);
     const after = await page.evaluate(() => App.getVisualizationState());
     assert.ok(after.time > before.time);
-    assert.ok(after.works.some(work => { const old = before.works.find(row => row.id === work.id); return old && work.from === old.from && work.to === old.to && work.progress > old.progress; }));
+    assert.ok(after.works.some(work => {
+      const old = before.works.find(row => row.id === work.id && row.operationId === work.operationId);
+      return work.processing && old && work.operationProgress > old.operationProgress;
+    }));
     await page.waitForFunction(() => App.getVisualizationState().nodes.some(node => node.state === 'PROCESS'));
     assert.ok(await page.evaluate(() => [...App.view3d.viewer.works.entries.values()].some(entry => BABYLON.Vector3.Distance(entry.previous, entry.target) > 0)));
     await runtime.stopSimulation();

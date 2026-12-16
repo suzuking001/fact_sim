@@ -26,10 +26,10 @@ try{
       return {machine:machine.animation.type,source:source.animation.type,robots:viewer.animations.robots.size,
         joints:viewer.animations.robots.get(machine.id).joints.length,allRoutesAGV:migrated.routes.every(route=>route.transport==='agv'),
         allMachinesRobot:migrated.objects.filter(object=>object.equipmentType==='machine').every(object=>object.animation.type==='robot'),
-        overrides:store.normalize({...machine,animation:{type:'none'}}).animation.type};
+        vehicles:viewer.animations.vehicles.size,overrides:store.normalize({...machine,animation:{type:'none'}}).animation.type};
     });
     assert.equal(result.machine,'robot');assert.equal(result.source,'none');assert.equal(result.robots,2);assert.equal(result.joints,6);
-    assert.equal(result.allRoutesAGV,true);assert.equal(result.allMachinesRobot,true);assert.equal(result.overrides,'none');return result;
+    assert.equal(result.allRoutesAGV,true);assert.equal(result.allMachinesRobot,true);assert.equal(result.vehicles,0);assert.equal(result.overrides,'none');return result;
   });
   // Controlled replay snapshots verify the boundaries without changing Core or Entities.
   await page.evaluate(()=>{
@@ -78,21 +78,36 @@ try{
     assert.ok(Math.abs(result[0].position[0]-2)<1e-6);assert.ok(Math.abs(result[1].position[2]-2)<1e-6);
     assert.ok(Math.abs(result[0].heading-result[1].heading)>1);return result;
   });
-  await check('robot proximity reacts to incoming Work; stopped / IDLE poses do not loop',async()=>{
+  await check('a Work keeps one mesh from AGV delivery through robot processing and departure',async()=>{
     const result=await page.evaluate(()=>{
-      const viewer=App.view3d.viewer,object=animationObject,connection=animationState.connections.find(row=>row.to===object.nodeId);
-      showAnimationState([{...agvWork,connectionId:connection.id,from:connection.from,to:connection.to,nodeId:connection.to,progress:0.98}]);
-      const robot=viewer.animations.robots.get(object.id),approach=robot.state;
+      const viewer=App.view3d.viewer,object=animationObject,robot=viewer.animations.robots.get(object.id);
+      const incoming=animationState.connections.find(row=>row.to===object.nodeId),outgoing=animationState.connections.find(row=>row.from===object.nodeId);
+      const onRoute=(connection,progress)=>({...agvWork,connectionId:connection.id,from:connection.from,to:connection.to,nodeId:connection.to,progress});
+      showAnimationState([onRoute(incoming,0.98)]);
+      const vehicle=viewer.animations.vehicles.get('work:agv-probe'),mesh=viewer.works.entries.get('agv-probe').mesh;
+      const beforeHandoff={robot:robot.state,workId:robot.workId,vehicle:vehicle.state,attached:mesh.parent===vehicle.loadAnchor,vehicles:viewer.animations.vehicles.size};
+      showAnimationState([{...agvWork,connectionId:null,nodeId:object.nodeId,from:object.nodeId,to:object.nodeId,
+        stationary:true,processing:true,operation:'process',operationId:'handoff-process',operationProgress:0.42,progress:1},
+        {...onRoute(outgoing,0.4),id:'recovery-probe',operation:'recovery',signal:true}]);
+      const afterHandoff={robot:robot.state,workId:robot.workId,attached:mesh.parent===robot.tool,
+        sameMesh:viewer.works.entries.get('agv-probe').mesh===mesh,vehicles:viewer.animations.vehicles.size,works:viewer.works.entries.size};
       animationState.running=false;viewer.update(animationState);viewer.works.render(performance.now()+100);viewer.animations.render();
       const before=robot.joints.map(joint=>joint.rotation.asArray());
       for(let i=0;i<4;i++){viewer.works.render(performance.now()+1000+i*100);viewer.animations.render();}
       const frozen=JSON.stringify(before)===JSON.stringify(robot.joints.map(joint=>joint.rotation.asArray()));
+      showAnimationState([onRoute(outgoing,0.05)]);
+      const leaving=viewer.animations.vehicles.get('work:agv-probe');
+      const afterDeparture={robot:robot.state,workId:robot.workId,attached:mesh.parent===leaving.loadAnchor,
+        sameMesh:viewer.works.entries.get('agv-probe').mesh===mesh,vehicles:viewer.animations.vehicles.size};
       showAnimationState([]);const idle=robot.state,rest=robot.joints.map(joint=>joint.rotation.asArray());animationState.time+=50;viewer.update(animationState);viewer.animations.render();
-      return {approach,frozen,idle,idleFrozen:JSON.stringify(rest)===JSON.stringify(robot.joints.map(joint=>joint.rotation.asArray())),workRemoved:!viewer.works.entries.has('agv-probe'),
-        vehicleRemoved:!viewer.animations.vehicles.has('work:agv-probe'),coreUnchanged:JSON.stringify(App.serializeGraphDataForSave())===animationBaseline};
+      return {beforeHandoff,afterHandoff,afterDeparture,frozen,idle,idleFrozen:JSON.stringify(rest)===JSON.stringify(robot.joints.map(joint=>joint.rotation.asArray())),
+        workRemoved:!viewer.works.entries.has('agv-probe'),vehicles:viewer.animations.vehicles.size,coreUnchanged:JSON.stringify(App.serializeGraphDataForSave())===animationBaseline};
     });
-    assert.equal(result.approach,'APPROACH');assert.equal(result.frozen,true);assert.equal(result.idle,'IDLE');assert.equal(result.idleFrozen,true);
-    assert.equal(result.workRemoved,true);assert.equal(result.vehicleRemoved,true);assert.equal(result.coreUnchanged,true);return result;
+    assert.deepEqual(result.beforeHandoff,{robot:'IDLE',workId:null,vehicle:'DROP',attached:true,vehicles:1});
+    assert.deepEqual(result.afterHandoff,{robot:'PROCESS',workId:'agv-probe',attached:true,sameMesh:true,vehicles:0,works:1});
+    assert.deepEqual(result.afterDeparture,{robot:'IDLE',workId:null,attached:true,sameMesh:true,vehicles:1});
+    assert.equal(result.frozen,true);assert.equal(result.idle,'IDLE');assert.equal(result.idleFrozen,true);
+    assert.equal(result.workRemoved,true);assert.equal(result.vehicles,0);assert.equal(result.coreUnchanged,true);return result;
   });
   await check('removing equipment detaches its live Work before disposing the robot',async()=>{
     const result=await page.evaluate(()=>{
@@ -108,16 +123,16 @@ try{
     assert.equal(result.attached,true);assert.equal(result.retained,true);assert.equal(result.coreUnchanged,true);return result;
   });
   await page.evaluate(()=>{App.view3d.viewer.options.getState=()=>App.getVisualizationState();App.view3d.syncActivity(true);});
-  await check('live Core processing drives the default robot and instant deliveries sync AGV',async()=>{
+  await check('live Core processing drives the default robot without spawning AGVs for instant handoffs',async()=>{
     await runtime.setPlaybackSpeed(1,false);await runtime.startSimulation();
     await page.waitForFunction(()=>[...App.view3d.viewer.animations.robots.values()].some(robot=>robot.state==='PROCESS'&&robot.workId&&App.view3d.viewer.works.entries.get(robot.workId)?.mesh.parent===robot.tool));
     const before=await page.evaluate(()=>{const viewer=App.view3d.viewer,robot=[...viewer.animations.robots.values()].find(robot=>robot.state==='PROCESS');return {id:robot.workId,progress:viewer.works.entries.get(robot.workId).work.operationProgress,pose:robot.joints.map(joint=>joint.rotation.asArray())};});
     await page.waitForTimeout(140);
-    const after=await page.evaluate(id=>{const entry=App.view3d.viewer.works.entries.get(id);return {progress:entry?.work.operationProgress,delivered:App.view3d.viewer.animations.delivered.size};},before.id);
-    assert.ok(after.progress>before.progress);assert.ok(after.delivered>0);
+    const after=await page.evaluate(id=>{const viewer=App.view3d.viewer;return {progress:viewer.works.entries.get(id)?.work.operationProgress,vehicles:viewer.animations.vehicles.size};},before.id);
+    assert.ok(after.progress>before.progress);assert.equal(after.vehicles,0);
     await runtime.stopSimulation();await page.waitForFunction(()=>!App.view3d.viewer.state.running);
     await page.locator('[data-camera3d="perspective"]').click();await page.locator('[data-camera3d="fit"]').click();
-    await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot-agv.png')});return {before:before.progress,after:after.progress,deliveries:after.delivered};
+    await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot-agv.png')});return {before:before.progress,after:after.progress,vehicles:after.vehicles};
   });
   await check('real timed carrier mission moves AGV on the independent route',async()=>{
     await page.evaluate(()=>{
@@ -152,7 +167,7 @@ try{
     const before=await page.evaluate(()=>App.view3d.viewer.frames);await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>App.view3d.viewer.frames),before);
     await runtime.stopSimulation();await page.waitForFunction(()=>App.view3d.viewer.active&&App.view3d.viewer.state.time===simNow()/1000);
     await page.evaluate(()=>App.restoreInitialGraphState());await page.waitForFunction(()=>App.view3d.viewer.works.entries.size===0);
-    assert.equal(await page.evaluate(()=>[...App.view3d.viewer.animations.vehicles.keys()].every(key=>key.startsWith('park:'))),true);
+    assert.equal(await page.evaluate(()=>App.view3d.viewer.animations.vehicles.size),0);
   });
   await check('browser console cleanliness',async()=>{assert.deepEqual(report.pageErrors,[]);assert.deepEqual(report.consoleErrors,[]);});
   report.status='PASS';

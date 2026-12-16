@@ -49,10 +49,12 @@
       });
       const routes = new Map(connections.map(link => [String(link.id), link]));
       const works = logical.works.flatMap(work => {
+        if(work.signal) return [];
         const object = bindings.get(String(work.nodeId)), route = routes.get(String(work.connectionId));
         // Timed work at a carrier/conveyor describes a transport mission;
-        // timed work at equipment describes an operation at that equipment.
-        const processing = work.processing && !['agv','carrier','conveyor'].includes(object?.equipmentType);
+        // an explicit robot animation keeps the operation at the equipment.
+        const transport = ['agv','carrier','conveyor'].includes(object?.equipmentType) && object.animation.type !== 'robot';
+        const processing = work.processing && !transport;
         const stationary = work.stationary || processing;
         const robotWork = processing && object?.animation.type === 'robot';
         const position = robotWork ? world.robotWorkTarget(object, work).position :

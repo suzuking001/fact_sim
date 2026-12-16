@@ -2,14 +2,13 @@
   'use strict';
   const view3d = root.FactSim3D;
   class CameraController {
-    constructor(scene, canvas){
+    constructor(scene, canvas, getOrbitPivot = () => null){
       const B = root.BABYLON;
       this.camera = new B.ArcRotateCamera('factory-camera', -Math.PI / 2, Math.PI / 3, 20, B.Vector3.Zero(), scene);
       this.camera.attachControl(canvas, true, false, 0);
       this.scene = scene; this.canvas = canvas; this.orbitCamera = this.camera;
+      this.getOrbitPivot = getOrbitPivot;
       this.camera.inputs.attached.pointers.buttons = [2];
-      // Babylon 9 uses an explicit movement input map; legacy panning flags
-      // alone do not remap right-button rotation.
       this.configureOrbitInput();
       this.camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
       this.camera.lowerRadiusLimit = 1;
@@ -22,9 +21,78 @@
       this.camera.onViewMatrixChangedObservable.add(() => this.resize());
       this.wheel = event => {
         if(this.mode !== 'free') return;
-        this.camera.position.addInPlace(this.camera.getForwardRay().direction.scale(-event.deltaY * 0.02)); event.preventDefault();
+        const distance = -event.deltaY * 0.02;
+        this.camera.position.addInPlace(this.camera.getForwardRay().direction.scale(distance));
+        this.freePanDepth = Math.max(1, this.freePanDepth - distance);
+        event.preventDefault();
       };
       canvas.addEventListener('wheel', this.wheel, { passive:false });
+      this.mouseListeners = new AbortController();
+      const pointerOptions = { capture:true, signal:this.mouseListeners.signal };
+      canvas.addEventListener('pointerdown', event => this.beginMouseDrag(event), pointerOptions);
+      canvas.addEventListener('pointermove', event => this.moveMouseDrag(event), pointerOptions);
+      for(const name of ['pointerup','pointercancel','lostpointercapture']){
+        canvas.addEventListener(name, event => {
+          if(this.mouseDrag?.id !== event.pointerId) return;
+          event.stopImmediatePropagation();
+          this.endMouseDrag();
+        }, pointerOptions);
+      }
+      canvas.addEventListener('mousedown', event => { if(event.button === 1) event.preventDefault(); }, pointerOptions);
+      root.addEventListener('blur', () => this.endMouseDrag(), { signal:this.mouseListeners.signal });
+    }
+    beginMouseDrag(event){
+      if(event.pointerType !== 'mouse' || (event.button !== 1 && event.button !== 2)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.mouseDrag = { id:event.pointerId, x:event.clientX, y:event.clientY };
+      this.canvas.setPointerCapture(event.pointerId);
+    }
+    moveMouseDrag(event){
+      const drag = this.mouseDrag;
+      if(!drag || event.pointerId !== drag.id) return;
+      event.stopImmediatePropagation();
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      drag.x = event.clientX; drag.y = event.clientY;
+      // Button chords change the buttons bitmask without another pointerdown.
+      const middle = event.buttons & 4, right = event.buttons & 2;
+      if(!middle || (event.buttons & 1)) return;
+      if(event.shiftKey || right) this.pan(dx,dy);
+      else if(this.mode === 'free'){
+        this.camera.cameraRotation.y += dx / this.camera.angularSensibility;
+        this.camera.cameraRotation.x += dy / this.camera.angularSensibility;
+      }else if(dx || dy){
+        if(drag.pivot === undefined) drag.pivot = this.getOrbitPivot() ?? null;
+        this.rotateOrbit(dx,dy,drag.pivot);
+      }
+    }
+    rotateOrbit(dx,dy,pivot){
+      const B = root.BABYLON, camera = this.orbitCamera;
+      const alpha = camera.alpha - dx * 0.006;
+      const beta = this.mode === 'top' ? camera.beta : Math.max(camera.lowerBetaLimit ?? -Infinity,
+        Math.min(camera.upperBetaLimit ?? Infinity, camera.beta - dy * 0.006));
+      if(pivot){
+        // Turn the camera and its look-at point together to keep the pivot fixed on screen.
+        const pitchAxis = new B.Vector3(Math.sin(camera.alpha),0,-Math.cos(camera.alpha));
+        const pitch = B.Quaternion.RotationAxis(pitchAxis,beta - camera.beta);
+        const yaw = B.Quaternion.RotationAxis(B.Axis.Y,camera.alpha - alpha);
+        camera.target.rotateByQuaternionAroundPointToRef(yaw.multiply(pitch),pivot,camera.target);
+      }
+      camera.alpha = alpha;
+      camera.beta = beta;
+    }
+    endMouseDrag(){
+      const drag = this.mouseDrag;
+      this.mouseDrag = null;
+      if(drag && this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
+    }
+    pan(dx,dy){
+      const B = root.BABYLON, camera = this.camera;
+      const depth = this.mode === 'free' ? this.freePanDepth : camera.radius;
+      const height = this.mode === 'top' ? camera.orthoTop - camera.orthoBottom : 2 * depth * Math.tan(camera.fov / 2);
+      const offset = camera.getDirection(new B.Vector3(-dx,dy,0)).scaleInPlace(height / Math.max(1,this.canvas.clientHeight));
+      if(this.mode === 'free') camera.position.addInPlace(offset);
+      else camera.target.addInPlace(offset);
     }
     orbit(){
       if(this.camera === this.orbitCamera) return;
@@ -40,6 +108,7 @@
     free(){
       if(this.mode === 'free') return;
       const B = root.BABYLON, position = this.camera.position.clone(), target = this.camera.target.clone();
+      this.freePanDepth = Math.max(1, B.Vector3.Distance(position,target));
       this.camera.detachControl();
       if(!this.freeCamera){
         this.freeCamera = new B.FreeCamera('factory-free-camera', position, this.scene);
@@ -89,6 +158,7 @@
       if(this.mode === 'free'){
         const target = new root.BABYLON.Vector3((bounds.minX + bounds.maxX) / 2, minY + dy / 2, (bounds.minZ + bounds.maxZ) / 2);
         this.camera.position.copyFrom(target.add(new root.BABYLON.Vector3(0, Math.max(dx,dz) * 0.5, -Math.max(dx,dz))));
+        this.freePanDepth = root.BABYLON.Vector3.Distance(this.camera.position,target);
         this.camera.setTarget(target); return;
       }
       camera.setTarget(new root.BABYLON.Vector3((bounds.minX + bounds.maxX) / 2, minY + dy / 2, (bounds.minZ + bounds.maxZ) / 2), false, false, true);
@@ -129,7 +199,10 @@
       this.camera.orthoLeft = -extent * aspect; this.camera.orthoRight = extent * aspect;
       this.camera.orthoTop = extent; this.camera.orthoBottom = -extent;
     }
-    dispose(){ this.canvas.removeEventListener('wheel', this.wheel); this.freeCamera?.dispose(); this.orbitCamera.dispose(); }
+    dispose(){
+      this.endMouseDrag(); this.mouseListeners.abort();
+      this.canvas.removeEventListener('wheel', this.wheel); this.freeCamera?.dispose(); this.orbitCamera.dispose();
+    }
   }
   view3d.CameraController = CameraController;
 })(window);

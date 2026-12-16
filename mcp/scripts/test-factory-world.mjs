@@ -26,7 +26,9 @@ try {
   const project = (kind, id) => page.evaluate(({ kind, id }) => {
     const viewer = App.view3d.viewer, B = BABYLON;
     const position = kind === 'object' ? viewer.nodes.entries.get(id).mesh.getAbsolutePosition() : new B.Vector3(id.x,id.y,id.z);
-    const projected = B.Vector3.Project(position, B.Matrix.Identity(), viewer.scene.getTransformMatrix(), viewer.scene.activeCamera.viewport.toGlobal(viewer.engine.getRenderWidth(), viewer.engine.getRenderHeight()));
+    const camera = viewer.scene.activeCamera;
+    const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
+    const projected = B.Vector3.Project(position, B.Matrix.Identity(), transform, camera.viewport.toGlobal(viewer.engine.getRenderWidth(), viewer.engine.getRenderHeight()));
     const rect = viewer.canvas.getBoundingClientRect();
     return { x:rect.left + projected.x * rect.width / viewer.engine.getRenderWidth(), y:rect.top + projected.y * rect.height / viewer.engine.getRenderHeight() };
   }, {kind,id});
@@ -68,22 +70,103 @@ try {
     assert.deepEqual(result.spatialRestored,result.before); assert.equal(result.resetHistoryHeld,true); assert.deepEqual(result.resetUndoPosition,result.before);
     return result;
   });
-  await check('VIEW is read-only; right camera drag and Free WASD', async () => {
+  await check('VIEW is read-only; 3D mouse help and NX-style camera gestures', async () => {
+    const help = page.locator('#view3dMouseHelp');
+    assert.equal(await help.isVisible(),true);
+    assert.equal(await help.evaluate(element => getComputedStyle(element).pointerEvents),'none');
+    const language = await page.evaluate(() => { const current = App.i18n.language; App.i18n.setLanguage('ja'); return current; });
+    assert.match(await help.innerText(),/中ボタンドラッグ/);
+    await page.evaluate(language => App.i18n.setLanguage(language),language);
     await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
     const before = await object(firstId), point = await project('object',firstId);
     await page.mouse.move(point.x,point.y); await page.mouse.down(); await page.mouse.move(point.x+35,point.y+20,{steps:6}); await page.mouse.up();
     assert.deepEqual((await object(firstId)).position,before.position);
-    await page.locator('[data-camera3d="perspective"]').click();
-    const alpha = await page.evaluate(() => App.view3d.viewer.camera.camera.alpha);
     const rect = await page.locator('#view3dCanvas').boundingBox();
-    await page.mouse.move(rect.x+200,rect.y+150); await page.mouse.down({button:'right'}); await page.mouse.move(rect.x+265,rect.y+170,{steps:8}); await page.mouse.up({button:'right'});
-    await page.waitForFunction(alpha => Math.abs(App.view3d.viewer.camera.camera.alpha-alpha)>0.02,alpha);
+    const drag = async (...buttons) => {
+      await page.mouse.move(rect.x+200,rect.y+150);
+      for(const button of buttons) await page.mouse.down({button});
+      await page.mouse.move(rect.x+265,rect.y+175,{steps:8});
+      for(const button of buttons.reverse()) await page.mouse.up({button});
+    };
+    const orbit = () => page.evaluate(() => {
+      const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
+      return {alpha,beta,radius,target:target.asArray()};
+    });
+    const topBefore = await orbit();
+    await page.keyboard.down('Shift'); await drag('middle'); await page.keyboard.up('Shift');
+    const topAfter = await orbit();
+    assert.notDeepEqual(topAfter.target,topBefore.target);
+    assert.equal(topAfter.alpha,topBefore.alpha); assert.equal(topAfter.radius,topBefore.radius);
+    await page.evaluate(() => App.view3d.editor.select(null));
+    await page.locator('[data-camera3d="perspective"]').click();
+    const orbitBefore = await orbit();
+    await drag('right'); assert.deepEqual(await orbit(),orbitBefore);
+    await drag('middle');
+    const rotated = await orbit();
+    assert.ok(Math.abs(rotated.alpha-orbitBefore.alpha)>0.02);
+    assert.notEqual(rotated.beta,orbitBefore.beta);
+    assert.deepEqual(rotated.target,orbitBefore.target);
+    for(const buttons of [['middle','right'],['right','middle']]){
+      const panBefore = await orbit(), projected = await project('object',firstId);
+      await drag(...buttons);
+      const panAfter = await orbit(), moved = await project('object',firstId);
+      assert.ok(moved.x > projected.x + 10 && moved.y > projected.y + 5);
+      assert.notDeepEqual(panAfter.target,panBefore.target);
+      assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.beta,panBefore.beta); assert.equal(panAfter.radius,panBefore.radius);
+    }
+    assert.deepEqual((await object(firstId)).position,before.position);
+    const radius = (await orbit()).radius;
+    await page.mouse.wheel(0,-120);
+    await page.waitForFunction(radius => App.view3d.viewer.camera.camera.radius < radius,radius);
     await page.locator('[data-camera3d="free"]').click();
-    const cameraBefore = await page.evaluate(() => App.view3d.viewer.camera.camera.position.asArray());
+    const free = () => page.evaluate(() => {
+      const {position,rotation} = App.view3d.viewer.camera.camera;
+      return {position:position.asArray(),rotation:rotation.asArray()};
+    });
+    const freeBefore = await free();
+    await drag('middle','right');
+    const freePanned = await free();
+    assert.notDeepEqual(freePanned.position,freeBefore.position);
+    assert.deepEqual(freePanned.rotation,freeBefore.rotation);
+    await drag('middle');
+    const cameraBefore = await free();
+    assert.notDeepEqual(cameraBefore.rotation,freePanned.rotation);
     await page.locator('#view3dCanvas').focus(); await page.keyboard.down('w'); await page.waitForTimeout(180); await page.keyboard.up('w');
-    const cameraAfter = await page.evaluate(() => App.view3d.viewer.camera.camera.position.asArray());
-    assert.ok(Math.hypot(...cameraAfter.map((value,index)=>value-cameraBefore[index]))>0.25);
+    const cameraAfter = await free();
+    assert.ok(Math.hypot(...cameraAfter.position.map((value,index)=>value-cameraBefore.position[index]))>0.25);
     assert.equal(await page.evaluate(()=>App.view3d.viewer.scene.activeCamera===App.view3d.viewer.camera.freeCamera),true);
+  });
+  await check('orbit and top rotation keep the selected equipment fixed on screen', async () => {
+    const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
+      .map(node => App.factoryLayout3D.objectForNode(node.id).id));
+    const camera = () => page.evaluate(() => {
+      const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
+      return {alpha,beta,radius,target:target.asArray()};
+    });
+    const displacement = (point,before) => Math.hypot(point.x - before.x,point.y - before.y);
+    const rect = await page.locator('#view3dCanvas').boundingBox();
+    for(const [mode,id,otherId] of [['perspective',ids[0],ids[1]],['perspective',ids[1],ids[0]],['top',ids[0],ids[1]]]){
+      await page.locator(`[data-camera3d="${mode}"]`).click();
+      const pivot = await project('object',id), other = await project('object',otherId), before = await camera();
+      await page.mouse.click(pivot.x,pivot.y);
+      await page.waitForFunction(id => App.view3d.editor.selectedObjectId === id,id);
+      assert.deepEqual(await camera(),before);
+      await page.mouse.move(rect.x+140,rect.y+140); await page.mouse.down({button:'middle'});
+      await page.mouse.move(rect.x+220,rect.y+175,{steps:8}); await page.mouse.up({button:'middle'});
+      const after = await camera();
+      assert.ok(Math.abs(after.alpha - before.alpha)>0.02);
+      assert.equal(after.radius,before.radius);
+      assert.ok(displacement(await project('object',id),pivot)<1,`${mode} pivot drift for ${id}`);
+      assert.ok(displacement(await project('object',otherId),other)>10,`${mode} should rotate around ${id}`);
+    }
+    await page.mouse.click(rect.x+25,rect.y+90);
+    await page.waitForFunction(() => App.view3d.editor.selectedObjectId === null);
+    const before = await camera();
+    await page.mouse.move(rect.x+140,rect.y+140); await page.mouse.down({button:'middle'});
+    await page.mouse.move(rect.x+220,rect.y+140,{steps:8}); await page.mouse.up({button:'middle'});
+    const after = await camera();
+    assert.notEqual(after.alpha,before.alpha);
+    assert.deepEqual(after.target,before.target);
   });
   await page.locator('[data-camera3d="top"]').click(); await page.locator('[data-camera3d="fit"]').click();
   await page.locator('[data-world-mode="edit"]').click();

@@ -21,7 +21,10 @@
         this.engine = this.options.engineFactory ? await this.options.engineFactory(this.canvas, B) : new B.Engine(this.canvas, true, { preserveDrawingBuffer:false, stencil:true });
         this.engine.setHardwareScalingLevel(Math.max(1, (root.devicePixelRatio || 1) / 1.5));
         this.sceneManager = new view3d.SceneManager(this.engine); this.scene = this.sceneManager.scene;
-        this.camera = new view3d.CameraController(this.scene, this.canvas);
+        this.camera = new view3d.CameraController(this.scene, this.canvas, () => {
+          const selected = this.nodes.entries.get(this.options.selectedObjectId?.());
+          return selected?.mesh.getAbsolutePosition().clone();
+        });
         this.models = new view3d.ModelLoader(this.scene);
         this.labels = new view3d.LabelRenderer3D(this.scene);
         this.nodes = new view3d.NodeRenderer3D(this.scene, this.labels, this.models);
@@ -29,11 +32,10 @@
         this.works = new view3d.WorkRenderer3D(this.scene);
         this.animations = new view3d.EquipmentAnimationController(this.scene,this.nodes,this.works);
         this.pickObserver = this.scene.onPointerObservable.add(event => {
-          if(event.type !== B.PointerEventTypes.POINTERTAP) return;
           const metadata = event.pickInfo?.pickedMesh?.metadata || {};
           if(this.options.onPick) this.options.onPick(metadata, event.event);
           else if(metadata.nodeId !== undefined && metadata.nodeId !== null) this.options.onSelect?.(metadata.nodeId, !!(event.event.ctrlKey || event.event.metaKey));
-        });
+        }, B.PointerEventTypes.POINTERTAP | B.PointerEventTypes.POINTERDOUBLETAP);
         this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(this.canvas);
         this.resize();
       }catch(error){ this.dispose(); throw error; }
