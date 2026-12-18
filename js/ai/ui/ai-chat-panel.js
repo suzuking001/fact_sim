@@ -42,19 +42,39 @@
       agent.maxToolIterations=generationSettings.maxToolIterations;agent.generationOptions=AI.GenerationSettings.requestOptions(generationSettings);
       if(provider?.id==='ollama'){provider.requestTimeoutMs=agent.generationOptions.requestTimeoutMs;provider.generationOptions={...agent.generationOptions};}
     }
-    function readGenerationSettings(){
+    function readGenerationSettings(reveal=false){
       const values={},status=$('aiGenerationSettingsStatus');
       for(const field of AI.GenerationSettings.fields){
         const input=$(field.id);
-        if(!input.checkValidity()){status.textContent=`${field.label}：${field.min}〜${field.max}${field.step===1 ? 'の整数' : 'の値'}を入力してください。${field.default===null ? '空欄も使用できます。' : ''}`;status.dataset.state='error';return false;}
+        if(field.provider && field.provider!==providerSelect.value){
+          // Hidden controls must neither block this provider nor overwrite saved values.
+          values[field.key]=generationSettings[field.key];
+          continue;
+        }
+        if(!input.checkValidity()){
+          const range=`${field.min}–${field.max}`;
+          status.textContent=App.i18n?.language==='ja'
+            ? `${App.i18n.t(field.label)}：${range}の${field.step===1 ? '整数' : '値'}を入力してください。${field.default===null ? '空欄も使用できます。' : ''}`
+            : `${App.i18n?.t(field.label) || field.label}: Enter ${field.step===1 ? 'an integer' : 'a value'} in the range ${range}.${field.default===null ? ' You can also leave it blank.' : ''}`;
+          status.dataset.state='error';
+          input.parentElement.after(status);
+          if(reveal){
+            panel.querySelector('.aiSettings').open=true;
+            $('aiAdvancedSettings').open=true;
+            input.focus();
+            input.scrollIntoView({block:'center'});
+          }
+          return false;
+        }
         values[field.key]=input.value;
       }
+      $('aiResetGenerationSettings').before(status);
       generationSettings=AI.GenerationSettings.normalize(values);applyGenerationSettings();persist();status.textContent='保存しました。次の送信から適用します。';status.dataset.state='ready';return true;
     }
     for(const field of AI.GenerationSettings.fields){
       const label=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small');
       label.append(document.createTextNode(field.label));input.id=field.id;input.type='number';input.min=field.min;input.max=field.max;input.step=field.step;input.required=field.default!==null;input.value=generationSettings[field.key] ?? '';input.placeholder=field.default===null ? '既定値を使用' : String(field.default);
-      hint.id=`${field.id}Hint`;hint.textContent=field.hint;input.setAttribute('aria-describedby',hint.id);label.append(input,hint);$(field.provider ? 'aiOllamaGenerationFields' : 'aiCommonGenerationFields').append(label);input.addEventListener('change',readGenerationSettings);
+      hint.id=`${field.id}Hint`;hint.textContent=field.hint;input.setAttribute('aria-describedby',hint.id);label.append(input,hint);$(field.provider ? 'aiOllamaGenerationFields' : 'aiCommonGenerationFields').append(label);input.addEventListener('change',()=>readGenerationSettings());
     }
     $('aiResetGenerationSettings').addEventListener('click',()=>{generationSettings=AI.GenerationSettings.normalize();for(const field of AI.GenerationSettings.fields)$(field.id).value=generationSettings[field.key] ?? '';readGenerationSettings();});
     applyGenerationSettings();
@@ -77,7 +97,7 @@
     }
     async function connect(){
       if(agent.running){setStatus('AIの応答が完了するか、Stopで停止してから接続してください。','error');return;}
-      if(!readGenerationSettings())return;
+      if(!readGenerationSettings(true))return;
       if(providerSelect.value==='ollama' && ($('aiOllamaModels').disabled || !$('aiOllamaModels').value)){setStatus('Get Models and choose an installed Ollama model first.','error');return;}
       $('aiConnectBtn').disabled=true;setStatus('Connecting…','loading');persist();
       try{
@@ -140,7 +160,7 @@
         $('aiConnectBtn').focus();
         return;
       }
-      if(!readGenerationSettings()){$('aiAdvancedSettings').open=true;return;}
+      if(!readGenerationSettings(true))return;
       $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;input.focus();}}
     agent.addEventListener('user',e=>{
       const body=appendMessage('user',e.detail.content);for(const image of e.detail.images || [])body.append(imageElement(image));

@@ -93,4 +93,14 @@ try {
     const calls=await page.evaluate(()=>window.calls);
     return {calls,passed:calls===0 && await draft()==='Explain the model'};
   });
+  await run(17,async()=>{
+    await click('#aiAdvancedSettings summary');
+    await page.fill('#aiMaxToolIterations','-1');
+    await click('.aiSettings > summary');
+    await input.fill('モデルを確認');
+    await click('#aiSendBtn');await idle();
+    const focus=await page.evaluate(()=>document.activeElement.id);
+    const visible=await page.locator('#aiMaxToolIterations').isVisible();
+    return {focus,visible,passed:focus==='aiMaxToolIterations' && visible && await draft()==='モデルを確認'};
+  });
 } finally { await runtime.close(); }
