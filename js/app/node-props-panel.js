@@ -61,6 +61,13 @@ var App = window.App || (window.App = {});
       this.bodyEl = document.getElementById('nodePropsBody');
 
       if(this.filterInput){
+        const setHint = ()=>{
+          this.filterInput.placeholder = App.i18n?.language === 'ja'
+            ? '#番号でID検索、名前・種類・接続・プロパティで絞り込み'
+            : 'Find by #ID or search names, types, connections and properties';
+        };
+        setHint();
+        window.addEventListener('factsim:languagechange', setHint);
         this.filterInput.addEventListener('input', ()=> this.requestRefresh());
       }
     }
@@ -139,8 +146,10 @@ var App = window.App || (window.App = {});
     _rows(filterText){
       const rows = [];
       const q = String(filterText || '').trim().toLowerCase();
+      const exactId = q.match(/^#(\d+)$/)?.[1];
       for(const node of this._nodes()){
         const nodeId = (node && typeof node.id !== 'undefined') ? node.id : '';
+        if(exactId && String(nodeId) !== exactId) continue;
         const nodeTitle = String(node?.title || '(untitled)');
         const nodeType = String(node?.type || '');
         const connectedTo = this._connectedToSummary(node);
@@ -151,7 +160,7 @@ var App = window.App || (window.App = {});
         const propsText = stringifyValue(properties);
         const propsSummary = summarizeProperties(properties);
         const searchable = `${nodeId} ${nodeTitle} ${nodeType} ${connectedTo} ${propsText}`.toLowerCase();
-        if(q && searchable.indexOf(q) < 0) continue;
+        if(q && !exactId && searchable.indexOf(q) < 0) continue;
         rows.push({
           node,
           nodeId,
