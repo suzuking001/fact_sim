@@ -103,4 +103,12 @@ try {
     const visible=await page.locator('#aiMaxToolIterations').isVisible();
     return {focus,visible,passed:focus==='aiMaxToolIterations' && visible && await draft()==='モデルを確認'};
   });
+  await run(18,async()=>{
+    await page.evaluate(()=>{App.AI.agent.provider.chat=async()=>{throw new Error('Invalid endpoint. '+ 'Try again after correcting the address. '.repeat(40));};});
+    await input.fill('Explain the model');
+    await click('#aiSendBtn');await idle();
+    const state=await page.evaluate(()=>document.querySelector('#aiProviderStatus').dataset.state);
+    const count=await page.locator('.aiMessage-error').count();
+    return {state,count,passed:state==='error' && count===1};
+  });
 } finally { await runtime.close(); }

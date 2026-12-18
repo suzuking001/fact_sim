@@ -25,7 +25,7 @@
 .aiMessageBody { padding:8px 10px; border:1px solid var(--ui-border); border-radius:var(--ui-radius-sm); background:var(--ui-surface); white-space:pre-wrap; overflow-wrap:anywhere; }
 .aiMessage-user .aiMessageBody { background:var(--ui-surface-secondary); }
 .aiMessage-tool .aiMessageBody { font:11px/1.45 var(--ui-font-mono); background:#eef5f1; border-color:#cfe3d7; max-height:180px; overflow:auto; }
-.aiMessage-error .aiMessageBody { color:var(--ui-danger); background:#fff0ef; border-color:#f2c8c5; }
+.aiMessage-error .aiMessageBody { color:var(--ui-danger); background:#fff0ef; border-color:#f2c8c5; max-height:9em; overflow:auto; }
 .aiComposer { flex-shrink:0; border-top:1px solid var(--ui-border); padding-top:6px; }
 #appRoot #sidebar .aiComposer textarea { display:block; width:100%; min-height:64px; max-height:180px; resize:vertical; }
 .aiComposerActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }

@@ -181,8 +181,14 @@
         const body=appendMessage('tool',result.success===false ? `${name}: ${result.error || '失敗'}` : summary),details=document.createElement('details'),heading=document.createElement('summary'),pre=document.createElement('pre');heading.textContent='診断データの詳細';pre.textContent=JSON.stringify(result,null,2);details.append(heading,pre);body.append(details);
       }else appendMessage('tool',`${name}\n${JSON.stringify(result,null,2)}`);
     });
-    agent.addEventListener('error',e=>{const message=e.detail.error?.message || String(e.detail.error);appendMessage('error',message);setStatus(message,'error');});
-    agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);showConnection();});
+    agent.addEventListener('error',e=>{
+      const message=e.detail.error?.message || String(e.detail.error);
+      appendMessage('error',message);
+      const shortError=App.i18n?.language==='ja' ? 'AIの応答に失敗しました。チャットの詳細を確認してください。'
+        : 'AI request failed. See the chat for details.';
+      setStatus(message.length>100 ? shortError : message,'error');
+    });
+    agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);if($('aiProviderStatus').dataset.state!=='error')showConnection();});
     providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});
     $('aiChatInput').addEventListener('keydown',event=>{
       // Some browsers report the final IME key as 229 after compositionend.
