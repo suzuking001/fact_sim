@@ -1108,7 +1108,11 @@
         ctx.fillText(label, x + 2, 12);
       }
 
-      // row data
+      // Partially visible rows and the drop marker must stay below the fixed axis.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, this.topPadding, this.width, Math.max(0, this.height - this.topPadding));
+      ctx.clip();
       for(let i=0;i<nodes.length;i++){
         const y = this.topPadding + i * rowStep - this.scrollY;
         if(y + this.rowHeight < this.topPadding || y > this.height) continue;
@@ -1229,6 +1233,8 @@
           ctx.stroke();
         }
       }
+
+      ctx.restore();
 
       // now line
       const xNow = this.leftGutter + (now - this.offsetSec) * scale;

@@ -70,6 +70,33 @@ try {
     await list.waitForFunction(n=>document.querySelectorAll('.node-id-link').length===n,count);
     assert.equal(await filter.evaluate(el=>el===document.activeElement),true);
   }
+  const dock=page.locator('#timelineDock'), canvas=page.locator('#timelineCanvas');
+  if(['11','12','13'].includes(cycle)){
+    metrics.simTime=await page.evaluate(()=>{
+      startSimulation();
+      for(let i=0;i<140;i++) App.engine.update(100);
+      stopSimulation();
+      App.timelineChart.capture();
+      return simNow();
+    });
+    assert.ok(Math.abs(metrics.simTime-14000)<1);
+  }
+  if(cycle==='11'){
+    const headerPixels=()=>page.evaluate(()=>{
+      const {ctx,topPadding}=App.timelineChart;
+      return Array.from(ctx.getImageData(0,0,ctx.canvas.width,topPadding).data);
+    });
+    const before=await headerPixels();
+    await canvas.hover();
+    await page.mouse.wheel(0,12);
+    await page.waitForFunction(()=>App.timelineChart.scrollY===12);
+    const after=await headerPixels();
+    metrics.changedPixels=after.reduce((total,_,i)=>i%4===0 && after.slice(i,i+4).some((v,j)=>v!==before[i+j]) ? total+1 : total,0);
+    await shot(dock);
+    assert.equal(metrics.changedPixels,0);
+    await canvas.click({position:{x:50,y:37}});
+    assert.equal(await page.evaluate(()=>App.timelineChart.selectedNodeId==App.timelineChart._nodeList()[1].id),true);
+  }
   assert.deepEqual(errors,[]);
 } finally {
   metrics.elapsedMs=performance.now()-started;
