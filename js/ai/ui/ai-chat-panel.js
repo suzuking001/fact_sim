@@ -21,6 +21,31 @@
   }
   AI.prepareChatImage=prepareChatImage;
   function imageElement(image){const picture=document.createElement('img');picture.src=`data:${image.mimeType};base64,${image.data}`;picture.alt=image.name || '添付画像';return picture;}
+  function toolSummary(call,result){
+    const {name}=call;
+    const ja=App.i18n?.language==='ja';
+    if(result.success===false)return `${name} · ${result.error || (ja ? '失敗' : 'Failed')}`;
+    if(name==='add_node' || name==='insert_node_on_link')return `${ja ? '追加' : 'Added'} · ${result.node.name} #${result.nodeId}`;
+    if(name==='set_node_parameter'){
+      const cycle=call.arguments?.parameter==='cycleTime';
+      const label=cycle ? (ja ? 'サイクルタイム' : 'Cycle time') : result.parameter;
+      return `#${result.nodeId} ${label} · ${result.previousValue} → ${result.newValue}${cycle ? ' s' : ''}`;
+    }
+    if(name==='get_model_summary')return ja ? `ノード ${result.nodeCount} · 接続 ${result.edgeCount}` : `${result.nodeCount} nodes · ${result.edgeCount} connections`;
+    if(name==='get_kpis' || name==='run_simulation'){
+      const kpis=result.kpis || result;
+      return `${Number(kpis.simTimeSeconds).toFixed(1)} s · ${ja ? '完了数' : 'Completed'} ${kpis.totalCompleted}`;
+    }
+    if(name==='get_simulation_report' || name==='get_nodes'){
+      const info=result.report || result;
+      return `${ja ? 'ノード' : 'Nodes'} ${info.nodeCount ?? info.nodes?.length ?? '?'} · ${ja ? '候補' : 'Candidates'} ${info.suspectCount ?? '?'} · ${ja ? 'エラー' : 'Errors'} ${info.issues?.runtimeErrors?.length ?? 0}`;
+    }
+    if(name==='profile_simulation'){
+      const wall=(Number(result.performance?.wallMs || 0)/1000).toFixed(2);
+      return `${Number(result.advancedSeconds || 0).toFixed(1)} s · ${ja ? '実時間' : 'Elapsed'} ${wall} s · ${result.stopReason || result.error}`;
+    }
+    return name;
+  }
   function init(){
     const panel=$('aiPanel');if(!panel || panel.dataset.ready)return;panel.dataset.ready='true';
     let provider=null,streamBody=null,pendingImages=[],loadingImages=0,attachmentEpoch=0,ollamaModelsRequest=0;
@@ -172,14 +197,19 @@
     $('aiOllamaThinking').addEventListener('change',()=>{persist();if(provider?.id==='ollama')provider.think=$('aiOllamaThinking').value==='on';});
     agent.addEventListener('assistant-delta',e=>{if(!streamBody)streamBody=appendMessage('assistant','');streamBody.textContent+=e.detail.delta;$('aiChatMessages').scrollTop=$('aiChatMessages').scrollHeight;});
     agent.addEventListener('assistant-final',e=>{if(!streamBody && e.detail.content)streamBody=appendMessage('assistant',e.detail.content);streamBody=null;});
-    agent.addEventListener('tool-start',e=>{appendMessage('tool',`Running ${e.detail.call.name}…`);setStatus(`ツール実行中: ${e.detail.call.name}`,'loading');});
+    agent.addEventListener('tool-start',e=>setStatus(`${App.i18n?.language==='ja' ? '実行中' : 'Running'} · ${e.detail.call.name}`,'loading'));
     agent.addEventListener('tool-progress',e=>setStatus(`${e.detail.call.name}: ${Number(e.detail.progress.simTimeSeconds || 0).toFixed(1)} s`,'loading'));
     agent.addEventListener('tool-result',e=>{
-      const result=e.detail.result,name=e.detail.call.name;
-      if(['get_simulation_report','profile_simulation','get_nodes'].includes(name)){
-        const info=result.report || result,summary=name==='profile_simulation' ? `${name}: ${Number(result.advancedSeconds || 0).toFixed(1)} s進行 / 実時間 ${(Number(result.performance?.wallMs || 0)/1000).toFixed(2)} s / 停止理由 ${result.stopReason || result.error}` : `${name}: ノード ${info.nodeCount ?? info.nodes?.length ?? '?'} / 候補 ${info.suspectCount ?? '?'} / エラー ${info.issues?.runtimeErrors?.length ?? 0}`;
-        const body=appendMessage('tool',result.success===false ? `${name}: ${result.error || '失敗'}` : summary),details=document.createElement('details'),heading=document.createElement('summary'),pre=document.createElement('pre');heading.textContent='診断データの詳細';pre.textContent=JSON.stringify(result,null,2);details.append(heading,pre);body.append(details);
-      }else appendMessage('tool',`${name}\n${JSON.stringify(result,null,2)}`);
+      const {call,result}=e.detail;
+      const body=appendMessage('tool','');
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=toolSummary(call,result);
+      if(result.success===false)body.dataset.state='error';
+      const pre=document.createElement('pre');
+      pre.textContent=call.name+'\n'+JSON.stringify(result,null,2);
+      details.append(summary,pre);
+      body.append(details);
+      $('aiChatMessages').scrollTop=$('aiChatMessages').scrollHeight;
     });
     agent.addEventListener('error',e=>{
       const message=e.detail.error?.message || String(e.detail.error);
@@ -188,7 +218,16 @@
         : 'AI request failed. See the chat for details.';
       setStatus(message.length>100 ? shortError : message,'error');
     });
-    agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);if($('aiProviderStatus').dataset.state!=='error')showConnection();});
+    agent.addEventListener('idle',e=>{
+      const stats=e.detail.stats;
+      if(stats?.toolCalls){
+        const ja=App.i18n?.language==='ja';
+        const sec=ms=>(ms/1000).toFixed(1)+' s';
+        const limit=stats.budgetReached ? (ja ? ' · 調査上限・部分結果' : ' · Tool limit, partial results') : '';
+        appendMessage('tool',`${ja ? '合計' : 'Total'} ${sec(stats.wallMs)} · AI ${sec(stats.modelWallMs)} · ${ja ? 'ツール' : 'Tools'} ×${stats.toolCalls} ${sec(stats.toolWallMs)}${limit}`);
+      }
+      if($('aiProviderStatus').dataset.state!=='error')showConnection();
+    });
     providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});
     $('aiChatInput').addEventListener('keydown',event=>{
       // Some browsers report the final IME key as 229 after compositionend.

@@ -67,6 +67,14 @@ try {
         await input.press('Enter');await idle();
         assert.equal(await page.evaluate(()=>window.calls),1);
       }
+      if(id===19){
+        const details=page.locator('.aiMessage-tool details').nth(1);
+        assert.match(await details.innerText(),/サイクルタイム.*1 → 5 s/);
+        await details.locator('summary').click();
+        const data=JSON.parse((await details.locator('pre').innerText()).split('\n').slice(1).join('\n'));
+        assert.equal(data.previousValue,1);
+        assert.equal(data.newValue,5);
+      }
       if(id===16){
         await click('#aiConnectBtn');
         await page.waitForFunction(()=>App.AI.agent.provider.modelId==='local-B');
@@ -110,5 +118,31 @@ try {
     const state=await page.evaluate(()=>document.querySelector('#aiProviderStatus').dataset.state);
     const count=await page.locator('.aiMessage-error').count();
     return {state,count,passed:state==='error' && count===1};
+  });
+  await run(19,async()=>{
+    await page.selectOption('#aiConfirmationPolicy','allow-safe');
+    await click('.aiSettings > summary');
+    await page.evaluate(()=>{
+      App.AI.agent.provider.chat=async(messages)=>{
+        if(messages.at(-1).role==='user'){
+          return {message:{role:'assistant',content:'',toolCalls:[
+            {id:'buffer',name:'add_node',arguments:{kind:'buffer',name:'仕掛品'}},
+            {id:'edit',name:'set_node_parameter',arguments:{nodeId:String(App.graph._nodes[1].id),parameter:'cycleTime',value:5}},
+            {id:'summary',name:'get_model_summary',arguments:{}}
+          ]}};
+        }
+        const data=JSON.parse(messages.at(-1).content);
+        return {message:{role:'assistant',content:data.nodeCount+'設備、接続'+data.edgeCount+'本です。',toolCalls:[]}};
+      };
+    });
+    await input.fill('仕掛品バッファを作り、最初の設備を5秒に変更。設備と接続の数を説明して。');
+    await click('#aiSendBtn');await idle();
+    const result=await page.evaluate(()=>{
+      const host=document.getElementById('aiChatMessages');
+      const tools=App.AI.agent.messages.filter(row=>row.role==='tool').map(row=>JSON.parse(row.content));
+      return {overflow:host.scrollHeight-host.clientHeight,details:host.querySelectorAll('details').length,
+        writes:tools.map(tool=>tool.success),count:tools.at(-1)?.nodeCount,cycleTime:App.AI.FactSimTools.editableParameters(App.graph._nodes[1]).cycleTime.value};
+    });
+    return {...result,passed:result.details>=3 && result.writes.length===3 && result.writes.every(Boolean) && result.count===5 && result.cycleTime===5};
   });
 } finally { await runtime.close(); }
