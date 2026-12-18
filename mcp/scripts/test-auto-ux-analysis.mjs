@@ -48,6 +48,28 @@ try {
     await list.waitForFunction(()=>document.querySelectorAll('.node-id-link').length===1);
     assert.equal(await list.locator('.node-id-link').textContent(),target);
   }
+  if(cycle==='10'){
+    const list=await listOpen(), filter=list.locator('#nodePropsFilter');
+    const count=await list.locator('.node-id-link').count();
+    await list.locator('.node-id-link').nth(1).click();
+    await filter.fill('no_match');
+    await list.locator('.nodePropsEmptyHint').waitFor();
+    metrics.hint=await list.locator('.nodePropsEmptyHint').textContent();
+    metrics.summary=await list.locator('#nodePropsSummary').textContent();
+    await shot(list);
+    await filter.press('Escape');
+    await list.waitForTimeout(150);
+    metrics.restored=await list.locator('.node-id-link').count();
+    assert.equal(metrics.restored,count);
+    assert.match(metrics.hint,/検索/);
+    assert.doesNotMatch(metrics.summary,/filter|selected/);
+    await filter.fill('no_match');
+    await list.locator('.nodePropsEmptyHint').waitFor();
+    await page.selectOption('#workspaceLanguageSelect','en');
+    await list.getByRole('button',{name:'Clear search'}).click();
+    await list.waitForFunction(n=>document.querySelectorAll('.node-id-link').length===n,count);
+    assert.equal(await filter.evaluate(el=>el===document.activeElement),true);
+  }
   assert.deepEqual(errors,[]);
 } finally {
   metrics.elapsedMs=performance.now()-started;

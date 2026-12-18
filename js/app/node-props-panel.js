@@ -61,13 +61,34 @@ var App = window.App || (window.App = {});
       this.bodyEl = document.getElementById('nodePropsBody');
 
       if(this.filterInput){
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'ui-button';
+        clear.hidden = true;
+        this.filterInput.after(clear);
+        const clearSearch = ()=>{
+          this.filterInput.value = '';
+          this.filterInput.focus();
+          this.refresh();
+        };
+        clear.addEventListener('click', clearSearch);
+        this.filterInput.addEventListener('keydown', e=>{
+          if(e.key !== 'Escape' || e.isComposing || !this.filterInput.value) return;
+          e.preventDefault();
+          clearSearch();
+        });
+        this.clearButton = clear;
         const setHint = ()=>{
+          clear.textContent = App.i18n?.language === 'ja' ? '検索をクリア' : 'Clear search';
           this.filterInput.placeholder = App.i18n?.language === 'ja'
             ? '#番号でID検索、名前・種類・接続・プロパティで絞り込み'
             : 'Find by #ID or search names, types, connections and properties';
         };
         setHint();
-        window.addEventListener('factsim:languagechange', setHint);
+        window.addEventListener('factsim:languagechange', ()=>{
+          setHint();
+          this.requestRefresh();
+        });
         this.filterInput.addEventListener('input', ()=> this.requestRefresh());
       }
     }
@@ -257,6 +278,8 @@ var App = window.App || (window.App = {});
     refresh(){
       if(!this.bodyEl || !this.summaryEl) return;
       const query = String(this.filterInput ? this.filterInput.value : '').trim();
+      const ja = App.i18n?.language === 'ja';
+      if(this.clearButton) this.clearButton.hidden = !this.filterInput.value;
       const rows = this._rows(query);
       this.bodyEl.innerHTML = '';
 
@@ -355,7 +378,7 @@ var App = window.App || (window.App = {});
         const hint = document.createElement('div');
         hint.className = 'nodePropsEmptyHint';
         hint.textContent = query
-          ? `Clear or change "${query}" to see matching nodes.`
+          ? (ja ? '検索語を変更するか、Escで検索をクリアしてください。' : 'Change your search or press Esc to clear it.')
           : 'Load an example or add a node to start browsing here.';
         td.appendChild(title);
         td.appendChild(hint);
@@ -371,9 +394,9 @@ var App = window.App || (window.App = {});
         }
       }
 
-      const summary = [`${rows.length.toLocaleString()} row${rows.length === 1 ? '' : 's'}`];
-      if(query) summary.push(`filter: ${query}`);
-      if(this.selectedNodeId !== null) summary.push(`selected #${this.selectedNodeId}`);
+      const count = rows.length.toLocaleString();
+      const summary = [ja ? `${count}行` : `${count} row${rows.length === 1 ? '' : 's'}`];
+      if(this.selectedNodeId !== null) summary.push((ja ? '選択中 #' : 'Selected #') + this.selectedNodeId);
       this.summaryEl.textContent = summary.join(' • ');
     }
   }
