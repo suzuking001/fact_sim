@@ -97,6 +97,36 @@ try {
     await canvas.click({position:{x:50,y:37}});
     assert.equal(await page.evaluate(()=>App.timelineChart.selectedNodeId==App.timelineChart._nodeList()[1].id),true);
   }
+  if(cycle==='12'){
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('[data-mobile-panel="timeline"]').click();
+    await page.waitForFunction(()=>App.timelineChart.width>300 && App.timelineChart.width<=390);
+    const measure = async()=>page.evaluate(()=>{
+      const chart=App.timelineChart, ctx=chart.ctx, draw=ctx.fillText;
+      const labels=[];
+      ctx.fillText=function(text,x,y,...args){
+        if(x>=chart.leftGutter && y<chart.topPadding) labels.push({text,left:x,right:x+this.measureText(text).width});
+        return draw.call(this,text,x,y,...args);
+      };
+      try { chart.draw(); } finally { ctx.fillText=draw; }
+      return {
+        chartWidth:chart.width-chart.leftGutter-8,
+        clipped:labels.filter(t=>t.right>chart.width).length,
+        crowded:labels.filter((t,i)=>i>0 && labels[i-1].right+6>t.left).length,
+        ticks:labels.map(t=>t.text)
+      };
+    });
+    metrics.mobile=await measure();
+    await shot(dock);
+    assert.equal(metrics.mobile.clipped+metrics.mobile.crowded,0);
+    assert.ok(metrics.mobile.chartWidth>=180 && metrics.mobile.ticks.length>=3);
+    await page.evaluate(()=>App.i18n.setLanguage('en'));
+    await page.setViewportSize({width:1280,height:800});
+    await page.waitForFunction(()=>App.timelineChart.width>800);
+    metrics.desktop=await measure();
+    assert.equal(metrics.desktop.clipped+metrics.desktop.crowded,0);
+    assert.ok(metrics.desktop.ticks.length>=6);
+  }
   assert.deepEqual(errors,[]);
 } finally {
   metrics.elapsedMs=performance.now()-started;

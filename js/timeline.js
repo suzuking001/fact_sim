@@ -98,6 +98,9 @@
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.width = rect.width;
       this.height = rect.height;
+      // Keep a usable time axis on narrow screens. Hit testing reads the same gutter.
+      this.leftGutter = Math.min(250, Math.max(172, Math.round(rect.width * 0.45)));
+      this.utilColWidth = this.leftGutter < 220 ? 62 : 74;
       this.draw();
     }
 
@@ -1085,7 +1088,8 @@
       ctx.fillRect(0, 0, this.leftGutter, this.height);
 
       // vertical grid
-      const gridSec = niceStep(this.windowSec / 10);
+      const intervals = Math.max(1, Math.min(10, Math.floor(chartW / 40)));
+      const gridSec = niceStep(this.windowSec / intervals);
       const startSec = Math.floor(this.offsetSec / gridSec) * gridSec;
       ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
@@ -1097,6 +1101,7 @@
       ctx.textAlign = 'right';
       ctx.fillText(window.App?.i18n?.t('Utilization') || 'Utilization', this.leftGutter - 8, 10);
       ctx.textAlign = 'left';
+      let lastLabelRight = this.leftGutter - 6;
       for(let t = startSec; t <= this.offsetSec + this.windowSec + gridSec; t += gridSec){
         const x = this.leftGutter + (t - this.offsetSec) * scale;
         if(x < this.leftGutter || x > this.leftGutter + chartW) continue;
@@ -1104,8 +1109,13 @@
         ctx.moveTo(x, this.topPadding);
         ctx.lineTo(x, this.height);
         ctx.stroke();
-        const label = t.toFixed(gridSec < 1 ? 1 : 0);
-        ctx.fillText(label, x + 2, 12);
+        const label = t.toFixed(gridSec < 1 ? 1 : 0) + ' s';
+        const width = ctx.measureText(label).width;
+        const left = Math.max(this.leftGutter + 2, Math.min(x - width / 2, this.width - width - 2));
+        if(left >= lastLabelRight + 6){
+          ctx.fillText(label, left, 12);
+          lastLabelRight = left + width;
+        }
       }
 
       // Partially visible rows and the drop marker must stay below the fixed axis.
@@ -1163,6 +1173,16 @@
         ctx.fillStyle = isNodeSelected ? palette.labelSelectedText : palette.labelText;
         ctx.font = '12px sans-serif';
         ctx.textBaseline = 'middle';
+        const labelWidth = labelColW - 10;
+        const suffix = ' #' + nid;
+        if(label.endsWith(suffix) && ctx.measureText(label).width > labelWidth){
+          const end = '…' + suffix;
+          const nameWidth = Math.max(1, labelWidth - ctx.measureText(end).width);
+          ctx.fillText(end, 8 + nameWidth, y + this.rowHeight / 2);
+          ctx.beginPath();
+          ctx.rect(8, y, nameWidth, this.rowHeight);
+          ctx.clip();
+        }
         ctx.fillText(label, 8, y + this.rowHeight / 2);
         ctx.restore();
 
