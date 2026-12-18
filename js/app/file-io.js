@@ -917,11 +917,11 @@ if(fileInput){
           : ((App._graphLoadRevision = (Number(App._graphLoadRevision) || 0) + 1));
         _applyGraphData(parsed, { source: 'file', expectedRevision: loadRevision });
       }catch(err){
-        alert('Failed to load JSON');
-        console.error(err);
+        const message = err instanceof SyntaxError ? 'Check that the file contains valid JSON.' : err.message;
+        alert('Failed to load JSON\n' + message);
         try{
           window.dispatchEvent(new CustomEvent('factsim:file-load-failed', {
-            detail: { message: (err && err.message) ? err.message : 'Failed to load JSON' }
+            detail: { message }
           }));
         }catch(_e){}
       }finally{

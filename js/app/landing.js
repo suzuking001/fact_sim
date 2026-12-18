@@ -354,7 +354,7 @@
   });
 
   window.addEventListener('factsim:file-load-failed', (event)=>{
-    if(!pendingFileOpen && !opening) return;
+    if(!pendingFileOpen || body.classList.contains('landing-hidden')) return;
     const message = event && event.detail && event.detail.message;
     handleActionError(new Error(message || 'The JSON file could not be loaded.'));
   });
