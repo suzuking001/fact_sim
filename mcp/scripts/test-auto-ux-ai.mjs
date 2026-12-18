@@ -59,7 +59,25 @@ try {
     console.log(JSON.stringify(record));
     await writeFile(path.join(target,'test-results',id+'-'+phase+'.json'),JSON.stringify(record,null,2));
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-    if(phase!=='baseline')assert.equal(result.passed,true,'AI '+id);
+    if(phase!=='baseline'){
+      assert.equal(result.passed,true,'AI '+id);
+      if(id===15){
+        await input.press('Shift+Enter');
+        assert.equal(await page.evaluate(()=>window.calls),0);
+        await input.press('Enter');await idle();
+        assert.equal(await page.evaluate(()=>window.calls),1);
+      }
+      if(id===16){
+        await click('#aiConnectBtn');
+        await page.waitForFunction(()=>App.AI.agent.provider.modelId==='local-B');
+        await click('#aiSendBtn');await idle();
+        assert.equal(await page.evaluate(()=>window.calls),1);
+        await page.fill('#aiApiBaseUrl','http://127.0.0.1:9001/v1');
+        await input.fill('Second request');await input.press('Enter');
+        assert.equal(await page.evaluate(()=>window.calls),1);
+        assert.equal(await draft(),'Second request');
+      }
+    }
   };
   await run(15,async()=>{
     await input.fill('設備を追加');
@@ -67,5 +85,12 @@ try {
     await idle();
     const calls=await page.evaluate(()=>window.calls);
     return {calls,passed:calls===0 && await draft()==='設備を追加'};
+  });
+  await run(16,async()=>{
+    await page.fill('#aiApiModel','local-B');
+    await input.fill('Explain the model');
+    await click('#aiSendBtn');await idle();
+    const calls=await page.evaluate(()=>window.calls);
+    return {calls,passed:calls===0 && await draft()==='Explain the model'};
   });
 } finally { await runtime.close(); }

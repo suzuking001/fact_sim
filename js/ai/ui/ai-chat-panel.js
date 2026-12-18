@@ -60,6 +60,21 @@
     applyGenerationSettings();
     function syncProviderUi(){const id=providerSelect.value;panel.dataset.provider=id;document.querySelectorAll('[data-ai-provider-fields]').forEach(el=>el.hidden=el.dataset.aiProviderFields!==id);$('aiConnectBtn').textContent=id==='webllm' ? 'Load Model' : id==='ollama' ? 'Test & Use' : 'Use Provider';updateModelInfo();persist();if(id==='ollama')refreshOllamaModels();}
     function updateModelInfo(){if(providerSelect.value!=='webllm'){$('aiModelInfo').textContent=providerSelect.value==='ollama' ? 'Select an installed model, then click Test & Use.' : 'API key stays in this browser tab and is not saved.';return;}const model=AI.WebLLMModelRegistry.get(modelSelect.value);$('aiModelInfo').textContent=model ? `${model.category[0].toUpperCase()+model.category.slice(1)} · ${model.description} Recommended: ${model.recommendedFor.join(' / ')}. Approx. VRAM ${model.estimatedMemoryGB} GB.` : '';}
+    function connectionMatches(){
+      if(provider.id!==providerSelect.value)return false;
+      if(provider.id==='webllm')return provider.modelId===modelSelect.value;
+      if(provider.id==='ollama')return provider.modelId===$('aiOllamaModels').value && provider.endpoint===ollamaEndpoint();
+      return provider.modelId===$('aiApiModel').value.trim() &&
+        provider.baseUrl===$('aiApiBaseUrl').value.trim().replace(/\/+$/,'') && provider.apiKey===$('aiApiKey').value;
+    }
+    function showConnection(){
+      if(provider?.status!=='ready' || agent.running)return;
+      if(connectionMatches())setStatus(`${provider.name} · ${provider.modelId}`,'ready');
+      else setStatus(App.i18n?.language==='ja' ? '接続設定を変更しました。送信前に再接続してください。' : 'Connection settings changed. Reconnect before sending.','idle');
+    }
+    for(const field of [providerSelect,modelSelect,$('aiOllamaModels'),$('aiOllamaEndpoint'),$('aiApiBaseUrl'),$('aiApiModel'),$('aiApiKey')]){
+      field.addEventListener('input',showConnection);
+    }
     async function connect(){
       if(agent.running){setStatus('AIの応答が完了するか、Stopで停止してから接続してください。','error');return;}
       if(!readGenerationSettings())return;
@@ -70,7 +85,7 @@
         if(id==='webllm'){provider=new AI.WebLLMProvider();await provider.initialize({modelId:modelSelect.value,onProgress:progress=>{const percent=Math.round(progress.progress*100);$('aiLoadProgress').hidden=false;$('aiLoadProgress').value=percent;$('aiLoadProgressText').textContent=`${progress.text} ${percent}%`;setStatus(`Loading ${percent}%`,'loading');}});}
         else if(id==='ollama'){provider=new AI.OllamaProvider();await provider.initialize({endpoint:$('aiOllamaEndpoint').value,modelId:$('aiOllamaModels').value,think:$('aiOllamaThinking').value==='on',requestTimeoutMs:agent.generationOptions.requestTimeoutMs,generationOptions:{...agent.generationOptions}});}
         else{provider=new AI.OpenAICompatibleProvider();await provider.initialize({baseUrl:$('aiApiBaseUrl').value,apiKey:$('aiApiKey').value,modelId:$('aiApiModel').value});}
-        agent.setProvider(provider);$('aiLoadProgress').hidden=true;$('aiLoadProgressText').textContent='';setStatus(`${provider.name} · ${provider.modelId}`,'ready');appendMessage('tool',`${provider.name} is ready with ${provider.modelId}. Layout inspection: ${provider.supportsVision ? 'graph images + geometry' : 'geometry only (no image input)'}.`);
+        agent.setProvider(provider);$('aiLoadProgress').hidden=true;$('aiLoadProgressText').textContent='';showConnection();appendMessage('tool',`${provider.name} is ready with ${provider.modelId}. Layout inspection: ${provider.supportsVision ? 'graph images + geometry' : 'geometry only (no image input)'}.`);
       }catch(error){setStatus(String(error?.message || error),'error');appendMessage('error',error?.message || error);}finally{$('aiConnectBtn').disabled=false;}
     }
     function ollamaEndpoint(){return $('aiOllamaEndpoint').value.trim().replace(/\/+$/,'') || 'http://localhost:11434';}
@@ -86,7 +101,10 @@
         for(const model of models)list.append(option(model.id,model.label));list.disabled=!models.length;
         list.value=models.some(model=>model.id===selectedOllamaModel) ? selectedOllamaModel : models[0]?.id || '';
         selectedOllamaModel=list.value;persist();
-        if(providerSelect.value==='ollama')setStatus(`Found ${models.length} Ollama model(s)`,'idle');
+        if(providerSelect.value==='ollama'){
+          if(provider?.status==='ready')showConnection();
+          else setStatus(`Found ${models.length} Ollama model(s)`,'idle');
+        }
       }catch(error){
         if(request!==ollamaModelsRequest || temp.endpoint!==ollamaEndpoint())return;
         list.replaceChildren(option('','Could not read models · Get Models to retry'));
@@ -114,7 +132,16 @@
       }catch(error){setStatus(error.message,'error');appendMessage('error',error.message);}
       finally{loadingImages--;renderAttachments();}
     }
-    async function send(){const input=$('aiChatInput'),text=input.value.trim();if((!text && !pendingImages.length) || agent.running || loadingImages)return;if(!readGenerationSettings()){$('aiAdvancedSettings').open=true;return;}$('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;input.focus();}}
+    async function send(){const input=$('aiChatInput'),text=input.value.trim();if((!text && !pendingImages.length) || agent.running || loadingImages)return;
+      if($('aiConnectBtn').disabled)return;
+      if(provider?.status==='ready' && !connectionMatches()){
+        showConnection();
+        panel.querySelector('.aiSettings').open=true;
+        $('aiConnectBtn').focus();
+        return;
+      }
+      if(!readGenerationSettings()){$('aiAdvancedSettings').open=true;return;}
+      $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;input.focus();}}
     agent.addEventListener('user',e=>{
       const body=appendMessage('user',e.detail.content);for(const image of e.detail.images || [])body.append(imageElement(image));
       $('aiChatInput').value='';pendingImages=[];renderAttachments();
@@ -135,7 +162,7 @@
       }else appendMessage('tool',`${name}\n${JSON.stringify(result,null,2)}`);
     });
     agent.addEventListener('error',e=>{const message=e.detail.error?.message || String(e.detail.error);appendMessage('error',message);setStatus(message,'error');});
-    agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);if(provider?.status==='ready')setStatus(`${provider.name} · ${provider.modelId}`,'ready');});
+    agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);showConnection();});
     providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});
     $('aiChatInput').addEventListener('keydown',event=>{
       // Some browsers report the final IME key as 229 after compositionend.
