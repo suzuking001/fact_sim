@@ -136,7 +136,13 @@
     });
     agent.addEventListener('error',e=>{const message=e.detail.error?.message || String(e.detail.error);appendMessage('error',message);setStatus(message,'error');});
     agent.addEventListener('idle',e=>{const stats=e.detail.stats;if(stats?.toolCalls)appendMessage('tool',`処理時間 ${(stats.wallMs/1000).toFixed(1)}秒：AI生成 ${(stats.modelWallMs/1000).toFixed(1)}秒 / ツール ${(stats.toolWallMs/1000).toFixed(1)}秒（${stats.toolCalls}回）${stats.budgetReached ? ' / 調査上限・部分結果' : ''}`);if(provider?.status==='ready')setStatus(`${provider.name} · ${provider.modelId}`,'ready');});
-    providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});$('aiChatInput').addEventListener('keydown',event=>{if(event.key==='Enter' && !event.shiftKey){event.preventDefault();send();}});
+    providerSelect.addEventListener('change',syncProviderUi);modelSelect.addEventListener('change',()=>{updateModelInfo();persist();});$('aiConfirmationPolicy').addEventListener('change',persist);$('aiConnectBtn').addEventListener('click',connect);$('aiOllamaRefresh').addEventListener('click',refreshOllamaModels);$('aiSendBtn').addEventListener('click',send);$('aiStopBtn').addEventListener('click',()=>agent.stop());$('aiClearBtn').addEventListener('click',()=>{$('aiChatMessages').innerHTML='';agent.clear();pendingImages=[];renderAttachments();});
+    $('aiChatInput').addEventListener('keydown',event=>{
+      // Some browsers report the final IME key as 229 after compositionend.
+      if(event.key!=='Enter' || event.shiftKey || event.isComposing || event.keyCode===229)return;
+      event.preventDefault();
+      send();
+    });
     $('aiOllamaModels').addEventListener('change',()=>{selectedOllamaModel=$('aiOllamaModels').value;persist();});
     $('aiOllamaEndpoint').addEventListener('change',()=>{persist();refreshOllamaModels();});
     $('aiAttachBtn').addEventListener('click',()=>$('aiImageFiles').click());
