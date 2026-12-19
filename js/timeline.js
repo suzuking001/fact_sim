@@ -610,7 +610,7 @@
       const esc = (v)=>{
         if(v === null || typeof v === 'undefined') return '';
         const s = String(v);
-        if(/[,"\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+        if(/[,"\r\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
         return s;
       };
       const nodes = this._nodeList();
@@ -643,6 +643,7 @@
           ]);
         }
       }
+      if(rows.length === 1) return false;
       const csv = rows.map(r=>r.join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
@@ -652,6 +653,7 @@
       a.download = `timeline_${stamp}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      return true;
     }
 
     _setSelectedWorkId(id){

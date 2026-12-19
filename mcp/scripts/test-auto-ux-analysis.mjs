@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const root = 'artifacts/auto-ux/';
 const cycle = process.argv[2] || '09';
+assert.match(cycle,/^(09|1[0-4])$/);
+await fs.mkdir(root+'screenshots/',{recursive:true});
 const metrics = {cycle};
 const shot = async locator => {
   await locator.screenshot({path:root+'screenshots/'+cycle+'.png'});
@@ -151,6 +153,41 @@ try {
     assert.deepEqual(await view(),{offset:613,follow:false});
     await page.locator('#timelineFollowBtn').click();
     assert.deepEqual(await view(),{offset:613,follow:true});
+  }
+  if(cycle==='14'){
+    const downloads=[];
+    page.on('download',file=>downloads.push(file));
+    await page.locator('#timelineExportBtn').click();
+    await page.waitForTimeout(300);
+    metrics.emptyDownloads=downloads.length;
+    metrics.message=await page.locator('#toast.show').allTextContents();
+    await shot(page);
+    await page.evaluate(()=>{
+      const chart=App.timelineChart;
+      chart._nodeList()[0].title='工程A\r設備B';
+      startSimulation();
+      for(let i=0;i<140;i++) App.engine.update(100);
+      stopSimulation();
+      chart.capture();
+    });
+    const saved=page.waitForEvent('download');
+    await page.locator('#timelineExportBtn').click();
+    const csv=await fs.readFile(await (await saved).path(),'utf8');
+    metrics.header=csv.split('\n')[0];
+    metrics.hasQuotedCR=csv.includes('"工程A\r設備B #');
+    assert.equal(metrics.emptyDownloads,0);
+    assert.match(metrics.message.join(''),/CSV/);
+    assert.equal(metrics.hasQuotedCR,true);
+    assert.equal(metrics.header,'node,nodeId,nodeOrder,start,end,duration,state,workId,agvId');
+    await runtime.loadExample('sample_line2');
+    await runtime.stopSimulation();
+    await page.evaluate(()=>App.i18n.setLanguage('en'));
+    const opened=page.waitForEvent('popup');
+    await page.locator('#timelineChartPopoutBtn').click();
+    const popup=await opened;
+    await popup.getByRole('button',{name:'Export CSV'}).click();
+    await popup.getByRole('status').waitFor();
+    assert.match(await popup.getByRole('status').textContent(),/simulation/);
   }
   assert.deepEqual(errors,[]);
 } finally {
