@@ -245,6 +245,7 @@
   function openNewGraph(){
     createStarterGraph();
     revealApp({ fit:true });
+    App.focusSidebarPanel?.('addNodePanel');
     focusEditorChrome();
   }
 
