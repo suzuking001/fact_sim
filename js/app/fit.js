@@ -50,8 +50,11 @@ function fitToScreen(){
   const left = workspace && desktop && sidebar && !body.contains('sidebar-hidden')
     ? Math.max(0, sidebar.offsetLeft + sidebar.offsetWidth - rect.left) : 0;
   const top = workspace && hud ? Math.max(0, hud.getBoundingClientRect().bottom - rect.top) : 0;
-  const bottom = workspace && dock?.offsetHeight && !body.contains('mobile-ui') && !body.contains('timeline-hidden')
+  const dockTop = workspace && dock?.offsetHeight && !body.contains('mobile-ui') && !body.contains('timeline-hidden')
     ? Math.min(ch, dock.getBoundingClientRect().top - rect.top) : ch;
+  const nav = document.getElementById(body.contains('mobile-ui') ? 'mobileNav' : 'tabletActionBar');
+  const bottom = workspace && !desktop && nav?.offsetHeight
+    ? Math.min(dockTop, nav.getBoundingClientRect().top - rect.top) : dockTop;
   const visibleWidth = Math.max(1, cw - left);
   const visibleHeight = Math.max(1, bottom - top);
   const margin = Math.min(32, visibleWidth / 5, visibleHeight / 5);
