@@ -127,6 +127,31 @@ try {
     assert.equal(metrics.desktop.clipped+metrics.desktop.crowded,0);
     assert.ok(metrics.desktop.ticks.length>=6);
   }
+  if(cycle==='13'){
+    const rect=await canvas.boundingBox();
+    const pan=async dx=>{
+      await page.mouse.move(rect.x+650,rect.y+25);
+      await page.mouse.down();
+      await page.mouse.move(rect.x+650+dx,rect.y+25,{steps:4});
+      await page.mouse.up();
+    };
+    const view=()=>page.evaluate(()=>({offset:App.timelineChart.offsetSec,follow:App.timelineChart.follow}));
+    await pan(-300);
+    metrics.short=await view();
+    await shot(dock);
+    assert.deepEqual(metrics.short,{offset:0,follow:true});
+    await runtime.setSimulationTime(713000);
+    await page.evaluate(()=>App.timelineChart.capture());
+    await pan(200);
+    metrics.back=await view();
+    assert.ok(metrics.back.offset<613 && metrics.back.offset>113 && !metrics.back.follow);
+    await canvas.dispatchEvent('wheel',{deltaY:-20000,shiftKey:true});
+    assert.deepEqual(await view(),{offset:113,follow:false});
+    await canvas.dispatchEvent('wheel',{deltaY:20000,shiftKey:true});
+    assert.deepEqual(await view(),{offset:613,follow:false});
+    await page.locator('#timelineFollowBtn').click();
+    assert.deepEqual(await view(),{offset:613,follow:true});
+  }
   assert.deepEqual(errors,[]);
 } finally {
   metrics.elapsedMs=performance.now()-started;

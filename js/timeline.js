@@ -826,6 +826,19 @@
       });
     }
 
+    _boundedOffset(seconds, now){
+      const oldest = Math.max(0, now - this.historySec);
+      const latest = Math.max(0, now - this.windowSec);
+      return Math.max(oldest, Math.min(seconds, latest));
+    }
+
+    _panTo(seconds){
+      const next = this._boundedOffset(seconds, this._lastNow || this._nowSec());
+      if(next === this.offsetSec) return;
+      this.offsetSec = next;
+      this.setFollow(false);
+    }
+
     _installEvents(){
       const el = this.canvas;
       el.addEventListener('wheel', (e)=>{
@@ -841,13 +854,9 @@
           const nextWindow = Math.max(this.minWindowSec, Math.min(this.maxWindowSec, this.windowSec * zoomFactor));
           this.windowSec = nextWindow;
           const nextScale = chartW / this.windowSec;
-          this.offsetSec = anchorT - (x - this.leftGutter) / nextScale;
-          if(this.offsetSec < 0) this.offsetSec = 0;
-          this.setFollow(false);
+          this._panTo(anchorT - (x - this.leftGutter) / nextScale);
         }else if(e.shiftKey){
-          this.offsetSec += (e.deltaY / scale);
-          if(this.offsetSec < 0) this.offsetSec = 0;
-          this.setFollow(false);
+          this._panTo(this.offsetSec + (e.deltaY || e.deltaX) / scale);
         }else{
           this.scrollY += e.deltaY;
         }
@@ -915,9 +924,7 @@
         const dx = e.clientX - this._drag.x;
         const chartW = Math.max(1, this.width - this.leftGutter - 8);
         const scale = chartW / this.windowSec;
-        this.offsetSec = this._drag.offset - dx / scale;
-        if(this.offsetSec < 0) this.offsetSec = 0;
-        this.setFollow(false);
+        if(this._drag.moved) this._panTo(this._drag.offset - dx / scale);
         this.draw();
       };
       this._windowMouseUpHandler = (e)=>{
@@ -1069,6 +1076,8 @@
       const chartH = Math.max(1, this.height - this.topPadding - this.bottomPadding);
       if(this.follow){
         this.offsetSec = Math.max(0, now - this.windowSec);
+      }else{
+        this.offsetSec = this._boundedOffset(this.offsetSec, now);
       }
       const scale = chartW / this.windowSec;
 
