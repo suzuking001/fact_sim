@@ -205,10 +205,6 @@ function _applyGraphData(data, options){
   const viewState = data.__factSimView || null;
   const hasSavedGraphView = _hasGraphViewState(viewState);
   const opts = options || {};
-  if(typeof window.stopSimulation === 'function'){
-    try{ window.stopSimulation(); }catch(_e){}
-  }
-  _clearRuntimeVisualState(App.graph);
   const expectedRevision = Number(opts.expectedRevision);
   if(isFinite(expectedRevision)){
     const currentRevision = (typeof App.getGraphLoadRevision === 'function')
@@ -218,6 +214,10 @@ function _applyGraphData(data, options){
       return false;
     }
   }
+  if(typeof window.stopSimulation === 'function'){
+    try{ window.stopSimulation(); }catch(_e){}
+  }
+  _clearRuntimeVisualState(App.graph);
   const source = String(opts.source || '').toLowerCase();
   if(source === 'share'){
     const scriptedNodes = _findScriptedNodes(data);
@@ -908,26 +908,26 @@ if(fileInput){
   fileInput.addEventListener('change', e => {
     const f = e.target.files[0];
     if(!f) return;
+    // Reserve the request before IO. An earlier read must not replace a
+    // newer file or sample, even if the earlier read finishes last.
+    const loadRevision = App.bumpGraphLoadRevision();
+    const current = () => App.getGraphLoadRevision() === loadRevision;
     const r = new FileReader();
+    const failed = message => {
+      if(!current()) return;
+      alert('Failed to load JSON\n' + message);
+      window.dispatchEvent(new CustomEvent('factsim:file-load-failed', { detail:{ message } }));
+    };
+    r.onerror = () => failed('Check the file location and try again.');
     r.onload = () => {
+      if(!current()) return;
       try{
-        const parsed = JSON.parse(r.result);
-        const loadRevision = (typeof App.bumpGraphLoadRevision === 'function')
-          ? App.bumpGraphLoadRevision()
-          : ((App._graphLoadRevision = (Number(App._graphLoadRevision) || 0) + 1));
-        _applyGraphData(parsed, { source: 'file', expectedRevision: loadRevision });
+        _applyGraphData(JSON.parse(r.result), { source:'file', expectedRevision:loadRevision });
       }catch(err){
-        const message = err instanceof SyntaxError ? 'Check that the file contains valid JSON.' : err.message;
-        alert('Failed to load JSON\n' + message);
-        try{
-          window.dispatchEvent(new CustomEvent('factsim:file-load-failed', {
-            detail: { message }
-          }));
-        }catch(_e){}
-      }finally{
-        e.target.value = '';
+        failed(err instanceof SyntaxError ? 'Check that the file contains valid JSON.' : err.message);
       }
     };
+    e.target.value = '';
     r.readAsText(f);
   });
 }

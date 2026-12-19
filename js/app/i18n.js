@@ -26,6 +26,7 @@
     ['Invalid equipment or connection data. Check the saved model and try again.', '設備または接続のデータが壊れています。保存したモデルを確認してください。'],
     ['Unsupported file format. Open a Flow v2 file. The current graph has not been changed.', 'Flow v2形式のモデルを開いてください。現在のモデルは変更されていません。'],
     ['Unsupported node format. All equipment must use Flow v2.', 'すべての設備がFlow v2形式のモデルを開いてください。'],
+    ['Check the file location and try again.', 'ファイルの保存場所を確認し、もう一度開いてください。'],
     ['Check that the file contains valid JSON.', 'JSONの形式を確認してください。']
   ];
   const normalize = value=>value.trim().replace(/\s+/g, ' ');
