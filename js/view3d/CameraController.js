@@ -2,31 +2,33 @@
   'use strict';
   const view3d = root.FactSim3D;
   class CameraController {
-    constructor(scene, canvas, getOrbitPivot = () => null){
+    constructor(scene, canvas, { getSelectedMesh, canPanWithLeftButton }){
       const B = root.BABYLON;
       this.camera = new B.ArcRotateCamera('factory-camera', -Math.PI / 2, Math.PI / 3, 20, B.Vector3.Zero(), scene);
       this.camera.attachControl(canvas, true, false, 0);
       this.canvas = canvas;
-      this.getOrbitPivot = getOrbitPivot;
+      this.getSelectedMesh = getSelectedMesh;
+      this.canPanWithLeftButton = canPanWithLeftButton;
       this.camera.inputs.attached.pointers.buttons = [2];
-      this.camera.movement.input.inputMap = [
-        { source:'pointer', button:2, interaction:'rotate' }, { source:'wheel', interaction:'zoom' }
-      ];
+      this.camera.movement.input.inputMap = [];
       this.camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
-      this.camera.lowerRadiusLimit = 1;
+      this.camera.inputs.removeByType('ArcRotateCameraMouseWheelInput');
       this.camera.upperRadiusLimit = 100000;
       this.camera.minZ = 0.01;
       this.camera.maxZ = 1000000;
-      this.camera.wheelDeltaPercentage = 0.01;
+      this.camera.lowerRadiusLimit = this.camera.minZ * 4;
       this.bounds = { minX:-5, maxX:5, minZ:-5, maxZ:5, maxY:1 };
       this.mouseListeners = new AbortController();
       const pointerOptions = { capture:true, signal:this.mouseListeners.signal };
       canvas.addEventListener('pointerdown', event => this.beginMouseDrag(event), pointerOptions);
       canvas.addEventListener('pointermove', event => this.moveMouseDrag(event), pointerOptions);
+      canvas.addEventListener('wheel', event => this.zoom(event), { ...pointerOptions, passive:false });
       for(const name of ['pointerup','pointercancel','lostpointercapture']){
         canvas.addEventListener(name, event => {
-          if(this.mouseDrag?.id !== event.pointerId) return;
-          event.stopImmediatePropagation();
+          const drag = this.mouseDrag;
+          if(drag?.id !== event.pointerId) return;
+          if(drag.button === 1) event.stopImmediatePropagation();
+          if(drag.button === 0 && drag.started && name === 'pointerup') this.panReleaseEvent = event;
           this.endMouseDrag();
         }, pointerOptions);
       }
@@ -34,27 +36,36 @@
       root.addEventListener('blur', () => this.endMouseDrag(), { signal:this.mouseListeners.signal });
     }
     beginMouseDrag(event){
-      if(event.pointerType !== 'mouse' || (event.button !== 1 && event.button !== 2)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this.mouseDrag = { id:event.pointerId, x:event.clientX, y:event.clientY };
-      this.canvas.setPointerCapture(event.pointerId);
+      this.panReleaseEvent = null;
+      if(event.pointerType !== 'mouse' || (event.button !== 1 && !(event.button === 0 && this.canPanWithLeftButton()))) return;
+      const middle = event.button === 1;
+      this.mouseDrag = { id:event.pointerId, button:event.button, x:event.clientX, y:event.clientY, started:middle };
+      if(middle){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.canvas.setPointerCapture(event.pointerId);
+      }
     }
     moveMouseDrag(event){
       const drag = this.mouseDrag;
       if(!drag || event.pointerId !== drag.id) return;
-      event.stopImmediatePropagation();
+      const middle = drag.button === 1;
+      if(!(event.buttons & (middle ? 4 : 1))){ this.endMouseDrag(); return; }
+      if(middle) event.stopImmediatePropagation();
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if(!drag.started){
+        if(Math.hypot(dx,dy) < 4) return;
+        drag.started = true;
+        this.canvas.setPointerCapture(event.pointerId);
+      }
       drag.x = event.clientX; drag.y = event.clientY;
-      // Button chords change the buttons bitmask without another pointerdown.
-      const middle = event.buttons & 4, right = event.buttons & 2;
-      if(!middle || (event.buttons & 1)) return;
-      if(event.shiftKey || right) this.pan(dx,dy);
+      if(!middle || event.shiftKey) this.pan(dx,dy);
       else if(dx || dy){
-        if(drag.pivot === undefined) drag.pivot = this.getOrbitPivot() ?? null;
+        if(drag.pivot === undefined) drag.pivot = this.getSelectedMesh()?.getAbsolutePosition().clone() ?? null;
         this.rotateOrbit(dx,dy,drag.pivot);
       }
     }
+    isClick(event){ return event.button === 0 && event !== this.panReleaseEvent; }
     rotateOrbit(dx,dy,pivot){
       const B = root.BABYLON, camera = this.camera;
       const alpha = camera.alpha - dx * 0.006;
@@ -75,11 +86,44 @@
       this.mouseDrag = null;
       if(drag && this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
     }
+    hasInertia(){
+      const camera = this.camera;
+      return !!(camera.inertialAlphaOffset || camera.inertialBetaOffset || camera.inertialRadiusOffset ||
+        camera.inertialPanningX || camera.inertialPanningY);
+    }
     pan(dx,dy){
       const B = root.BABYLON, camera = this.camera;
       const height = 2 * camera.radius * Math.tan(camera.fov / 2);
       const offset = camera.getDirection(new B.Vector3(-dx,dy,0)).scaleInPlace(height / Math.max(1,this.canvas.clientHeight));
       camera.target.addInPlace(offset);
+    }
+    zoom(event){
+      if(!event.deltaY) return;
+      event.preventDefault();
+      const B = root.BABYLON, camera = this.camera;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvas.clientHeight : 1;
+      const factor = Math.exp(Math.max(-1, Math.min(1, event.deltaY * unit * 0.0015)));
+      camera.getViewMatrix();
+      const forward = camera.getForwardRay(1).direction;
+      const mesh = this.getSelectedMesh();
+      mesh?.computeWorldMatrix();
+      const selected = mesh?.getAbsolutePosition();
+      const depth = selected ? B.Vector3.Dot(selected.subtract(camera.position), forward) : 0;
+      const pivot = depth > camera.minZ ? selected : camera.target;
+      const distance = pivot === selected ? depth : camera.radius;
+      let minimum = camera.lowerRadiusLimit;
+      if(pivot === selected){
+        // Stop just in front of the selected equipment, even when its center is far off-axis.
+        for(const corner of mesh.getBoundingInfo().boundingBox.vectorsWorld){
+          minimum = Math.max(minimum, B.Vector3.Dot(pivot.subtract(corner), forward) + camera.lowerRadiusLimit);
+        }
+      }
+      const next = Math.max(Math.min(minimum, distance), Math.min(Math.max(camera.upperRadiusLimit, distance), distance * factor));
+      if(next === distance) return;
+      // Move along the line to the pivot so it stays at the same screen position.
+      const position = B.Vector3.Lerp(pivot, camera.position, next / distance);
+      camera.target.copyFrom(position.addInPlace(forward.scale(next)));
+      camera.radius = next;
     }
     move(keys, delta){
       if(!keys.size || !delta) return;

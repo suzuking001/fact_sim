@@ -1,0 +1,76 @@
+{
+  "status": "FAIL",
+  "checks": [
+    {
+      "name": "lazy Babylon load and empty Scene",
+      "ok": true
+    },
+    {
+      "name": "idle scene skips updates and Fit draws the next frame",
+      "ok": true
+    },
+    {
+      "name": "Graph and 3D provide separate Fit and Focus keyboard shortcuts",
+      "ok": true
+    },
+    {
+      "name": "legacy layout, connections, shared palette, read-only plain snapshots",
+      "ok": true
+    },
+    {
+      "name": "2D selection → highlight and 3D click → existing inspector",
+      "ok": true
+    },
+    {
+      "name": "camera, labels and connection controls",
+      "ok": true
+    },
+    {
+      "name": "live Work motion, node state and final snapshot",
+      "ok": true
+    },
+    {
+      "name": "FASTEST stops snapshot / render and restores final state",
+      "ok": true
+    },
+    {
+      "name": "hidden view has zero 3D update and tab switches reuse resources",
+      "ok": true
+    },
+    {
+      "name": "optional view3d save/load and reset compatibility",
+      "ok": true
+    },
+    {
+      "name": "actual GLB loader, optional model replacement and disposal",
+      "ok": true
+    },
+    {
+      "name": "workspace tabs switch one left menu at a time and keep the canvas visible",
+      "ok": true
+    },
+    {
+      "name": "mobile Menu / Canvas / Timeline navigation shares the workspace tabs",
+      "ok": true
+    },
+    {
+      "name": "the bottom dock shows only Timeline and can still pop out",
+      "ok": true
+    },
+    {
+      "name": "Graph editing still works after switching the canvas",
+      "ok": true
+    },
+    {
+      "name": "only confirmed Graph nodes appear in the 3D equipment list",
+      "ok": true
+    },
+    {
+      "name": "resource and browser console cleanliness",
+      "ok": false,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:352:98\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:15:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:351:9"
+    }
+  ],
+  "errors": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x3cbc03975c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:352:98\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:15:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-view3d.mjs:351:9",
+  "report": "artifacts/view3d/verification.json"
+}

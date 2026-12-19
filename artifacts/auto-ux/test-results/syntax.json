@@ -1,0 +1,107 @@
+[
+  {
+    "path": "js/ai/agent/factsim-agent.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/ai/ui/ai-chat-panel.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/file-io.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/fit.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/history.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/i18n.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/landing.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/node-props-panel.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/selection.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/app/timeline-init.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/nodes/basic_node.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "js/timeline.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "mcp/scripts/test-auto-ux-ai.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "mcp/scripts/test-auto-ux-analysis.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "mcp/scripts/test-flow-v2-samples.cjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "sample/sample_line2.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "artifacts/auto-ux/replay/measure.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "artifacts/auto-ux/replay/scenario.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "artifacts/auto-ux/replay/workspace.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "artifacts/auto-ux/replay/parity.mjs",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "path": "artifacts/auto-ux/replay/joins.cjs",
+    "exit": 0,
+    "error": ""
+  }
+]

@@ -1,0 +1,2 @@
+{"cycle":"10","hint":"検索語を変更するか、Escで検索をクリアしてください。","summary":"0行 • 選択中 #6","restored":145,"elapsedMs":1949.4303980000002,"errors":[]}
+exitCode=0

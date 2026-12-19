@@ -15,6 +15,7 @@
         material.diffuseTexture = texture; material.opacityTexture = texture;
         material.emissiveColor = B.Color3.White(); material.disableLighting = true; material.backFaceCulling = false;
         mesh.material = material;
+        mesh.scaling.setAll(this.scale || 1);
         entry = { mesh, texture, material, text:'' }; this.labels.set(node.id, entry);
       }
       entry.mesh.position.y = height + 0.6;
@@ -29,6 +30,13 @@
       ctx.font = '600 54px sans-serif'; ctx.fillText(node.name, 256, 38, 490);
       ctx.font = '42px sans-serif'; ctx.fillText(node.kind.toUpperCase() + ' · ' + node.state, 256, 94, 490);
       entry.texture.update();
+    }
+    limitSize(camera, canvasHeight){
+      // Keep labels readable without covering the equipment at close range.
+      const scale = Math.min(1, 40 * 2 * camera.radius * Math.tan(camera.fov / 2) / (0.7 * canvasHeight));
+      if(this.scale === scale) return;
+      this.scale = scale;
+      for(const entry of this.labels.values()) entry.mesh.scaling.setAll(scale);
     }
     setEnabled(enabled){ this.enabled = !!enabled; for(const entry of this.labels.values()) entry.mesh.setEnabled(this.enabled); }
     remove(id){

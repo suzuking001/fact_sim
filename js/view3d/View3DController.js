@@ -10,8 +10,14 @@
       this.visible = false; this.viewer = null; this.pending = null; this.timer = null;
       this.listeners = new AbortController();
       const options = { signal:this.listeners.signal };
-      document.getElementById('view3dLabels').addEventListener('change', event => this.viewer?.labels.setEnabled(event.target.checked), options);
-      document.getElementById('view3dConnections').addEventListener('change', event => this.viewer?.connections.setEnabled(event.target.checked), options);
+      document.getElementById('view3dLabels').addEventListener('change', event => {
+        this.viewer?.labels.setEnabled(event.target.checked);
+        this.viewer?.requestRender();
+      }, options);
+      document.getElementById('view3dConnections').addEventListener('change', event => {
+        this.viewer?.connections.setEnabled(event.target.checked);
+        this.viewer?.requestRender();
+      }, options);
       document.getElementById('view3dRetry').addEventListener('click', () => this.show(), options);
       root.addEventListener('factsim:run-state-changed', () => {
         // Core dispatches this before completing its suppression / clock update.
@@ -60,7 +66,11 @@
       document.body.classList.toggle('view3d-active', is3d);
       this.panel.hidden = !is3d;
       document.getElementById('graph').setAttribute('aria-hidden', String(is3d));
-      if(is3d) this.show();
+      if(is3d){
+        // A pending Graph placement already exists in the graph until cancelled.
+        App.finishPlacement?.(false);
+        this.show();
+      }
       else { this.hide(); App.canvas?.setDirty?.(true, true); }
       App.syncMobileUiState?.();
     }
@@ -69,6 +79,9 @@
       if(this.pending) return this.pending;
       const viewer = new view3d.Viewer3D(this.canvas, {
         getState:() => App.getVisualizationState(), shouldPause:() => this.shouldPause(),
+        isRunning:() => root.isSimRunning?.(),
+        shouldRenderFrame:() => App.shouldRenderFrame('view3d'),
+        onRender:now => App.recordRenderedFrame(now),
         onSelect:(id, additive) => { App.visualization.selectNode(id, additive); this.syncActivity(true); },
         onState:() => this.editor?.sync()
       });
@@ -98,17 +111,32 @@
       await this.initialize();
       if(!this.visible || this.disposed || !this.viewer) return;
       if(!this.timer) this.timer = setInterval(() => this.syncActivity(), 120);
-      this.resizeLayout(); this.viewer.resize(); this.syncActivity(true);
+      this.resizeLayout(); this.syncActivity(true);
     }
-    hide(){ this.visible = false; clearInterval(this.timer); this.timer = null; this.editor?.suspend(); this.viewer?.stop(); }
+    hide(){ this.visible = false; clearInterval(this.timer); this.timer = null; this.editor?.setMode('view'); this.viewer?.stop(); }
     syncActivity(force = false){
       if(!this.visible || !this.viewer || this.disposed) return;
-      const paused = this.shouldPause();
-      this.editor?.sync();
-      if(paused){ this.viewer.stop(); return; }
-      if(force || !this.viewer.active){
-        this.viewer.resize(); this.viewer.update(App.getVisualizationState());
+      if(this.shouldPause()){
+        this.viewer.stop();
+        if(force && !document.hidden){
+          if(document.body.classList.contains('mobile-ui') && !root.isSimRunning?.()) this.viewer.update(App.getVisualizationState());
+          else this.editor?.sync();
+        }
+        return;
       }
+      if(!force && this.viewer.active && root.isSimRunning?.()) return;
+      const graph = App.graph;
+      const version = graph?._version;
+      const selection = App.visualization.getSelection().join('|');
+      const objectId = this.editor?.selectedObjectId;
+      if(!force && this.viewer.active && this.graph === graph && this.graphVersion === version &&
+        this.selection === selection && this.objectId === objectId &&
+        this.viewer.state?.time === (Number(root.simNow?.()) || 0) / 1000) return;
+      this.graph = graph;
+      this.graphVersion = version;
+      this.selection = selection;
+      this.objectId = objectId;
+      this.viewer.update(App.getVisualizationState());
       this.viewer.start();
     }
     fit(){ this.viewer?.fit(); }

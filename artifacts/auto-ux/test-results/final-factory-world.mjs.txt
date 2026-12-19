@@ -1,0 +1,83 @@
+Checking: one-time migration and independent graph / spatial coordinates
+Checking: Graph history and simulation Reset preserve spatial history
+Checking: View mode uses left drag to pan and middle drag to rotate
+Checking: wheel zoom stays anchored to either selected equipment and responds to repeated scrolling
+Checking: camera rotation keeps the selected equipment fixed on screen
+Checking: Edit Layout keeps equipment dragging and shows its pan gesture
+Checking: left drag grid snapping and spatial undo / redo
+Checking: equipment rotation and coordinates have independent undo and redo
+Checking: 3D cannot add, delete, bind or reconnect nodes
+Checking: legacy tilt, scaling and transfer height keep a single transfer point
+Checking: existing waypoints remain part of the visible route
+Checking: live Work follows physical routes without cutting corners; PLAY locks editing
+Checking: save, page reload, load and simulation reset preserve the full layout
+Checking: FASTEST stops rendering and resumes authoritative positions
+Checking: browser console cleanliness
+{
+  "status": "FAIL",
+  "checks": [
+    {
+      "name": "one-time migration and independent graph / spatial coordinates",
+      "ok": true
+    },
+    {
+      "name": "Graph history and simulation Reset preserve spatial history",
+      "ok": true
+    },
+    {
+      "name": "View mode uses left drag to pan and middle drag to rotate",
+      "ok": true
+    },
+    {
+      "name": "wheel zoom stays anchored to either selected equipment and responds to repeated scrolling",
+      "ok": true
+    },
+    {
+      "name": "camera rotation keeps the selected equipment fixed on screen",
+      "ok": true
+    },
+    {
+      "name": "Edit Layout keeps equipment dragging and shows its pan gesture",
+      "ok": true
+    },
+    {
+      "name": "left drag grid snapping and spatial undo / redo",
+      "ok": true
+    },
+    {
+      "name": "equipment rotation and coordinates have independent undo and redo",
+      "ok": true
+    },
+    {
+      "name": "3D cannot add, delete, bind or reconnect nodes",
+      "ok": true
+    },
+    {
+      "name": "legacy tilt, scaling and transfer height keep a single transfer point",
+      "ok": true
+    },
+    {
+      "name": "existing waypoints remain part of the visible route",
+      "ok": true
+    },
+    {
+      "name": "live Work follows physical routes without cutting corners; PLAY locks editing",
+      "ok": true
+    },
+    {
+      "name": "save, page reload, load and simulation reset preserve the full layout",
+      "ok": true
+    },
+    {
+      "name": "FASTEST stops rendering and resumes authoritative positions",
+      "ok": true
+    },
+    {
+      "name": "browser console cleanliness",
+      "ok": false,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:337:104\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:14:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:337:9"
+    }
+  ],
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x10740267ea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:337:104\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:14:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/final/mcp/scripts/test-factory-world.mjs:337:9",
+  "report": "artifacts/factory3d/verification.json"
+}

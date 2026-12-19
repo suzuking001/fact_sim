@@ -27,8 +27,8 @@
       const floorPosition = new B.Vector3(position.x,floorY,position.z);
       const distance = this.lastPosition ? B.Vector3.Distance(this.lastPosition, floorPosition) : 0;
       // Heading uses the route tangent, not a wall-clock speed or invented trip.
-      const next = world.pointOnRoute(connection.points, Math.min(1,p + 0.001));
-      const previous = world.pointOnRoute(connection.points, Math.max(0,p - 0.001));
+      const next = world.pointOnRoute(connection.points, Math.min(1,p + 0.025));
+      const previous = world.pointOnRoute(connection.points, Math.max(0,p - 0.025));
       const dx = next.x - previous.x, dz = next.z - previous.z;
       if(Math.hypot(dx,dz) > 0.00001) this.root.rotation.y = Math.atan2(dx,dz);
       this.root.position.set(position.x,floorY,position.z);
@@ -36,8 +36,8 @@
       const height = Math.max(0.45,position.y - floorY);
       this.lift.scaling.y = Math.max(0.05,height - 0.36); this.lift.position.y = (height + 0.36) / 2;
       this.deck.position.y = height - 0.15;
-      for(const wheel of this.wheels) wheel.rotation.x += distance / 0.12;
-      this.lastPosition = floorPosition; this.state = workId ? p < 0.03 ? 'PICKUP' : p > 0.97 ? 'DROP' : 'TRANSPORT' : 'IDLE'; this.workId = workId;
+      for(const wheel of this.wheels) wheel.rotation.x += (workId == null ? -distance : distance) / 0.12;
+      this.lastPosition = floorPosition; this.state = workId == null ? 'RECOVERY' : p < 0.03 ? 'PICKUP' : p > 0.97 ? 'DROP' : 'TRANSPORT'; this.workId = workId;
       this.loadAnchor.computeWorldMatrix(true);
     }
     dispose(){ this.root.dispose(); }

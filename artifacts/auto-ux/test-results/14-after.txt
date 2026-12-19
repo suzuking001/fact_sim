@@ -1,0 +1,2 @@
+{"cycle":"14","emptyDownloads":0,"message":["シミュレーションを実行してからCSVを出力してください。"],"header":"node,nodeId,nodeOrder,start,end,duration,state,workId,agvId","hasQuotedCR":true,"elapsedMs":1852.2543510000003,"errors":[]}
+exitCode=0

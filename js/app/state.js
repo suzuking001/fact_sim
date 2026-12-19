@@ -19,6 +19,7 @@ App.render = App.render || {
   fps: 60,
   effectiveFps: 60,
   lastGraphDrawMs: 0,
+  lastView3dDrawMs: 0,
   lastTimelineDrawMs: 0,
   suppressAll: false,
   lastFrameAtMs: 0,
@@ -274,6 +275,7 @@ App.updateAdaptiveRenderMode = function(nowMs){
 App.resetRenderBudget = function(){
   if(!App.render) return;
   App.render.lastGraphDrawMs = 0;
+  App.render.lastView3dDrawMs = 0;
   App.render.lastTimelineDrawMs = 0;
 };
 
@@ -355,7 +357,7 @@ App.shouldRenderFrame = function(kind, force){
   const now = (typeof performance !== 'undefined' && typeof performance.now === 'function')
     ? performance.now()
     : Date.now();
-  const key = (kind === 'timeline') ? 'lastTimelineDrawMs' : 'lastGraphDrawMs';
+  const key = kind === 'timeline' ? 'lastTimelineDrawMs' : kind === 'view3d' ? 'lastView3dDrawMs' : 'lastGraphDrawMs';
   const last = Number(App.render[key]) || 0;
   if(force || last <= 0 || (now - last) >= Math.max(1, intervalMs - 0.75)){
     App.render[key] = now;
@@ -371,6 +373,7 @@ App.installCanvasRenderThrottle = function(canvas){
   const rawDraw = canvas.draw.bind(canvas);
   canvas.__rawDraw = rawDraw;
   canvas.draw = function(forceForeground, forceBackground){
+    if(canvas.canvas?.id === 'graph' && document.body.classList.contains('view3d-active')) return;
     const forced = !!forceForeground || !!forceBackground;
     if(!App.shouldRenderFrame('graph', forced)) return;
     const out = rawDraw(forceForeground, forceBackground);

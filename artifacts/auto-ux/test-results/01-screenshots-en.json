@@ -1,0 +1,36 @@
+{
+  "readyMs": 341,
+  "dialogs": [
+    "Failed to load JSON\nInvalid equipment or connection data. Check the saved model and try again."
+  ],
+  "counts": [
+    3,
+    2
+  ],
+  "rejected": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "samples": [
+    4,
+    6,
+    32,
+    7,
+    14,
+    11,
+    63,
+    145
+  ],
+  "ok": true,
+  "elapsedMs": 1758,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

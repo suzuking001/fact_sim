@@ -1,0 +1,2 @@
+{"cycle":"12","simTime":14000,"mobile":{"chartWidth":206,"clipped":0,"crowded":0,"ticks":["0 s","20 s","40 s","60 s","80 s","100 s"]},"desktop":{"chartWidth":742,"clipped":0,"crowded":0,"ticks":["0 s","10 s","20 s","30 s","40 s","50 s","60 s","70 s","80 s","90 s","100 s"]},"elapsedMs":2093.325261,"errors":[]}
+exitCode=0

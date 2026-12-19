@@ -39,10 +39,6 @@ try {
     viewer.fit();
   });
   const press = async key => { await page.locator('#view3dCanvas').focus(); await page.keyboard.press(key); };
-  const field = name => page.locator(`#factory3dEditor [data-field="${name}"]`);
-  const setVector = async (name, vector) => {
-    for(const axis of ['x','y','z']) await page.locator(`#factory3dEditor [data-vector="${name}"][data-axis="${axis}"]`).fill(String(vector[axis]));
-  };
   const firstId = await page.evaluate(() => App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id);
   await check('one-time migration and independent graph / spatial coordinates', async () => {
     const result = await page.evaluate(() => {
@@ -75,35 +71,39 @@ try {
     assert.deepEqual(result.spatialRestored,result.before); assert.equal(result.resetHistoryHeld,true); assert.deepEqual(result.resetUndoPosition,result.before);
     return result;
   });
-  await check('VIEW is read-only; 3D mouse help and NX-style camera gestures', async () => {
+  await check('View mode uses left drag to pan and middle drag to rotate', async () => {
     const help = page.locator('#view3dMouseHelp');
     const guide = page.locator('#workspace3DMenu details').filter({ has:help }).locator('summary');
     await guide.click();
     assert.equal(await help.isVisible(),true);
     const language = await page.evaluate(() => { const current = App.i18n.language; App.i18n.setLanguage('ja'); return current; });
+    assert.match(await help.innerText(),/左ドラッグ/);
     assert.match(await help.innerText(),/中ボタンドラッグ/);
     await page.evaluate(language => App.i18n.setLanguage(language),language);
     await guide.click();
     await resetCamera();
-    const before = await object(firstId), point = await project('object',firstId);
-    await page.mouse.move(point.x,point.y); await page.mouse.down(); await page.mouse.move(point.x+35,point.y+20,{steps:6}); await page.mouse.up();
-    assert.deepEqual((await object(firstId)).position,before.position);
     const rect = await page.locator('#view3dCanvas').boundingBox();
-    const drag = async (...buttons) => {
+    const drag = async button => {
       await page.mouse.move(rect.x+200,rect.y+150);
-      for(const button of buttons) await page.mouse.down({button});
+      await page.mouse.down({button});
       await page.mouse.move(rect.x+265,rect.y+175,{steps:8});
-      for(const button of buttons.reverse()) await page.mouse.up({button});
+      await page.mouse.up({button});
     };
     const orbit = () => page.evaluate(() => {
       const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
       return {alpha,beta,radius,target:target.asArray()};
     });
+    const before = await object(firstId), point = await project('object',firstId);
+    await page.mouse.click(point.x,point.y);
+    await page.waitForFunction(id => App.view3d.editor.selectedObjectId === id,firstId);
     const panBefore = await orbit();
-    await page.keyboard.down('Shift'); await drag('middle'); await page.keyboard.up('Shift');
+    await page.mouse.down(); await page.mouse.move(point.x+35,point.y+20,{steps:6}); await page.mouse.up();
     const panAfter = await orbit();
-    assert.notDeepEqual(panAfter.target,panBefore.target);
-    assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.radius,panBefore.radius);
+    const moved = await project('object',firstId);
+    assert.ok(moved.x > point.x + 20 && moved.y > point.y + 10);
+    assert.deepEqual((await object(firstId)).position,before.position);
+    assert.equal(await page.evaluate(() => App.view3d.editor.selectedObjectId),firstId);
+    assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.beta,panBefore.beta); assert.equal(panAfter.radius,panBefore.radius);
     await page.evaluate(() => App.view3d.editor.select(null));
     await resetCamera();
     const orbitBefore = await orbit();
@@ -113,14 +113,10 @@ try {
     assert.ok(Math.abs(rotated.alpha-orbitBefore.alpha)>0.02);
     assert.notEqual(rotated.beta,orbitBefore.beta);
     assert.deepEqual(rotated.target,orbitBefore.target);
-    for(const buttons of [['middle','right'],['right','middle']]){
-      const panBefore = await orbit(), projected = await project('object',firstId);
-      await drag(...buttons);
-      const panAfter = await orbit(), moved = await project('object',firstId);
-      assert.ok(moved.x > projected.x + 10 && moved.y > projected.y + 5);
-      assert.notDeepEqual(panAfter.target,panBefore.target);
-      assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.beta,panBefore.beta); assert.equal(panAfter.radius,panBefore.radius);
-    }
+    await drag('left');
+    const panned = await orbit();
+    assert.notDeepEqual(panned.target,rotated.target);
+    assert.equal(panned.alpha,rotated.alpha); assert.equal(panned.beta,rotated.beta); assert.equal(panned.radius,rotated.radius);
     assert.deepEqual((await object(firstId)).position,before.position);
     const radius = (await orbit()).radius;
     await page.mouse.wheel(0,-120);
@@ -130,6 +126,50 @@ try {
     const cameraAfter = await orbit();
     assert.ok(Math.hypot(...cameraAfter.target.map((value,index)=>value-cameraBefore.target[index]))>0.25);
     assert.equal(cameraAfter.alpha,cameraBefore.alpha); assert.equal(cameraAfter.beta,cameraBefore.beta);
+  });
+  await check('wheel zoom stays anchored to either selected equipment and responds to repeated scrolling', async () => {
+    const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
+      .map(node => App.factoryLayout3D.objectForNode(node.id).id));
+    const rect = await page.locator('#view3dCanvas').boundingBox();
+    const depth = id => page.evaluate(id => {
+      const viewer = App.view3d.viewer, camera = viewer.camera.camera;
+      camera.getViewMatrix();
+      const position = viewer.nodes.entries.get(id).mesh.getAbsolutePosition();
+      return BABYLON.Vector3.Dot(position.subtract(camera.position), camera.getForwardRay(1).direction);
+    },id);
+    let ratio;
+    for(const id of ids){
+      await resetCamera();
+      const pivot = await project('object',id);
+      await page.mouse.click(pivot.x,pivot.y);
+      await page.waitForFunction(id => App.view3d.editor.selectedObjectId === id,id);
+      const initial = await depth(id);
+      for(const cursorX of [rect.x+70,rect.x+rect.width-70]){
+        const before = await depth(id);
+        const frames = await page.evaluate(() => App.view3d.viewer.frames);
+        await page.mouse.move(cursorX,rect.y+120);
+        await page.mouse.wheel(0,-120);
+        await page.waitForFunction(frames => App.view3d.viewer.frames > frames && !App.view3d.viewer.renderRequested,frames);
+        const changed = (await depth(id)) / before;
+        assert.ok(changed < 0.9);
+        ratio ??= changed;
+        assert.ok(Math.abs(changed-ratio)<0.001);
+      }
+      for(let i=0;i<7;i++) await page.mouse.wheel(0,-120);
+      await page.waitForFunction(({id,initial}) => {
+        const viewer = App.view3d.viewer, camera = viewer.camera.camera;
+        camera.getViewMatrix();
+        const position = viewer.nodes.entries.get(id).mesh.getAbsolutePosition();
+        return BABYLON.Vector3.Dot(position.subtract(camera.position),camera.getForwardRay(1).direction) < initial / 3;
+      },{id,initial});
+      const zoomed = await project('object',id);
+      assert.ok(Math.hypot(zoomed.x-pivot.x,zoomed.y-pivot.y)<1,`Zoom pivot drift for ${id}`);
+      const near = await depth(id);
+      await page.mouse.wheel(0,120);
+      await page.waitForFunction(near => App.view3d.viewer.camera.camera.radius > near,near);
+      const restored = await project('object',id);
+      assert.ok(Math.hypot(restored.x-pivot.x,restored.y-pivot.y)<1);
+    }
   });
   await check('camera rotation keeps the selected equipment fixed on screen', async () => {
     const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
@@ -165,6 +205,23 @@ try {
   });
   await resetCamera();
   await page.locator('[data-world-mode="edit"]').click();
+  await check('Edit Layout keeps equipment dragging and shows its pan gesture', async () => {
+    const help = page.locator('#view3dMouseHelp');
+    const summary = page.locator('#workspace3DMenu details').filter({has:help}).locator('summary');
+    await summary.click();
+    assert.equal(await help.locator('[data-view-pan]').isVisible(),false);
+    assert.equal(await help.locator('[data-edit-pan]').isVisible(),true);
+    await summary.click();
+    const rect = await page.locator('#view3dCanvas').boundingBox();
+    const before = await project('object',firstId);
+    await page.mouse.move(rect.x+130,rect.y+160);
+    await page.keyboard.down('Shift'); await page.mouse.down({button:'middle'});
+    await page.mouse.move(rect.x+180,rect.y+200,{steps:6});
+    await page.mouse.up({button:'middle'}); await page.keyboard.up('Shift');
+    const after = await project('object',firstId);
+    assert.ok(after.x > before.x + 10 && after.y > before.y + 10);
+    await resetCamera();
+  });
   await check('left drag grid snapping and spatial undo / redo', async () => {
     const before = await object(firstId), graphBefore = await page.evaluate(()=>App.graph._nodes.map(node=>[...node.pos]));
     const point = await project('object',firstId);
@@ -176,87 +233,52 @@ try {
     await press('Control+y'); assert.deepEqual((await object(firstId)).position,after.position);
     return {before:before.position,after:after.position};
   });
-  await check('rotate / scale gizmos, keyboard rotation and model transform history', async () => {
-    await page.locator('[data-tool="rotate"]').click();
-    assert.equal(await page.evaluate(()=>App.view3d.editor.gizmos.rotationGizmoEnabled && !!App.view3d.editor.gizmos.attachedNode),true);
-    const before = await object(firstId); await press('e'); assert.equal((await object(firstId)).rotation.y,before.rotation.y+15);
-    await press('Control+z'); assert.equal((await object(firstId)).rotation.y,before.rotation.y);
-    await page.locator('[data-tool="scale"]').click();
-    assert.equal(await page.evaluate(()=>App.view3d.editor.gizmos.scaleGizmoEnabled),true);
-    await page.waitForTimeout(80);
-    const handle = await page.evaluate(() => {
-      const editor=App.view3d.editor,viewer=editor.viewer,B=BABYLON;
-      const mesh=editor.gizmos.gizmos.scaleGizmo.xGizmo._rootMesh.getChildMeshes().at(-1);
-      const point=B.Vector3.Project(mesh.getBoundingInfo().boundingBox.centerWorld,B.Matrix.Identity(),viewer.scene.getTransformMatrix(),viewer.scene.activeCamera.viewport.toGlobal(viewer.engine.getRenderWidth(),viewer.engine.getRenderHeight()));
-      const rect=viewer.canvas.getBoundingClientRect();
-      return {x:rect.left+point.x*rect.width/viewer.engine.getRenderWidth(),y:rect.top+point.y*rect.height/viewer.engine.getRenderHeight()};
-    });
-    await page.mouse.move(handle.x,handle.y); await page.mouse.down(); await page.mouse.move(handle.x+65,handle.y,{steps:8}); await page.mouse.up();
-    assert.notDeepEqual((await object(firstId)).scale,before.scale); await press('Control+z'); assert.deepEqual((await object(firstId)).scale,before.scale);
-    await setVector('rotation',{x:20,y:35,z:15}); await setVector('scale',{x:1.5,y:0.8,z:1.2});
-    await field('model').fill('unregistered-model'); await page.locator('[data-object-form] button[type="submit"]').click();
-    assert.deepEqual((await object(firstId)).scale,{x:1.5,y:0.8,z:1.2}); assert.equal((await object(firstId)).model,'unregistered-model');
-    await press('Control+z'); assert.deepEqual((await object(firstId)).scale,before.scale); assert.equal((await object(firstId)).model,before.model);
-    await press('Control+y'); assert.equal((await object(firstId)).model,'unregistered-model');
-    await page.locator('[data-tool="move"]').click();
-    await page.evaluate(() => App.view3d.fit());
+  await check('equipment rotation and coordinates have independent undo and redo', async () => {
+    assert.equal(await page.locator('#view3dEquipment').inputValue(),firstId);
+    const before = await object(firstId);
+    await page.locator('[data-turn="90"]').click();
+    assert.equal((await object(firstId)).rotation.y,before.rotation.y + 90);
+    await page.locator('#factory3dEditor summary').click();
+    const height = page.locator('[data-coordinate="y"]');
+    await height.fill('0.65'); await height.press('Tab');
+    assert.equal((await object(firstId)).position.y,0.65);
+    await page.locator('[data-action="undo"]').click();
+    assert.equal((await object(firstId)).position.y,before.position.y);
+    await page.locator('[data-action="redo"]').click();
+    assert.equal((await object(firstId)).position.y,0.65);
   });
-  let decorationId;
-  await check('library ghost placement, duplicate / delete and unique binding', async () => {
-    const before = await page.evaluate(()=>App.factoryLayout3D.getData().objects.length);
-    await field('library').selectOption('wall'); await page.locator('[data-action="place"]').click();
-    const point = await project('point',{x:2,y:0,z:5}); await page.mouse.move(point.x,point.y);
-    assert.equal(await page.evaluate(()=>!!App.view3d.editor.placement?.position),true);
-    await page.mouse.click(point.x,point.y);
-    decorationId = await page.evaluate(()=>App.view3d.editor.selectedObjectId);
-    assert.ok(decorationId); assert.equal((await object(decorationId)).nodeId,null); assert.equal((await object(decorationId)).equipmentType,'wall');
-    assert.equal(await page.evaluate(()=>App.factoryLayout3D.getData().objects.length),before+1);
-    await press('Control+d'); const duplicateId = await page.evaluate(()=>App.view3d.editor.selectedObjectId);
-    assert.notEqual(duplicateId,decorationId); assert.equal((await object(duplicateId)).nodeId,null);
-    const graphNodes = await page.evaluate(()=>App.graph._nodes.length); await press('Delete');
-    assert.equal(await page.evaluate(()=>App.graph._nodes.length),graphNodes);
-    assert.equal(await page.evaluate(id=>!!App.factoryLayout3D.object(id),duplicateId),false);
-    await press('Control+z'); assert.ok(await object(duplicateId)); await press('Control+z');
-    assert.equal(await page.evaluate(id=>!!App.factoryLayout3D.object(id),duplicateId),false);
-    await page.evaluate(id=>App.view3d.editor.select(id),decorationId);
-    const nodeId = await page.evaluate(()=>App.graph._nodes[1].id); await field('binding').selectOption(String(nodeId));
-    await page.locator('[data-object-form] button[type="submit"]').click();
-    assert.equal((await object(decorationId)).nodeId,nodeId); assert.equal((await object(firstId)).nodeId,null);
-    assert.equal(await page.evaluate(id=>App.factoryLayout3D.getData().objects.filter(row=>row.nodeId===id).length,nodeId),1);
-    await press('Control+z'); assert.equal((await object(decorationId)).nodeId,null); assert.equal((await object(firstId)).nodeId,nodeId);
-    await page.evaluate(id=>App.view3d.editor.select(id),firstId); await press('Delete');
-    assert.equal(await page.evaluate(id=>!!App.factoryLayout3D.object(id),firstId),false);
-    await page.waitForTimeout(150); assert.equal(await page.evaluate(id=>!!App.factoryLayout3D.object(id),firstId),false);
-    assert.equal(await page.evaluate(()=>App.graph._nodes.length),graphNodes); await press('Control+z');
-    return {decorationId,graphNodes};
+  await check('3D cannot add, delete, bind or reconnect nodes', async () => {
+    const read = () => page.evaluate(()=>({
+      ids:App.graph._nodes.map(node=>node.id), links:Object.keys(App.graph.links),
+      bindings:App.factoryLayout3D.getData().objects.map(object=>[object.id,object.nodeId])
+    }));
+    const before = await read();
+    await press('Control+d'); await press('Delete');
+    assert.deepEqual(await read(),before);
+    assert.equal(await page.locator('#workspace3DMenu [data-action="place"], [data-field="binding"], [data-route-form]').count(),0);
+    await page.locator('#workspaceTabAI').click();
+    assert.equal(await page.evaluate(()=>App.view3d.editor.mode),'view');
+    await page.locator('#visualizationTab3D').click();
+    await page.locator('#view3dMove').click();
   });
-  await check('local port editing matches Babylon all-axis scaled transforms', async () => {
-    await page.evaluate(id=>App.view3d.editor.select(id),firstId);
-    await page.locator('[data-port-section] summary').click(); await field('port').selectOption('output');
-    await setVector('port',{x:1.2,y:0.8,z:-0.4}); await page.locator('[data-port-form] button[type="submit"]').click();
+  await check('legacy tilt, scaling and transfer height keep a single transfer point', async () => {
+    await page.evaluate(id=>App.factoryLayout3D.update(id,{
+      transferHeight:0.8,rotation:{x:10,y:90,z:30},scale:{x:1,y:1.4,z:1}
+    }),firstId);
     const result = await page.evaluate(id=>{
-      const object=App.factoryLayout3D.object(id), B=BABYLON;
-      const matrix=B.Matrix.Compose(new B.Vector3(object.scale.x,object.scale.y,object.scale.z), B.Quaternion.RotationYawPitchRoll(object.rotation.y*Math.PI/180,object.rotation.x*Math.PI/180,object.rotation.z*Math.PI/180),new B.Vector3(object.position.x,object.position.y,object.position.z));
-      const expected=B.Vector3.TransformCoordinates(new B.Vector3(1.2,0.8,-0.4),matrix), actual=FactSim3D.portPosition(object,'output');
-      return {local:object.ports.output,distance:B.Vector3.Distance(expected,new B.Vector3(actual.x,actual.y,actual.z))};
+      const object=App.factoryLayout3D.object(id), state=App.getVisualizationState();
+      const input=state.connections.find(link=>link.to===object.nodeId);
+      const output=state.connections.find(link=>link.from===object.nodeId);
+      return {input:input.points.at(-1),output:output.points[0],
+        expected:{...object.position,y:object.position.y+0.8*object.scale.y}};
     },firstId);
-    assert.deepEqual(result.local,{x:1.2,y:0.8,z:-0.4}); assert.ok(result.distance<1e-5); return result;
+    assert.deepEqual(result.input,result.expected);
+    assert.deepEqual(result.output,result.input);
+    return result;
   });
   let connectionId;
-  await check('route points add, drag, edit, remove and undo independently', async () => {
+  await check('existing waypoints remain part of the visible route', async () => {
     connectionId=await page.evaluate(()=>App.getVisualizationState().connections[0].id);
-    await field('connection').selectOption(String(connectionId)); await page.locator('[data-action="add-point"]').click();
-    const point=await project('point',{x:0,y:0,z:4}); await page.mouse.click(point.x,point.y);
-    const readPoints=()=>page.evaluate(id=>App.factoryLayout3D.getData().routes.find(row=>row.connectionId===id).points,connectionId);
-    assert.equal((await readPoints()).length,1); assert.equal(await page.evaluate(()=>App.view3d.editor.routes.handles.length),1);
-    const before=(await readPoints())[0], handle=await project('point',before);
-    await page.mouse.move(handle.x,handle.y); await page.mouse.down(); await page.mouse.move(handle.x+40,handle.y+35,{steps:8}); await page.mouse.up();
-    assert.notDeepEqual((await readPoints())[0],before); assert.equal((await readPoints())[0].y,before.y);
-    await press('Control+z'); assert.deepEqual((await readPoints())[0],before);
-    await setVector('waypoint',{x:2,y:1,z:7}); await page.locator('[data-route-form] button[type="submit"]').click();
-    assert.deepEqual((await readPoints())[0],{x:2,y:1,z:7});
-    await page.locator('[data-action="remove-point"]').click(); assert.equal((await readPoints()).length,0);
-    await press('Control+z'); assert.equal((await readPoints()).length,1);
     // Install a clear dogleg for the live simulation check.
     await page.evaluate(id=>{
       const store=App.factoryLayout3D, route=App.getVisualizationState().connections.find(row=>row.id===id), a=route.points[0], b=route.points.at(-1);
@@ -303,6 +325,8 @@ try {
   });
   await check('FASTEST stops rendering and resumes authoritative positions', async () => {
     await runtime.setPlaybackSpeed(undefined,true); await runtime.startSimulation(); await page.waitForFunction(()=>!App.view3d.viewer.active);
+    assert.equal(await page.locator('#view3dAnimation').isDisabled(),true);
+    assert.equal(await page.locator('#view3dMove').isDisabled(),true);
     const before=await page.evaluate(()=>({frames:App.view3d.viewer.frames,snapshots:App.view3d.viewer.snapshots}));
     await page.waitForTimeout(180);
     assert.deepEqual(await page.evaluate(()=>({frames:App.view3d.viewer.frames,snapshots:App.view3d.viewer.snapshots})),before);

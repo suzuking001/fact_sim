@@ -1,0 +1,25 @@
+{
+  "readyMs": 336,
+  "nodes": [
+    [
+      "Source",
+      "factory/basic",
+      null
+    ],
+    [
+      "Machine",
+      "factory/basic",
+      null
+    ],
+    [
+      "Sink",
+      "factory/basic",
+      null
+    ]
+  ],
+  "ok": true,
+  "elapsedMs": 2027,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

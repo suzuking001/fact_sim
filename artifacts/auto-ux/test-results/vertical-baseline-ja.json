@@ -1,0 +1,35 @@
+{
+  "readyMs": 356,
+  "views": [
+    {
+      "width": 1280,
+      "height": 720,
+      "clearance": 32
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "clearance": -50
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "clearance": -37
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "clearance": -50
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "clearance": -50
+    }
+  ],
+  "ok": true,
+  "elapsedMs": 5533,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

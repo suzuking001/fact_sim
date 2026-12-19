@@ -1,0 +1,19 @@
+{
+  "readyMs": 354,
+  "dialogs": [
+    "JSONの読み込みに失敗しました"
+  ],
+  "counts": [
+    3,
+    2
+  ],
+  "ok": true,
+  "elapsedMs": 1435,
+  "errors": [
+    "TypeError: Cannot read properties of null (reading 'kind')\n    at http://127.0.0.1:32823/js/nodes/basic_node.js?v=20261007i18n:60:121\n    at Array.some (<anonymous>)\n    at BasicNode.onConfigure (http://127.0.0.1:32823/js/nodes/basic_node.js?v=20261007i18n:60:105)\n    at q.configure (http://127.0.0.1:32823/js/vendor/litegraph.min.js?v=0.7.13:73:412)\n    at LiteGraph.LGraphNode.configure (http://127.0.0.1:32823/js/nodes/ioflip.js?v=20260926flipio:103:53)\n    at BasicNode.configure (http://127.0.0.1:32823/js/nodes/basic_node.js?v=20261007i18n:59:94)\n    at c.configure (http://127.0.0.1:32823/js/vendor/litegraph.min.js?v=0.7.13:67:448)\n    at _applyGraphData (http://127.0.0.1:32823/js/app/file-io.js?v=20261217timeline:249:15)\n    at r.onload (http://127.0.0.1:32823/js/app/file-io.js?v=20261217timeline:918:9)",
+    "Error: Cannot read properties of null (reading 'kind')\n    at http://127.0.0.1:32823/js/app/landing.js?v=20260919preview8x:359:23\n    at r.onload (http://127.0.0.1:32823/js/app/file-io.js?v=20261217timeline:923:18)",
+    "Cannot read properties of null (reading 'kind')"
+  ],
+  "warnings": [],
+  "blocked": []
+}

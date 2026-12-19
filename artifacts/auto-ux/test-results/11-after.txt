@@ -1,0 +1,2 @@
+{"cycle":"11","simTime":14000,"changedPixels":0,"elapsedMs":1608.986604,"errors":[]}
+exitCode=0

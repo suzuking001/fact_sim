@@ -1,0 +1,22 @@
+{"cycle":"11","simTime":14000,"changedPixels":9554,"elapsedMs":1590.955786,"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+9554 !== 0
+
+    at file:///home/hisa/Documents/github/fact_sim/mcp/scripts/test-auto-ux-analysis.mjs:96:12
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 9554,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+exitCode=1

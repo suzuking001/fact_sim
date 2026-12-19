@@ -1,0 +1,68 @@
+Checking: default robot / AGV migration, explicit overrides and six articulated joints
+Checking: robot castings share geometry and use lighter meshes in the overview
+Checking: robot LOAD / PROCESS / UNLOAD follows real progress and keeps the Work ID
+Checking: AGV follows a dogleg, carries Work on its loadAnchor and updates heading
+Checking: a Work keeps one mesh from AGV delivery through robot processing and departure
+Checking: removing equipment detaches its live Work before disposing the robot
+Checking: successive carrier legs meet exactly at the same center, including blocked transfers
+Checking: live robot transfers Work and returns empty during the actual recovery timer
+Checking: real timed carrier mission moves AGV on the independent route
+Checking: animation / transport controls persist and support undo / redo
+Checking: FASTEST suspends all animation and Reset detaches stale Work
+Checking: browser console cleanliness
+{
+  "status": "FAIL",
+  "checks": [
+    {
+      "name": "default robot / AGV migration, explicit overrides and six articulated joints",
+      "ok": true
+    },
+    {
+      "name": "robot castings share geometry and use lighter meshes in the overview",
+      "ok": true
+    },
+    {
+      "name": "robot LOAD / PROCESS / UNLOAD follows real progress and keeps the Work ID",
+      "ok": true
+    },
+    {
+      "name": "AGV follows a dogleg, carries Work on its loadAnchor and updates heading",
+      "ok": true
+    },
+    {
+      "name": "a Work keeps one mesh from AGV delivery through robot processing and departure",
+      "ok": true
+    },
+    {
+      "name": "removing equipment detaches its live Work before disposing the robot",
+      "ok": true
+    },
+    {
+      "name": "successive carrier legs meet exactly at the same center, including blocked transfers",
+      "ok": true
+    },
+    {
+      "name": "live robot transfers Work and returns empty during the actual recovery timer",
+      "ok": true
+    },
+    {
+      "name": "real timed carrier mission moves AGV on the independent route",
+      "ok": true
+    },
+    {
+      "name": "animation / transport controls persist and support undo / redo",
+      "ok": true
+    },
+    {
+      "name": "FASTEST suspends all animation and Reset detaches stale Work",
+      "ok": true
+    },
+    {
+      "name": "browser console cleanliness",
+      "ok": false,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:282:101\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:11:84)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:282:9"
+    }
+  ],
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x1e0c02681c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:282:101\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:11:84)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-equipment-animation.mjs:282:9",
+  "report": "artifacts/factory3d/animation-verification.json"
+}

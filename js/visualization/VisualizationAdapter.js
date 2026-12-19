@@ -3,6 +3,10 @@
 (function(root){
   'use strict';
   const App = root.App = root.App || {};
+  function timerProgress(cell,time){
+    const duration = cell.until - cell.startedAt;
+    return duration > 0 ? Math.max(0,Math.min(1,(time - cell.startedAt) / duration)) : 1;
+  }
   class VisualizationAdapter {
     getStateColor(state){
       return root._getNodeStatePalette(state).accent;
@@ -24,8 +28,30 @@
     getLogicalState(){
       const graph = App.graph;
       const timeMs = Number(root.simNow?.()) || 0;
+      const recoveries = [], activeProcesses = new Map(), returning = new Set();
       const nodes = (graph?._nodes || []).map(node => {
         const state = String(node._state ?? node._stateName ?? 'IDLE').toUpperCase();
+        // Most return timers run on a feedback signal without a visible entity.
+        const runtime = node._flowRuntime;
+        const cells = [...(runtime?.signals || []), ...(runtime?.cells || [])];
+        for(const cell of cells){
+          const timed = cell.startedAt != null && cell.until > cell.startedAt;
+          if(!timed && !cell.visualEntity) continue;
+          const item = node.properties?.flow?.nodes?.find(item => item.id === cell.nodeId);
+          if(timed && item?.kind === 'process' && cell.entity){
+            activeProcesses.set(cell.entity.instanceId,cell);
+          }
+          // After returning, the same feedback token waits at Join for the next work.
+          const ready = item?.kind === 'join' && state === 'IDLE' && cell.visualEntity != null &&
+            node.properties.flow.nodes.some(step => step.kind === 'recovery' && step.config.seconds > 0);
+          if(!ready && !(timed && item?.kind === 'recovery')) continue;
+          if(cell.entity) returning.add(cell.entity.instanceId);
+          const entityId = (cell.visualEntity || cell.entity)?.instanceId;
+          const process = runtime.visuals?.findLast(row => row.kind === 'process' && !row.signal &&
+            (entityId == null || row.entityId === entityId));
+          recoveries.push({ nodeId:node.id, id:node.id + ':' + cell.id, ready,
+            connectionId:cell.incomingLink ?? process?.linkId, progress:ready ? 1 : timerProgress(cell,timeMs) });
+        }
         return { id:node.id, name:String(node.title || node.type || node.id),
           state, color:this.getStateColor(state) };
       });
@@ -40,19 +66,25 @@
       const works = (root.WorkLinkAnimator?.sample(graph, timeMs) || []).map(row => {
         const link = links.get(String(row.linkId));
         const node = graph.getNodeById(row.nodeId);
-        const processing = !row.signal && ['process','recovery'].includes(row.kind) && row.waitingOutputSlot === undefined;
-        const held = row.stationary || row.waitingOutputSlot !== undefined || !link;
+        // Initial inventory and internally created work may have no link visual.
+        const local = row.stationary && activeProcesses.get(row.entityId);
+        const recovering = row.kind === 'recovery' || returning.has(row.entityId);
+        const processing = !row.signal && !recovering && (row.kind === 'process' || local) && row.waitingOutputSlot === undefined;
+        const held = row.stationary || row.waitingOutputSlot !== undefined || !link || recovering;
         const slot = row.waitingOutputSlot ?? node?._flowRuntime?.offers?.find(offer => offer.entity.instanceId === row.entityId)?.slot ?? 0;
         return { id:String(row.entityId), name:String(row.entity?.id || row.entityId), nodeId:row.nodeId,
           from:held ? row.nodeId : link.from, to:held ? row.nodeId : link.to,
-          connectionId:held ? null : row.linkId, slot, portId:node?.outputs?.[slot]?.portId,
+          connectionId:held ? null : row.linkId, incomingLink:!recovering && row.kind === 'process' ? row.linkId : undefined,
+          slot, portId:node?.outputs?.[slot]?.portId,
           progress:held ? 1 : Math.max(0, Math.min(1, Number(row.progress) || 0)),
-          operation:String(row.kind || 'held'), operationId:String(row.id || row.entityId), operationProgress:Math.max(0, Math.min(1, Number(row.progress) || 0)),
+          operation:local ? 'process' : String(row.kind || 'held'),
+          operationId:local ? row.nodeId + ':' + local.id + ':' + local.startedAt : String(row.id || row.entityId),
+          operationProgress:local ? timerProgress(local,timeMs) : Math.max(0, Math.min(1, Number(row.progress) || 0)),
           processing:!!processing, signal:!!row.signal,
           stationary:!!held, waiting:!!row.waiting };
       });
       return { schemaVersion:1, time:timeMs / 1000, running:!!root.isSimRunning?.(),
-        fastest:!!root.isFastestMode?.(), selectedNodeIds:this.getSelection(), nodes, connections, works };
+        fastest:!!root.isFastestMode?.(), selectedNodeIds:this.getSelection(), nodes, connections, works, recoveries };
     }
     getVisualizationState(){ return App.spatialBinding.bind(this.getLogicalState()); }
   }

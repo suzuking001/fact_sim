@@ -1,0 +1,38 @@
+{
+  "readyMs": 437,
+  "initial": {
+    "rect": [
+      0,
+      0,
+      1366,
+      768
+    ],
+    "margin": -241,
+    "scale": 1.6953125
+  },
+  "fit": {
+    "rect": [
+      0,
+      0,
+      1366,
+      768
+    ],
+    "margin": -241,
+    "scale": 1.6953125
+  },
+  "tablet": {
+    "rect": [
+      0,
+      0,
+      1024,
+      768
+    ],
+    "margin": 25,
+    "scale": 1.25
+  },
+  "ok": true,
+  "elapsedMs": 2137,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

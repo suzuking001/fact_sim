@@ -172,20 +172,20 @@ try {
   await check('Factory 3D editor labels switch without changing its control values', async ()=>{
     assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'Graph');
     await page.locator('#visualizationTab3D').click();
-    await page.waitForFunction(()=>!!document.getElementById('factory3dEditor'));
-    await page.locator('[data-world-mode="edit"]').click();
-    await page.waitForFunction(()=>document.querySelector('#factory3dEditor [data-action="place"]').textContent === '床面に配置');
-    await page.evaluate(()=>{
-      const object = App.factoryLayout3D.getData().objects[0];
-      App.view3d.editor.select(object.id);
-    });
+    await page.waitForFunction(()=>App.view3d.viewer?.active);
+    await page.locator('#view3dEquipment').selectOption({index:1});
+    await page.locator('#view3dMove').click();
+    const summary = page.locator('#factory3dEditor summary');
+    assert.equal(await summary.textContent(),'位置と角度');
+    await summary.click();
+    const animation = page.locator('#view3dAnimation');
+    const before = await animation.inputValue();
     assert.equal(await page.locator('#workspace3DMenu').evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1), true);
-    assert.equal(await page.locator('#factory3dEditor optgroup').first().getAttribute('label'),'一般設備');
-    const before = await page.locator('#factory3dEditor [data-field="library"]').inputValue();
+    assert.equal(await animation.locator('[value="robot"]').textContent(),'多関節ロボット');
     await page.selectOption('#workspaceLanguageSelect','en');
     assert.equal(await page.locator('#visualizationTabGraph').textContent(),'Graph');
-    assert.equal(await page.locator('#factory3dEditor [data-action="place"]').textContent(),'Place on ground');
-    assert.equal(await page.locator('#factory3dEditor [data-field="library"]').inputValue(),before);
+    assert.equal(await summary.textContent(),'Position and angle');
+    assert.equal(await animation.inputValue(),before);
     await page.selectOption('#workspaceLanguageSelect','ja');
     await page.locator('#visualizationTabGraph').click();
   });

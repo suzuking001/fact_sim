@@ -1,0 +1,14 @@
+{
+  "readyMs": 344,
+  "issues": [
+    "Source: Add at least one Source Entity."
+  ],
+  "running": false,
+  "ok": true,
+  "elapsedMs": 1588,
+  "errors": [
+    "Source: Add at least one Source Entity."
+  ],
+  "warnings": [],
+  "blocked": []
+}

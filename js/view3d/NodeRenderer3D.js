@@ -2,7 +2,7 @@
   'use strict';
   const view3d = root.FactSim3D;
   class NodeRenderer3D {
-    constructor(scene, labels, models){ this.scene = scene; this.labels = labels; this.models = models; this.entries = new Map(); this.materials = new Map(); }
+    constructor(scene, labels, models, requestRender){ this.scene = scene; this.labels = labels; this.models = models; this.requestRender = requestRender; this.entries = new Map(); this.materials = new Map(); }
     material(color){
       if(!this.materials.has(color)){
         const B = root.BABYLON, material = new B.StandardMaterial('state:' + color, this.scene);
@@ -28,8 +28,11 @@
         entry.parent.position.set(node.position.x, node.position.y, node.position.z);
         entry.parent.rotationQuaternion = B.Quaternion.RotationYawPitchRoll(node.rotation.y * Math.PI / 180, node.rotation.x * Math.PI / 180, node.rotation.z * Math.PI / 180);
         entry.parent.scaling.set(node.scale.x, node.scale.y, node.scale.z);
-        entry.mesh.position.y = node.dimensions.y / 2;
-        entry.mesh.scaling.set(node.dimensions.x, node.dimensions.y, node.dimensions.z);
+        // Keep a carrier stop visible under the vehicle as a floor marking.
+        const stop = (view3d.isCarrier(node) || node.vehiclePickup) && !node.model && node.equipmentType !== 'conveyor';
+        const heightOnFloor = stop ? Math.min(0.012,node.dimensions.y) : node.dimensions.y;
+        entry.mesh.position.y = heightOnFloor / 2;
+        entry.mesh.scaling.set(node.dimensions.x, heightOnFloor, node.dimensions.z);
         entry.mesh.metadata.nodeId = node.nodeId;
         entry.mesh.material = this.material(node.color);
         entry.mesh.renderOutline = selected.has(node.nodeId) || selectedObjectId === node.id;
@@ -45,10 +48,12 @@
             entry.model = instance;
             instance.rootNodes.forEach(model => model.getChildMeshes().forEach(mesh => { mesh.metadata = { objectId:node.id, nodeId:node.nodeId }; }));
             entry.mesh.visibility = 0.22; // shared state / selection envelope over optional model
+            this.requestRender();
           }).catch(error => { entry.modelError = error.message; });
         }
         const arm = node.animation.type === 'robot' ? view3d.robotArmDimensions(node) : null;
-        const equipmentHeight = Math.max(node.dimensions.y, arm ? arm.shoulderY + arm.upper + arm.lower : 0);
+        const equipmentHeight = Math.max(node.dimensions.y, arm ? arm.shoulderY + arm.upper + arm.lower : 0,
+          stop ? Math.max(1,view3d.transferHeight(node) + 0.25) : 0);
         this.labels.update(node, entry.parent, equipmentHeight);
         // Include the full rotated footprint, so Fit never cuts off equipment.
         const height = equipmentHeight + 1.2;

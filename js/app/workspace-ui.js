@@ -71,7 +71,8 @@
         tab.tabIndex = active ? 0 : -1;
         document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
       }
-      if(name !== 'ai') App.view3d?.setView(name);
+      if(name === 'ai') App.view3d?.editor?.setMode('view');
+      else App.view3d?.setView(name);
     };
     tabs.forEach((tab, index) => {
       tab.addEventListener('click', () => App.selectWorkspaceTab(tab.dataset.workspaceTab));
@@ -101,7 +102,8 @@
       if(!body.classList.contains('landing-hidden')) return;
       const is3d = body.classList.contains('view3d-active');
       const canvas = is3d ? factoryCanvas : graphCanvas;
-      if(event.target !== canvas && event.target !== body) return;
+      const selectingEquipment = is3d && event.target.id === 'view3dEquipment';
+      if(event.target !== canvas && event.target !== body && !selectingEquipment) return;
       event.preventDefault();
       if(is3d){
         if(focus) App.view3d.focusSelected();
