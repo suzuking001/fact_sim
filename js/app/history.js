@@ -2,6 +2,13 @@
 
 var App = window.App || (window.App = {});
 
+function syncHistoryButtons(){
+  const undoButton = document.getElementById('btnUndo');
+  const redoButton = document.getElementById('btnRedo');
+  if(undoButton) undoButton.disabled = App.history.undo.length <= 1;
+  if(redoButton) redoButton.disabled = !App.history.redo.length;
+}
+
 function _captureHistory(){
   if(App.history.lock || !App.graph) return;
   let snap;
@@ -19,6 +26,7 @@ function _captureHistory(){
   if(App.history.undo.length > App.history.max) App.history.undo.shift();
   App.history.redo = [];
   App.history.last = snap;
+  syncHistoryButtons();
 }
 
 function flushHistory(){
@@ -63,6 +71,7 @@ function resetHistory(){
     App.history.last = snap;
   }finally{
     App.history.lock = false;
+    syncHistoryButtons();
   }
 }
 
@@ -90,6 +99,7 @@ function applySnapshot(snap){
     try{ if(App.canvas && App.canvas.draw) App.canvas.draw(true,true); }catch(_e){}
   }finally{
     App.history.lock = false;
+    syncHistoryButtons();
   }
 }
 
@@ -101,6 +111,7 @@ function undo(){
   const prev = App.history.undo[App.history.undo.length - 1];
   App.history.last = prev;
   applySnapshot(prev);
+  return true;
 }
 
 function redo(){
@@ -110,6 +121,7 @@ function redo(){
   App.history.undo.push(snap);
   App.history.last = snap;
   applySnapshot(snap);
+  return true;
 }
 
 
