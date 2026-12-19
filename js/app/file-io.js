@@ -859,7 +859,7 @@ if(btnSave){
     if(event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey ||
        !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
     if(!document.body.classList.contains('landing-hidden') ||
-       ![document.body, document.getElementById('graph'), document.getElementById('view3dCanvas'), btnSave].includes(event.target)) return;
+       !event.target.matches?.('body, #graph, #view3dCanvas, #btnSave, #sidebarDragRail, #workspaceTabs [role=tab]')) return;
     event.preventDefault();
     if(!event.repeat) btnSave.click();
   });
