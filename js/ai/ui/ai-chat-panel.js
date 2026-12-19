@@ -191,7 +191,7 @@
       const body=appendMessage('user',e.detail.content);for(const image of e.detail.images || [])body.append(imageElement(image));
       $('aiChatInput').value='';pendingImages=[];renderAttachments();
     });
-    agent.addEventListener('clear',()=>{attachmentEpoch++;pendingImages=[];renderAttachments();});
+    agent.addEventListener('clear',()=>{streamBody=null;attachmentEpoch++;pendingImages=[];renderAttachments();});
     agent.addEventListener('assistant-start',e=>{streamBody=null;setStatus(e.detail.finalTurn ? '調査上限：取得済みの結果を要約しています…' : `AI回答生成中…（ツール実行 ${e.detail.toolCalls || 0}回）`,'loading');});
     agent.addEventListener('provider-progress',e=>setStatus(`AI応答待ち・生成中… ${Number(e.detail.elapsedSeconds || 0).toFixed(0)}秒（読込・待ち行列・推論を含みます）`,'loading'));
     $('aiOllamaThinking').addEventListener('change',()=>{persist();if(provider?.id==='ollama')provider.think=$('aiOllamaThinking').value==='on';});
@@ -220,7 +220,7 @@
     });
     agent.addEventListener('idle',e=>{
       const stats=e.detail.stats;
-      if(stats?.toolCalls){
+      if(stats?.toolCalls && !e.detail.cleared){
         const ja=App.i18n?.language==='ja';
         const sec=ms=>(ms/1000).toFixed(1)+' s';
         const limit=stats.budgetReached ? (ja ? ' · 調査上限・部分結果' : ' · Tool limit, partial results') : '';

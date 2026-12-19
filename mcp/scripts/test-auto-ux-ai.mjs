@@ -75,6 +75,40 @@ try {
         assert.equal(data.previousValue,1);
         assert.equal(data.newValue,5);
       }
+      if(id===20){
+        // A provider can ignore abort for both a stream and an in-flight tool.
+        for(const source of ['stream','tool']){
+          await page.evaluate(source=>{
+            const agent=App.AI.agent;
+            window.finish=null;
+            const wait=()=>new Promise(resolve=>{window.finish=resolve;});
+            agent.provider.supportsStreaming=source==='stream';
+            agent.provider.streamChat=async function*(){
+              yield {type:'delta',delta:'Partial'};
+              await wait();
+              yield {type:'delta',delta:'Late token'};
+            };
+            agent.provider.chat=async()=>({message:{role:'assistant',content:'',toolCalls:[
+              {id:'late',name:'get_model_summary',arguments:{}}
+            ]}});
+            if(source==='tool'){
+              const execute=agent.registry.execute.bind(agent.registry);
+              agent.registry.execute=async(...args)=>{
+                const result=await execute(...args);
+                await wait();
+                return result;
+              };
+            }
+          },source);
+          await input.fill('Test delayed '+source);
+          await click('#aiSendBtn');
+          await page.waitForFunction(()=>window.finish);
+          await click('#aiClearBtn');
+          await page.evaluate(()=>window.finish());await idle();
+          assert.equal(await page.locator('.aiMessage').count(),0);
+          assert.equal(await page.evaluate(()=>App.AI.agent.messages.length),0);
+        }
+      }
       if(id===16){
         await click('#aiConnectBtn');
         await page.waitForFunction(()=>App.AI.agent.provider.modelId==='local-B');
@@ -144,5 +178,15 @@ try {
         writes:tools.map(tool=>tool.success),count:tools.at(-1)?.nodeCount,cycleTime:App.AI.FactSimTools.editableParameters(App.graph._nodes[1]).cycleTime.value};
     });
     return {...result,passed:result.details>=3 && result.writes.length===3 && result.writes.every(Boolean) && result.count===5 && result.cycleTime===5};
+  });
+  await run(20,async()=>{
+    await page.evaluate(()=>{App.AI.agent.provider.chat=()=>new Promise(resolve=>window.finish=()=>resolve({message:{role:'assistant',content:'Late answer',toolCalls:[]}}));});
+    await input.fill('Explain this model');
+    await click('#aiSendBtn');await page.waitForFunction(()=>window.finish);
+    await click('#aiClearBtn');
+    await page.evaluate(()=>window.finish());await idle();
+    const rows=await page.locator('.aiMessage').count();
+    const history=await page.evaluate(()=>App.AI.agent.messages.length);
+    return {rows,history,passed:rows===0 && history===0};
   });
 } finally { await runtime.close(); }
