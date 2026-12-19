@@ -39,10 +39,25 @@ function fitToScreen(){
   const rect = App.canvas.canvas.getBoundingClientRect();
   const cw = rect.width || App.canvas.canvas.clientWidth || App.canvas.canvas.width || 800;
   const ch = rect.height || App.canvas.canvas.clientHeight || App.canvas.canvas.height || 600;
-  const margin = 32;
+  // LiteGraph's canvas extends under the desktop sidebar and the dock.
+  // Mobile panels are overlays and close when returning to the canvas.
+  const body = document.body.classList;
+  const sidebar = document.getElementById('sidebar');
+  const dock = document.getElementById('timelineDock');
+  const hud = document.getElementById('editorTopHud');
+  const workspace = body.contains('landing-hidden');
+  const desktop = !body.contains('mobile-ui') && !body.contains('tablet-ui');
+  const left = workspace && desktop && sidebar && !body.contains('sidebar-hidden')
+    ? Math.max(0, sidebar.offsetLeft + sidebar.offsetWidth - rect.left) : 0;
+  const top = workspace && hud ? Math.max(0, hud.getBoundingClientRect().bottom - rect.top) : 0;
+  const bottom = workspace && dock?.offsetHeight && !body.contains('mobile-ui') && !body.contains('timeline-hidden')
+    ? Math.min(ch, dock.getBoundingClientRect().top - rect.top) : ch;
+  const visibleWidth = Math.max(1, cw - left);
+  const visibleHeight = Math.max(1, bottom - top);
+  const margin = Math.min(32, visibleWidth / 5, visibleHeight / 5);
   const w = Math.max(1, maxX - minX);
   const h = Math.max(1, maxY - minY);
-  let scale = Math.min((cw - margin * 2) / w, (ch - margin * 2) / h);
+  let scale = Math.min((visibleWidth - margin * 2) / w, (visibleHeight - margin * 2) / h);
   if(Number.isFinite(options.maxScale)) scale = Math.min(scale, options.maxScale);
   if(App.canvas.ds){
     if(App.canvas.ds.max_scale) scale = Math.min(scale, App.canvas.ds.max_scale);
@@ -56,8 +71,8 @@ function fitToScreen(){
   const cy = minY + h / 2;
   if(App.canvas.ds){
     App.canvas.ds.scale = scale;
-    App.canvas.ds.offset[0] = (cw / 2) / scale - cx;
-    App.canvas.ds.offset[1] = (ch / 2) / scale - cy;
+    App.canvas.ds.offset[0] = (left + visibleWidth / 2) / scale - cx;
+    App.canvas.ds.offset[1] = (top + visibleHeight / 2) / scale - cy;
   }
   App.canvas.setDirty(true,true);
   if(!silent) App.showToast('Fit to screen');
