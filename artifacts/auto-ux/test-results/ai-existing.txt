@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "checks": 81,
+  "error": null,
+  "outputPath": "/home/hisa/Documents/github/fact_sim/tmp/auto-ux/ai-suite/artifacts/ai-assistant/browser-test.json",
+  "screenshotPath": "/home/hisa/Documents/github/fact_sim/tmp/auto-ux/ai-suite/tmp/ai-assistant-panel.png"
+}

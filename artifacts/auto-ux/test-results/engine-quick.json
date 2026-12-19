@@ -1,0 +1,34 @@
+{
+  "opts": {
+    "suite": "quick",
+    "strictFinalParity": true,
+    "includeCurrentGraph": false,
+    "seeds": [
+      1,
+      12345
+    ],
+    "saveArtifacts": false
+  },
+  "status": "PASS",
+  "summary": {
+    "passed": 48,
+    "warned": 0,
+    "failed": 0,
+    "passedCases": 48,
+    "warnedCases": 0,
+    "failedCases": 0,
+    "caseCount": 48,
+    "failureCount": 0,
+    "warningCount": 0,
+    "engineCount": 3,
+    "suite": "quick",
+    "seedCount": 2,
+    "exampleCount": 8,
+    "includesCurrentGraph": false,
+    "stoppedEarly": false,
+    "reruns": 0,
+    "stopOnFirstFailure": false
+  },
+  "failures": [],
+  "warnings": []
+}

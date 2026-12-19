@@ -46,6 +46,19 @@ try {
   const shortcuts = page.locator('#workspaceViewShortcuts');
   const graphCanvas = page.locator('#graph');
   const factoryCanvas = page.locator('#view3dCanvas');
+  await check('idle scene skips updates and Fit draws the next frame', async () => {
+    await page.waitForFunction(() => {
+      const viewer = App.view3d.viewer;
+      return viewer.frames > 0 && !viewer.renderRequested && viewer.scene.isReady();
+    });
+    const before = await counters(page);
+    await page.waitForTimeout(300);
+    const after = await counters(page);
+    assert.equal(after.frames, before.frames);
+    assert.equal(after.snapshots, before.snapshots);
+    await factoryCanvas.press('h');
+    await page.waitForFunction(frames => App.view3d.viewer.frames > frames, after.frames);
+  });
   const shortcutPosition = () => shortcuts.evaluate(guide => {
     const {right,bottom} = guide.getBoundingClientRect();
     return {right,bottom};
@@ -118,6 +131,16 @@ try {
     await page.locator('#view3dLabels').check(); await page.locator('#view3dConnections').check();
   });
   await check('live Work motion, node state and final snapshot', async () => {
+    // Count foreground paints on the tab that is hidden during this simulation.
+    await page.evaluate(() => {
+      const canvas = App.canvas, draw = canvas.drawFrontCanvas;
+      canvas.testForegroundDraws = 0;
+      canvas.testRestoreForegroundDraw = () => { canvas.drawFrontCanvas = draw; };
+      canvas.drawFrontCanvas = function(...args){
+        this.testForegroundDraws++;
+        return draw.apply(this, args);
+      };
+    });
     await runtime.setPlaybackSpeed(1, false);
     await runtime.startSimulation();
     await page.waitForFunction(() => App.getVisualizationState().works.some(work => work.processing && work.operationProgress > 0 && work.operationProgress < 1));
@@ -133,6 +156,12 @@ try {
     assert.ok(await page.evaluate(() => [...App.view3d.viewer.works.entries.values()].some(entry => BABYLON.Vector3.Distance(entry.previous, entry.target) > 0)));
     await runtime.stopSimulation();
     await page.waitForFunction(() => App.view3d.viewer.state.time === simNow() / 1000 && !App.view3d.viewer.state.running);
+    assert.equal(await page.evaluate(() => App.canvas.testForegroundDraws), 0);
+    await page.evaluate(() => {
+      App.canvas.testRestoreForegroundDraw();
+      delete App.canvas.testRestoreForegroundDraw;
+      delete App.canvas.testForegroundDraws;
+    });
     await page.screenshot({ path:path.join(temporary, 'view3d-perspective.png') });
     return { fromTime:before.time, toTime:after.time, works:after.works.length };
   });
@@ -285,6 +314,39 @@ try {
     await page.waitForFunction(() => App.view3d.viewer.active);
     assert.equal(await page.evaluate(() => App.graph._nodes[1].pos[0]), original + 50);
     assert.deepEqual(await page.evaluate(() => App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).position), spatial);
+  });
+  await check('only confirmed Graph nodes appear in the 3D equipment list', async () => {
+    const list = page.locator('#view3dEquipment');
+    const count = await list.locator('option').count();
+    const add = page.locator('#btnAddNode');
+    const begin = async () => {
+      await page.locator('#visualizationTabGraph').click();
+      if(!await add.isVisible()) await page.locator('#addNodePanel .panelHeader').click();
+      await add.click();
+    };
+    const show = async () => {
+      await page.locator('#visualizationTab3D').click();
+      await page.waitForFunction(() => App.view3d.viewer.active);
+    };
+    await begin();
+    await show();
+    assert.equal(await list.locator('option').count(),count);
+    await begin();
+    await graphCanvas.click({position:{x:540,y:185}});
+    await show();
+    assert.equal(await list.locator('option').count(),count+1);
+    const id = await list.inputValue();
+    assert.ok(id);
+    const radius = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
+    await list.selectOption({index:1});
+    await list.selectOption(id);
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.radius),radius);
+    await page.locator('#visualizationTabGraph').click();
+    await graphCanvas.focus();
+    await page.keyboard.press('Delete');
+    await show();
+    assert.equal(await list.locator('option').count(),count);
+    assert.equal(await page.evaluate(id=>App.view3d.viewer.nodes.entries.has(id),id),false);
   });
   await check('resource and browser console cleanliness', async () => {
     assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.resourceErrors, []); assert.deepEqual(report.consoleErrors, []);

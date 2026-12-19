@@ -1,0 +1,8 @@
+exitCode=0
+exitCode=0
+
+> fact_sim_mcp@0.3.0 check
+> node ./node_modules/typescript/bin/tsc -p tsconfig.json --noEmit
+
+exitCode=0
+exitCode=0

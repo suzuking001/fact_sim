@@ -1,0 +1,35 @@
+{"cycle":"09","ids":["23","36","61","62","63","67","110","206"],"queryMs":9.429442000000108,"elapsedMs":1430.053905,"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   '23',
++   '36',
++   '61',
++   '62',
++   '63',
++   '67',
++   '110',
++   '206'
+-   '6'
+  ]
+
+    at file:///home/hisa/Documents/github/fact_sim/mcp/scripts/test-auto-ux-analysis.mjs:43:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    '23',  '36',  '61',
+    '62',  '63',  '67',
+    '110', '206'
+  ],
+  expected: [ '6' ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+exitCode=1

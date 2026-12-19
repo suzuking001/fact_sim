@@ -1,0 +1,36 @@
+{
+  "readyMs": 425,
+  "dialogs": [
+    "JSONの読み込みに失敗しました\n設備または接続のデータが壊れています。保存したモデルを確認してください。"
+  ],
+  "counts": [
+    3,
+    2
+  ],
+  "rejected": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "samples": [
+    4,
+    6,
+    32,
+    7,
+    14,
+    11,
+    63,
+    145
+  ],
+  "ok": true,
+  "elapsedMs": 1838,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

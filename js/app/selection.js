@@ -301,16 +301,13 @@ function installClipboardHandlers(c){
       e.preventDefault();
     }else if(e.code === 'KeyZ'){
       if(e.shiftKey){
-        redo();
-        App.showToast('Redo');
+        if(redo()) App.showToast('Redo');
       }else{
-        undo();
-        App.showToast('Undo');
+        if(undo()) App.showToast('Undo');
       }
       e.preventDefault();
     }else if(e.code === 'KeyY'){
-      redo();
-      App.showToast('Redo');
+      if(redo()) App.showToast('Redo');
       e.preventDefault();
     }else if(e.code === 'KeyV'){
       doPaste();
@@ -388,19 +385,18 @@ function installTimelineNodeSelection(c){
 }
 
 function bindHistoryButtons(){
+  syncHistoryButtons();
   const btnUndo = document.getElementById('btnUndo');
   const btnRedo = document.getElementById('btnRedo');
   if(btnUndo && !btnUndo.__historyHooked){
     btnUndo.addEventListener('click', ()=>{
-      undo();
-      App.showToast('Undo');
+      if(undo()) App.showToast('Undo');
     });
     btnUndo.__historyHooked = true;
   }
   if(btnRedo && !btnRedo.__historyHooked){
     btnRedo.addEventListener('click', ()=>{
-      redo();
-      App.showToast('Redo');
+      if(redo()) App.showToast('Redo');
     });
     btnRedo.__historyHooked = true;
   }

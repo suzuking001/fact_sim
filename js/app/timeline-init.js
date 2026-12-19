@@ -66,14 +66,26 @@ function initTimeline(){
       App.timelineChart.draw();
     });
   }
-  const exportBtn = document.getElementById('timelineExportBtn');
-  if(exportBtn){
-    exportBtn.addEventListener('click', ()=>{
-      if(App.timelineChart && typeof App.timelineChart.exportCsv === 'function'){
-        App.timelineChart.exportCsv();
-      }
-    });
+  function exportTimelineCsv(event){
+    const doc = event.currentTarget.ownerDocument;
+    doc.getElementById('timelineExportStatus')?.remove();
+    if(App.timelineChart?.exportCsv?.() !== false) return;
+    const message = App.i18n?.language === 'ja'
+      ? 'シミュレーションを実行してからCSVを出力してください。'
+      : 'Run the simulation before exporting CSV.';
+    if(doc === document){
+      App.showToast?.(message);
+      return;
+    }
+    // A separate chart window can obscure the main workspace toast.
+    const status = doc.createElement('output');
+    status.id = 'timelineExportStatus';
+    status.className = 'workspacePopoutMeta';
+    event.currentTarget.closest('.workspacePopoutHeader').appendChild(status);
+    status.textContent = message;
+    doc.defaultView.setTimeout(()=>status.remove(), 3500);
   }
+  document.getElementById('timelineExportBtn')?.addEventListener('click', exportTimelineCsv);
   const autoOrderBtn = document.getElementById('timelineAutoOrderBtn');
   if(autoOrderBtn){
     autoOrderBtn.addEventListener('click', ()=>{
@@ -99,11 +111,7 @@ function initTimeline(){
             if(typeof App.showToast === 'function') App.showToast('Timeline order reset to auto');
           }
         }));
-        actions.push(makePopupActionButton(doc, 'Export CSV', ()=>{
-          if(App.timelineChart && typeof App.timelineChart.exportCsv === 'function'){
-            App.timelineChart.exportCsv();
-          }
-        }));
+        actions.push(makePopupActionButton(doc, 'Export CSV', exportTimelineCsv));
         const followAction = makePopupActionButton(doc, App.timelineChart && App.timelineChart.follow ? 'Follow: ON' : 'Follow: OFF', ()=>{
           if(App.timelineChart){
             App.timelineChart.setFollow(!App.timelineChart.follow);

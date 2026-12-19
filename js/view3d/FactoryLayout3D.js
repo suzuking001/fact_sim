@@ -5,15 +5,11 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) + 0 : fallback;
   const vector = (value, fallback) => Object.fromEntries(['x','y','z'].map(axis => [axis, number(value?.[axis], fallback[axis])]));
-  const types = {
-    machine:['Machine','GENERAL',[2.3,1,1.1]], buffer:['Buffer','GENERAL',[2,0.6,1.2]],
-    source:['Source','GENERAL',[2,1,1.2]], sink:['Sink','GENERAL',[2,1,1.2]],
-    conveyor:['Conveyor','MATERIAL HANDLING',[3,0.3,0.9]], agv:['AGV','MATERIAL HANDLING',[1.4,0.4,0.9]],
-    pallet:['Pallet','MATERIAL HANDLING',[1.2,0.2,1]], robot:['Robot Arm','ROBOTICS',[1.6,1.8,1.6]],
-    robotCell:['Robot Cell','ROBOTICS',[3,1.8,2]], welding:['Welding Cell','PROCESS',[2.8,1.5,2]],
-    inspection:['Inspection','PROCESS',[2,1.2,1.4]], press:['Press','PROCESS',[2,2,1.5]],
-    wall:['Wall','BUILDING',[4,2.5,0.2]], fence:['Safety fence','BUILDING',[3,1.5,0.1]],
-    table:['Table','BUILDING',[2,0.8,1]], column:['Column','BUILDING',[0.4,3,0.4]]
+  const dimensions = {
+    machine:[2.3,1,1.1], buffer:[2,0.6,1.2], source:[2,1,1.2], sink:[2,1,1.2],
+    conveyor:[3,0.3,0.9], agv:[1.4,0.4,0.9], pallet:[1.2,0.2,1], robot:[1.6,1.8,1.6],
+    robotCell:[3,1.8,2], welding:[2.8,1.5,2], inspection:[2,1.2,1.4], press:[2,2,1.5],
+    wall:[4,2.5,0.2], fence:[3,1.5,0.1], table:[2,0.8,1], column:[0.4,3,0.4]
   };
   world.defaultEquipmentAnimation = type => ['machine','equipment','generic','robot','robotCell','welding','inspection','press'].includes(type) ? 'robot' : 'none';
   function equipmentTypeForNode(node){
@@ -46,7 +42,7 @@
       return this.data;
     }
     normalize(spec){
-      const type = spec.equipmentType || spec.kind || 'machine', defaults = types[type]?.[2] || types.machine[2];
+      const type = spec.equipmentType || spec.kind || 'machine', defaults = dimensions[type] || dimensions.machine;
       const scale = typeof spec.scale === 'number' ? { x:spec.scale, y:spec.scale, z:spec.scale } : spec.scale;
       const rotation = typeof spec.rotation === 'number' ? { x:0, y:spec.rotation, z:0 } : spec.rotation;
       const result = { ...clone(spec), equipmentType:type,
@@ -57,23 +53,32 @@
         result.scale[axis] = Math.max(0.05, Math.min(100, result.scale[axis]));
         result.dimensions[axis] = Math.max(0.05, Math.min(1000, result.dimensions[axis]));
       }
-      result.ports.input ||= { x:-result.dimensions.x / 2, y:result.dimensions.y + 0.22, z:0 };
-      result.ports.output ||= { x:result.dimensions.x / 2, y:result.dimensions.y + 0.22, z:0 };
+      if(spec.transferHeight != null) result.transferHeight = number(spec.transferHeight,result.dimensions.y + 0.22);
+      result.ports.input ||= { x:0, y:result.dimensions.y + 0.22, z:0 };
+      result.ports.output ||= { x:0, y:result.ports.input.y ?? result.dimensions.y + 0.22, z:0 };
       result.animation.type ||= world.defaultEquipmentAnimation(type);
       return result;
     }
     ensure(graph = App.graph){
       const data = this.getData(graph);
+      const bound = new Set(data.objects.map(object => String(object.nodeId)));
+      const suppressed = new Set(data.suppressedNodeIds);
       for(const node of graph?._nodes || []){
-        if(data.objects.some(object => String(object.nodeId) === String(node.id)) || data.suppressedNodeIds.includes(String(node.id))) continue;
+        const id = String(node.id);
+        if(bound.has(id) || suppressed.has(id)) continue;
         const legacy = node.view3d || node.properties?.view3d || {}, type = equipmentTypeForNode(node);
         const base = world.graphToWorldPosition([node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]);
         const size = world.graphToWorldPosition(node.size);
         data.objects.push(this.normalize({ ...legacy, id:'node:' + node.id, nodeId:node.id, name:String(node.title || node.id), equipmentType:type,
-          position:legacy.position || base, dimensions:legacy.dimensions || { x:Math.max(0.5,size.x), y:Number(legacy.height) || types[type]?.[2][1] || 1, z:Math.max(0.5,size.z) } }));
+          position:legacy.position || base, dimensions:legacy.dimensions || { x:Math.max(0.5,size.x), y:Number(legacy.height) || dimensions[type]?.[1] || 1, z:Math.max(0.5,size.z) } }));
+        bound.add(id);
       }
+      const routed = new Set(data.routes.map(route => String(route.connectionId)));
       for(const link of Object.values(graph?.links || {}).filter(Boolean)){
-        if(!data.routes.some(route => String(route.connectionId) === String(link.id))) data.routes.push({ connectionId:link.id, points:[], transport:'agv' });
+        const id = String(link.id);
+        if(routed.has(id)) continue;
+        data.routes.push({ connectionId:link.id, points:[], transport:'agv' });
+        routed.add(id);
       }
       return data;
     }
@@ -119,45 +124,6 @@
       if(preview){ if(!this.transaction) return false; mutate(); this.changed(); return true; }
       return this.change(mutate);
     }
-    create(type, position, nodeId = null){
-      let id = null;
-      this.change(data => {
-        do { id = 'object:' + data.nextId++; } while(data.objects.some(object => object.id === id));
-        data.objects.push(this.normalize({ id, nodeId:null, name:types[type]?.[0] || type, equipmentType:type, position }));
-        if(nodeId !== null) this.bindInternal(id, nodeId);
-      });
-      return id;
-    }
-    remove(id){ return this.change(data => {
-      const object = this.object(id); if(!object) return;
-      if(object.nodeId !== null) data.suppressedNodeIds = [...new Set([...data.suppressedNodeIds, String(object.nodeId)])];
-      data.objects = data.objects.filter(item => item.id !== id);
-    }); }
-    duplicate(id){
-      const object = this.object(id); if(!object) return null;
-      let created;
-      this.change(data => {
-        do { created = 'object:' + data.nextId++; } while(data.objects.some(item => item.id === created));
-        data.objects.push({ ...clone(object), id:created, nodeId:null, name:object.name + ' copy',
-          position:{ ...object.position, x:object.position.x + 1, z:object.position.z + 1 } });
-      }); return created;
-    }
-    bindInternal(id, nodeId){
-      const object = this.object(id); if(!object) return;
-      if(nodeId !== null && !App.graph?.getNodeById(nodeId)) throw new Error('Simulation node does not exist.');
-      if(object.nodeId !== null) this.data.suppressedNodeIds = [...new Set([...this.data.suppressedNodeIds, String(object.nodeId)])];
-      const previous = nodeId === null ? null : this.objectForNode(nodeId);
-      if(previous && previous !== object) previous.nodeId = null;
-      object.nodeId = nodeId;
-      if(nodeId !== null) this.data.suppressedNodeIds = this.data.suppressedNodeIds.filter(id => id !== String(nodeId));
-    }
-    bind(id, nodeId){ return this.change(() => this.bindInternal(id, nodeId)); }
-    createForNode(nodeId){
-      const existing = this.objectForNode(nodeId); if(existing) return existing.id;
-      const node = App.graph?.getNodeById(nodeId); if(!node) return null;
-      const position = world.graphToWorldPosition([node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]);
-      return this.create(equipmentTypeForNode(node), position, nodeId);
-    }
     setRoute(connectionId, points, preview = false){
       if(!this.canEdit()) return false;
       const mutate = data => {
@@ -183,7 +149,6 @@
       return Object.fromEntries(['x','y','z'].map(axis => [axis, (step > 0 ? Math.round(position[axis] / step) * step : position[axis]) + 0]));
     }
   }
-  world.equipmentLibrary = types;
   world.FactoryLayout3D = FactoryLayout3D;
   App.factoryLayout3D = new FactoryLayout3D();
 })(window);

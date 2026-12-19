@@ -1,0 +1,26 @@
+{"cycle":"13","simTime":14000,"short":{"offset":40.43126684636118,"follow":false},"elapsedMs":1087.253974,"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
++   follow: false,
++   offset: 40.43126684636118
+-   follow: true,
+-   offset: 0
+  }
+
+    at file:///home/hisa/Documents/github/fact_sim/mcp/scripts/test-auto-ux-analysis.mjs:142:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: { offset: 40.43126684636118, follow: false },
+  expected: { offset: 0, follow: true },
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+exitCode=1

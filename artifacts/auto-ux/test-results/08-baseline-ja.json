@@ -1,0 +1,19 @@
+{
+  "readyMs": 371,
+  "state": [
+    "chart",
+    "inspector",
+    145,
+    false,
+    [
+      "version",
+      "graph",
+      "ui"
+    ]
+  ],
+  "ok": true,
+  "elapsedMs": 1047,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

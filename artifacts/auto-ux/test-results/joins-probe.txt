@@ -1,0 +1,4 @@
+manual {"events":[{"slot":0,"result":true,"cells":[]},{"slot":1,"result":false,"cells":[["inPort1",""]]}],"firstEntry":"inPort1","secondJoin":"join2","splitReason":"Waiting for all Fork outputs (1/2 ready).","copies":0,"merged":0,"received":0}
+dt {"events":[{"slot":0,"result":true,"cells":[]},{"slot":1,"result":false,"cells":[["inPort1",""]]}],"firstEntry":"inPort1","secondJoin":"join2","splitReason":"Waiting for all Fork outputs (1/2 ready).","copies":0,"merged":0,"received":0}
+event {"events":[{"slot":0,"result":true,"cells":[]},{"slot":1,"result":false,"cells":[["inPort1",""]]}],"firstEntry":"inPort1","secondJoin":"join2","splitReason":"Waiting for all Fork outputs (1/2 ready).","copies":0,"merged":0,"received":0}
+event-fast {"events":[{"slot":0,"result":true,"cells":[]},{"slot":1,"result":false,"cells":[["inPort1",""]]}],"firstEntry":"inPort1","secondJoin":"join2","splitReason":"Waiting for all Fork outputs (1/2 ready).","copies":0,"merged":0,"received":0}

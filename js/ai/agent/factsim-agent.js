@@ -46,6 +46,11 @@
       }catch(error){this.dispatchEvent(event('error',{error}));throw error;}
       let modelCountsAtStart;try{const model=AI.FactSimTools.modelSummary();modelCountsAtStart={nodeCount:model.nodeCount,edgeCount:model.edgeCount};}catch(_e){}
       this.running=true;this._controller=new AbortController();this.messages.push({role:'user',content,modelCountsAtStart,...(images.length ? {images} : {})});
+      // Clear replaces the transcript. A provider may resolve even after abort.
+      const transcript=this.messages, signal=this._controller.signal;
+      const checkResponse=()=>{
+        if(signal.aborted)throw new DOMException('AI request was stopped.','AbortError');
+      };
       const requestStart=this.messages.length-1,started=performance.now(),stats=this.runStats={modelCalls:0,modelWallMs:0,toolCalls:0,toolWallMs:0,toolTimings:[],budgetReached:false};
       const maxToolIterations=this.maxToolIterations,generationOptions={...this.generationOptions,ollamaOptions:{...this.generationOptions.ollamaOptions}};
       let retained=0;for(let index=this.messages.length-1;index>=0;index--){const message=this.messages[index];if(message.images){message.images=message.images.slice(0,Math.max(0,4-retained));retained+=message.images.length;}}
@@ -53,7 +58,7 @@
       this._layoutImage=null;
       try{
         for(let iteration=0;iteration<=maxToolIterations;iteration++){
-          if(this._controller.signal.aborted)throw new DOMException('AI request was stopped.','AbortError');
+          checkResponse();
           const finalTurn=iteration===maxToolIterations;stats.budgetReached=finalTurn;
           const accounting=`\nMeasured edit accounting, in user-turn order: ${JSON.stringify(editAccounting(this.messages))}\nBeforeUserTurn counts were recorded BEFORE edits. Current compact-context counts are AFTER edits so far. Never call the current total the pre-existing count. Historic creations may be undone. Do not promise a future number of tool calls; execute and report actual results.`;
           const requestMessages=finalTurn ? [{role:'system',content:`${AI.buildSystemPrompt()}${accounting}\nTool budget reached. User request: ${content}\nDo NOT request more tools. Summarize only measured evidence, explain remaining uncertainty and one focused next step. Do not claim the cause is proven. This is a partial investigation.`},{role:'user',content:'Recorded tool evidence (partial, latest results):\n'+JSON.stringify(finalEvidence(this.messages,requestStart))}] : [{role:'system',content:AI.buildSystemPrompt()+accounting},...providerMessages(this.messages,this.provider.supportsVision)];
@@ -64,11 +69,13 @@
           try{
           if(this.provider.supportsStreaming){
             for await(const item of this.provider.streamChat(requestMessages,{temperature:0.2,...generationOptions,tools:toolDefinitions,signal:this._controller.signal,onProgress:progress=>this.dispatchEvent(event('provider-progress',progress))})){
+              checkResponse();
               if(item.type==='delta'){streamed+=item.delta;this.dispatchEvent(event('assistant-delta',{delta:item.delta,iteration}));}
               if(item.type==='done')response=item.response;
             }
           }else response=await this.provider.chat(requestMessages,{temperature:0.2,...generationOptions,tools:toolDefinitions,signal:this._controller.signal,onProgress:progress=>this.dispatchEvent(event('provider-progress',progress))});
           }finally{stats.modelWallMs+=performance.now()-modelStarted;}
+          checkResponse();
           if(!response)throw new Error('The AI provider returned no response.');
           const message=response.message || {role:'assistant',content:streamed,toolCalls:[]};message.content=String(message.content || streamed || '');message.toolCalls=message.toolCalls?.length ? message.toolCalls : (!this.provider.supportsTools ? fallbackCalls(message.content) : []);
           if(finalTurn){message.toolCalls=[];message.partial=true;message.stopReason='tool_budget';if(!message.content)throw new Error('Tool budget reached and the model returned no summary. Recorded tool results remain available in chat.');}
@@ -79,13 +86,23 @@
             const toolStarted=performance.now();stats.toolCalls++;let rawResult;
             try{rawResult=await this.registry.execute(call.name,call.arguments || {},{signal:this._controller.signal,supportsVision:this.provider.supportsVision===true,onProgress:progress=>this.dispatchEvent(event('tool-progress',{call,progress,iteration}))});}
             finally{const cost=performance.now()-toolStarted;stats.toolWallMs+=cost;stats.toolTimings.push({name:call.name,wallMs:cost});}
+            // Stop retains results for completed edits. Clear discards them.
+            if(transcript!==this.messages)throw new DOMException('Conversation cleared.','AbortError');
             const {image,...result}=rawResult;
             if(this.registry.get(call.name)?.mode===AI.ToolModes.WRITE)this._layoutImage=null;
             if(image?.data && this.provider.supportsVision)this._layoutImage=image;
             this.messages.push({role:'tool',name:call.name,toolCallId:call.id,content:JSON.stringify(result)});this.dispatchEvent(event('tool-result',{call,result,iteration}));
           }
         }
-      }catch(error){this.dispatchEvent(event('error',{error}));throw error;}finally{stats.wallMs=performance.now()-started;this.lastRunStats=JSON.parse(JSON.stringify(stats));this.running=false;this._controller=null;this._layoutImage=null;this.dispatchEvent(event('idle',{stats:this.lastRunStats}));}
+      }catch(error){
+        if(transcript===this.messages)this.dispatchEvent(event('error',{error}));
+        throw error;
+      }finally{
+        stats.wallMs=performance.now()-started;
+        this.lastRunStats=JSON.parse(JSON.stringify(stats));
+        this.running=false;this._controller=null;this._layoutImage=null;
+        this.dispatchEvent(event('idle',{stats:this.lastRunStats,cleared:transcript!==this.messages}));
+      }
     }
   }
   AI.FactSimAgent=FactSimAgent;

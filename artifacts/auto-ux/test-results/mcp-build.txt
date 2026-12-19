@@ -1,0 +1,4 @@
+
+> fact_sim_mcp@0.3.0 build
+> node ./node_modules/typescript/bin/tsc -p tsconfig.json
+

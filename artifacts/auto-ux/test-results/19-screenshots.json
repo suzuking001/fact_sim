@@ -1,0 +1,17 @@
+{
+  "id": 19,
+  "phase": "screenshots",
+  "ms": 104,
+  "overflow": 0,
+  "details": 3,
+  "writes": [
+    true,
+    true,
+    true
+  ],
+  "count": 5,
+  "cycleTime": 5,
+  "passed": true,
+  "errors": [],
+  "external": []
+}

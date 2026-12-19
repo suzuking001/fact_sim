@@ -4,37 +4,33 @@
 
 ## 操作
 
-- 左メニューの **3D → レイアウトを編集** で配置ツールを開きます。シミュレーション中は設備の選択とカメラ操作ができます。配置編集は停止中に使えます。
-- 編集中は左クリックで選択、左ドラッグで地面上を移動します。Move / Rotate / ScaleでBabylon Gizmoを切り替えます。数値入力ではXYZの位置・角度・倍率をまとめて適用できます。
-- 中ボタンを押してドラッグすると回転します。Shift＋中ボタン、または中＋右ボタンを押してドラッグするとパンします。ホイールでズームします。操作ガイドは左メニューの **3D → マウス操作** にあります。
-- 設備を選ぶと、その設備を支点に回転します。支点は画面上の位置を保ちます。空いている場所を左クリックすると選択を解除し、画面中央を支点に戻します。
-- WASDは地面に沿った移動、Shift＋WASDは高速移動です。
-- Q / E：選択物をY軸回転。Esc：ドラッグ・配置・経路点追加をキャンセル。
-- グリッドはオフ / 0.1 / 0.25 / 0.5 / 1 m、角度はスナップなし / 15 / 30 / 45 / 90°。
-- Ctrl / Cmd+D：関連付けを持たない設備コピー。Delete：3D設備または選択経路点だけを削除。Graph Nodeは残ります。
-- Ctrl / Cmd+Z、Ctrl / Cmd+Y（またはShift+Z）：3D配置のUndo / Redo。移動・回転・倍率・作成・削除・複製・モデル変更・Binding・Port・Routeを独立して履歴管理します。
-- Graphと3Dのキャンバスでは、**F** で選択中のノードや設備にフォーカスし、**H** で全体を表示します。キーの案内は画面下部に表示されます。
-- ラベルと接続の表示は左メニューで切り替えます。ノードに関連付けられた設備はグラフと選択を同期します。閲覧中はCtrl / Cmdクリックで追加選択できます。
+1. **Graph** でノードを追加して接続します。配置を確定する前に3Dへ切り替えると、追加はキャンセルされます。
+2. **3D** で設備をクリックするか、左メニューの **設備** から名前とノード番号で選びます。選択はGraphと同期します。
+3. **アニメーション** から **多関節ロボット**、**AGV**、**ワークのみ**、**なし** を選ぶと、表示にすぐ反映されます。搬送は選んだ設備の前工程から始まります。
+4. **設備を移動** を押して設備を左ドラッグします。回転ボタンで向きを変え、**位置と角度** で水平位置（X・Z）、高さ、角度を指定できます。**移動を終了** で通常のカメラ操作に戻ります。
+5. **表示設定** でラベルと接続線の表示を切り替えます。
 
-Equipment Libraryでカテゴリから設備やWall / Fence / Table / Columnを選び、**Place on ground → 地面をクリック**で配置します。半透明のプレビューがスナップ位置に追従します。配置物は`nodeId:null`の装飾で、Bind to nodeから既存Nodeに関連付けられます。同じNodeに複数の設備はBindingせず、再Binding時には以前の設備を装飾に戻します。Existing node → Create / select 3D objectは既存の関連設備を選択し、削除済みなら再作成します。
+シミュレーション中も設備の選択、カメラ操作、表示設定ができます。配置とアニメーションを変えるには停止します。配置とアニメーションの履歴はGraphの履歴と独立しています。ボタンまたはCtrl / Cmd＋Zで取り消し、Ctrl / Cmd＋YまたはCtrl / Cmd＋Shift＋Zでやり直せます。
+
+- 左ドラッグで平行移動、中ボタンドラッグで回転、ホイールでズームします。配置編集中の平行移動はShift＋中ボタンドラッグです。Escでドラッグを取り消せます。
+- 選択した設備を支点に回転・ズームします。空いている場所を左クリックすると選択が解除されます。
+- Graphと3Dのキャンバスでは **F** で選択対象にフォーカスし、**H** で全体を表示します。3DではWASDで地面に沿って移動し、Shift＋WASDで高速移動します。
 
 ## 標準アニメーション
 
-Machine / Equipment / Generic / Robot / Robot Cell / Welding / Inspection / Pressは、6関節のprimitiveロボットを既定表示します。旧Projectの空のanimationも移行します。Source / Sink / Bufferや建築物は対象外です。EDITのEquipment animationでMulti-joint robot / Noneを選べます。登録GLBが読み込まれた設備では、そのモデルを表示します。
+Machine / Equipment / Generic / Robot / Robot Cell / Welding / Inspection / Pressは6関節のロボットが既定です。旧プロジェクトの空のanimationも移行します。登録GLBが読み込まれた設備では、そのモデルを表示します。
 
-標準工程では、受け取ったWorkを1個ずつ処理します。Workは実際の処理進捗に同期してInput → 加工位置 → Outputへ移り、届く位置ではロボットのToolにAttachします。ロボットの状態はLOAD / PROCESS / UNLOADです。搬送中のWorkはAGVが保持し、受入設備のロボットはWorkが設備に入ってから動きます。停止中やIDLEでは動作をループしません。台座の表示灯は設備状態の共有パレットを使います。Recoveryの完了信号は3DのWorkとして表示しません。
+Processは前工程からの受け取り開始から後工程待ちまでです。Workは前工程の中心から経由点を通って設備中心に到着し、後工程が受け取れるまでその位置で待ちます。ロボットは取り込み、加工、払い出しの順で動き、届く範囲ではハンドがWorkを保持します。Recoveryは受け渡し成立後に始まり、空のハンドが前工程側へ戻ります。復帰の信号はWorkを生成しません。
 
-RouteのTransportはAGVが既定です。Workを搬送する間だけAGVを表示します。Workと同じ折れ線上を移動し、向きを経路に合わせ、WorkをloadAnchorにAttachします。車体は床面を走り、リフトがWorkの高さに追従します。AGV / Carrier / Conveyorとして配置した設備の処理時間は搬送進捗として表示します。Multi-joint robotを明示した設備と通常Equipmentでは、処理時間を設備内の加工に使います。旧Projectから配置を初めて生成するときは、Transport Routeなどの搬送ノードをAGVとして配置します。Coreで瞬時に移るWorkは受渡先に即時同期します。
+AGV / Carrier / ConveyorのProcessでは、経路の長さに沿ってWorkを運び、発車時に加速して到着時に減速します。搬送方法がAGVなら、車体は床面を移動し、荷台がWorkの高さに追従します。Recoveryでは同じ経路を空荷で戻ります。AGVとCarrierの停車位置は床面の色で表示します。
 
-TransportをWork onlyにすると、搬送中のWorkだけを表示します。設定は`objects.animation.type`（robot / none）と`routes.transport`（agv / direct）に保存し、明示したNone / Work onlyを保持します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。ResetではWorkのAttachと車両状態を整理します。
+**ワークのみ** では車両を表示せずにワークを搬送します。設備ごとの選択は`objects.animation.type`に保存します。旧形式のAGV等では`none`がロボットなしの搬送を表すため、その場合は従来の`routes.transport`を参照し、明示的な **なし** は`static`として保存します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。
 
-## PortとRoute
+## 受け渡しと経路
 
-Local portsには設備原点からのXYZを保存します。`input` / `output`は既定値、Logical Port ID（例：`input-1` / `output-1`）は特定ポートを上書きします。位置はLocal Scale → Rotation → World Positionの順に変換します。Rotationは度数、BabylonのYaw / Pitch / Rollに対応します。
+すべての入出力は上面から見て設備中心の1点に揃います。既存のファイルでは共通の受け渡し高さまたは出力ポートの高さを引き継ぎ、Y方向の倍率を適用します。保存済みのポート別の水平オフセットは適用しません。
 
-Physical routeからConnectionを選び、**Add point → 地面をクリック**で中間点を追加します。オレンジの点をドラッグするか、World positionのXYZで編集できます。Delete pointは選択点、Straightは中間点すべてを削除します。地面での追加・ドラッグは高さを保ち、高さは数値入力で調整します。
-
-経路端点は常に送出設備OUTと受入設備INです。中間点はworld座標で保存し、設備を動かしても中間点は動きません。Workは既存`WorkLinkAnimator.sample()`のEntity IDとLogical Connectionの進捗を使い、折れ線の長さに沿って移動します。描画補間も同じ折れ線上で行い、角を直線でショートカットしません。待機Workは関連設備の送出Portを使います。3D設備が削除されたNodeやBindingのないNodeのWorkは3Dから省略され、シミュレーションは従来どおり進みます。
+経路は送出設備の中心から受入設備の中心までです。中間点はワールド座標で保存され、設備を移動しても位置を保ちます。描画の合間に工程が切り替わった場合も、経由点と設備中心を通るよう補間します。
 
 ## 保存と互換性
 
@@ -63,7 +59,7 @@ Physical routeからConnectionを選び、**Add point → 地面をクリック*
 }
 ```
 
-旧Projectには各Nodeの初回だけGraph矩形中心から配置を生成します（100 graph pixels = 1 m、Graph Y → World Z）。旧`view3d` / `properties.view3d`のheight / rotation / scale / kind / modelも初回に移行します。それ以降の正本はFactoryLayout3Dで、Graph座標やサイズの編集は配置へ影響しません。削除された3D設備は`suppressedNodeIds`で自動再生成を防ぎます。Simulation ResetとGraphのUndo / Redoも現在の工場配置を保持します。
+旧Projectには各Nodeの初回だけGraph矩形中心から配置を生成します（100 graph pixels = 1 m、Graph Y → World Z）。旧`view3d` / `properties.view3d`のheight / rotation / scale / kind / modelも初回に移行します。それ以降の正本はFactoryLayout3Dで、Graph座標やサイズの編集は配置へ影響しません。Graphで削除したノードは3Dの一覧と画面からも消えます。旧プロジェクトの装飾や非表示設定は保持します。Simulation ResetとGraphのUndo / Redoも現在の工場配置を保持します。
 
 Model keyにはModelRegistryで登録したGLB / glTFを指定できます。未知のキー・読込失敗はprimitiveを維持します。モデルはm単位、設備原点・向きに合わせて用意します。GLB自体はProjectに同梱しません。File登録のモデルはページ再読込時に再登録が必要です。
 
@@ -81,11 +77,11 @@ App.factoryLayout3D.update('node:42', {model:'robot'});
 - VisualizationAdapter：Logical ID・状態・共有パレット・既存Work進捗を読みます。Graph座標はLogical Snapshotに含めません。
 - SpatialBinding：設備TransformとLocal Portからworld位置を求め、Logical進捗をPhysical Routeに関連付けます。
 - EquipmentAnimationController / RobotAnimator / AGVAnimator：モデル、関節、loadAnchor、WorkのAttach / Detachを管理します。NodeRenderer3Dは設備Transformと表示を担当します。
-- FactoryEditor3D / FactoryEditorUI / RouteEditor3D：入力、ライブラリ・数値フォーム、経路ハンドル。編集時にCoreへ変更を加えません。
+- FactoryEditor3D / FactoryEditorUI：設備選択、移動・回転、アニメーション設定。編集時にCoreへ変更を加えません。
 - Viewer3D：Scene / Camera / Node / Connection / Work / Label / Modelの責務を分離。描画snapshotは最大20回/秒。schemaVersion 2の`nodes`は設備、`logicalNodes`はLogical Node、`works`はworld `position`とLogical進捗です。
 
 Babylon.js 9.29.0はローカル固定配信し初回3D表示時に読みます。glTF loaderもモデル使用時だけ読みます。Graph表示・非表示タブ・FASTESTではrender loopを停止し、再開時に最新の状態へ同期します。Sceneは切替時に再利用します。dispose時に入力listener、observer、Gizmo、route handle、timer、mesh、material、engineを解放します。WebGPUはengineFactory、床画像はSceneManager.setGroundTextureが拡張点です。
 
 ## 検証
 
-変更したJSの`node --check`、`mcp/`で`npm run check`と`npm run build`後、`node scripts/test-view3d.mjs`と`node scripts/test-factory-world.mjs`を実行します。前者は既存ビュー・選択・GLB・モバイル・負荷停止・エラー回復、後者は独立座標・実マウス編集・カメラ・履歴・Binding・Transform・Port・Route・Work移動・保存・Reset・PLAY保護を実ブラウザで確認します。`node scripts/test-equipment-animation.mjs`は既定設定の移行、ロボットの関節・処理同期・Work追従、AGVの経路・向き・荷台追従、実Core同期、停止・FASTEST・Reset・保存を確認します。結果は`artifacts/view3d/`と`artifacts/factory3d/`、確認画像は`tmp/`です。Engine Test quickはdt / event / event-fast、全example、strict final parityで確認します。
+変更したJSの`node --check`、`mcp/`で`npm run check`と`npm run build`後、`node scripts/test-view3d.mjs`と`node scripts/test-factory-world.mjs`を実行します。前者は既存ビュー・選択・GLB・モバイル・負荷停止・エラー回復、後者は独立座標・実マウス編集・カメラ・履歴・回転・既存経路・Work移動・保存・Reset・PLAY保護を実ブラウザで確認します。`node scripts/test-equipment-animation.mjs`は既定設定の移行、ロボットの関節・処理同期・Work追従、AGVの経路・向き・荷台追従、実Core同期、停止・FASTEST・Reset・保存を確認します。結果は`artifacts/view3d/`と`artifacts/factory3d/`、確認画像は`tmp/`です。Engine Test quickはdt / event / event-fast、全example、strict final parityで確認します。

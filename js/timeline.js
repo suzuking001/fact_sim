@@ -98,6 +98,9 @@
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.width = rect.width;
       this.height = rect.height;
+      // Keep a usable time axis on narrow screens. Hit testing reads the same gutter.
+      this.leftGutter = Math.min(250, Math.max(172, Math.round(rect.width * 0.45)));
+      this.utilColWidth = this.leftGutter < 220 ? 62 : 74;
       this.draw();
     }
 
@@ -607,7 +610,7 @@
       const esc = (v)=>{
         if(v === null || typeof v === 'undefined') return '';
         const s = String(v);
-        if(/[,"\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+        if(/[,"\r\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
         return s;
       };
       const nodes = this._nodeList();
@@ -640,6 +643,7 @@
           ]);
         }
       }
+      if(rows.length === 1) return false;
       const csv = rows.map(r=>r.join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
@@ -649,6 +653,7 @@
       a.download = `timeline_${stamp}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      return true;
     }
 
     _setSelectedWorkId(id){
@@ -823,6 +828,19 @@
       });
     }
 
+    _boundedOffset(seconds, now){
+      const oldest = Math.max(0, now - this.historySec);
+      const latest = Math.max(0, now - this.windowSec);
+      return Math.max(oldest, Math.min(seconds, latest));
+    }
+
+    _panTo(seconds){
+      const next = this._boundedOffset(seconds, this._lastNow || this._nowSec());
+      if(next === this.offsetSec) return;
+      this.offsetSec = next;
+      this.setFollow(false);
+    }
+
     _installEvents(){
       const el = this.canvas;
       el.addEventListener('wheel', (e)=>{
@@ -838,13 +856,9 @@
           const nextWindow = Math.max(this.minWindowSec, Math.min(this.maxWindowSec, this.windowSec * zoomFactor));
           this.windowSec = nextWindow;
           const nextScale = chartW / this.windowSec;
-          this.offsetSec = anchorT - (x - this.leftGutter) / nextScale;
-          if(this.offsetSec < 0) this.offsetSec = 0;
-          this.setFollow(false);
+          this._panTo(anchorT - (x - this.leftGutter) / nextScale);
         }else if(e.shiftKey){
-          this.offsetSec += (e.deltaY / scale);
-          if(this.offsetSec < 0) this.offsetSec = 0;
-          this.setFollow(false);
+          this._panTo(this.offsetSec + (e.deltaY || e.deltaX) / scale);
         }else{
           this.scrollY += e.deltaY;
         }
@@ -912,9 +926,7 @@
         const dx = e.clientX - this._drag.x;
         const chartW = Math.max(1, this.width - this.leftGutter - 8);
         const scale = chartW / this.windowSec;
-        this.offsetSec = this._drag.offset - dx / scale;
-        if(this.offsetSec < 0) this.offsetSec = 0;
-        this.setFollow(false);
+        if(this._drag.moved) this._panTo(this._drag.offset - dx / scale);
         this.draw();
       };
       this._windowMouseUpHandler = (e)=>{
@@ -1066,6 +1078,8 @@
       const chartH = Math.max(1, this.height - this.topPadding - this.bottomPadding);
       if(this.follow){
         this.offsetSec = Math.max(0, now - this.windowSec);
+      }else{
+        this.offsetSec = this._boundedOffset(this.offsetSec, now);
       }
       const scale = chartW / this.windowSec;
 
@@ -1085,7 +1099,8 @@
       ctx.fillRect(0, 0, this.leftGutter, this.height);
 
       // vertical grid
-      const gridSec = niceStep(this.windowSec / 10);
+      const intervals = Math.max(1, Math.min(10, Math.floor(chartW / 40)));
+      const gridSec = niceStep(this.windowSec / intervals);
       const startSec = Math.floor(this.offsetSec / gridSec) * gridSec;
       ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
@@ -1097,6 +1112,7 @@
       ctx.textAlign = 'right';
       ctx.fillText(window.App?.i18n?.t('Utilization') || 'Utilization', this.leftGutter - 8, 10);
       ctx.textAlign = 'left';
+      let lastLabelRight = this.leftGutter - 6;
       for(let t = startSec; t <= this.offsetSec + this.windowSec + gridSec; t += gridSec){
         const x = this.leftGutter + (t - this.offsetSec) * scale;
         if(x < this.leftGutter || x > this.leftGutter + chartW) continue;
@@ -1104,11 +1120,20 @@
         ctx.moveTo(x, this.topPadding);
         ctx.lineTo(x, this.height);
         ctx.stroke();
-        const label = t.toFixed(gridSec < 1 ? 1 : 0);
-        ctx.fillText(label, x + 2, 12);
+        const label = t.toFixed(gridSec < 1 ? 1 : 0) + ' s';
+        const width = ctx.measureText(label).width;
+        const left = Math.max(this.leftGutter + 2, Math.min(x - width / 2, this.width - width - 2));
+        if(left >= lastLabelRight + 6){
+          ctx.fillText(label, left, 12);
+          lastLabelRight = left + width;
+        }
       }
 
-      // row data
+      // Partially visible rows and the drop marker must stay below the fixed axis.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, this.topPadding, this.width, Math.max(0, this.height - this.topPadding));
+      ctx.clip();
       for(let i=0;i<nodes.length;i++){
         const y = this.topPadding + i * rowStep - this.scrollY;
         if(y + this.rowHeight < this.topPadding || y > this.height) continue;
@@ -1159,6 +1184,16 @@
         ctx.fillStyle = isNodeSelected ? palette.labelSelectedText : palette.labelText;
         ctx.font = '12px sans-serif';
         ctx.textBaseline = 'middle';
+        const labelWidth = labelColW - 10;
+        const suffix = ' #' + nid;
+        if(label.endsWith(suffix) && ctx.measureText(label).width > labelWidth){
+          const end = '…' + suffix;
+          const nameWidth = Math.max(1, labelWidth - ctx.measureText(end).width);
+          ctx.fillText(end, 8 + nameWidth, y + this.rowHeight / 2);
+          ctx.beginPath();
+          ctx.rect(8, y, nameWidth, this.rowHeight);
+          ctx.clip();
+        }
         ctx.fillText(label, 8, y + this.rowHeight / 2);
         ctx.restore();
 
@@ -1229,6 +1264,8 @@
           ctx.stroke();
         }
       }
+
+      ctx.restore();
 
       // now line
       const xNow = this.leftGutter + (now - this.offsetSec) * scale;

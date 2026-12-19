@@ -11,7 +11,7 @@
       const B = root.BABYLON;
       for(const link of connections){
         const mesh = B.MeshBuilder.CreateLines('connection:' + link.id, { points:link.points.map(view3d.vector) }, this.scene);
-        mesh.color = B.Color3.FromHexString('#888e99'); mesh.intersectionThreshold = 0.15;
+        mesh.color = B.Color3.FromHexString('#888e99'); mesh.isPickable = false;
         mesh.metadata = { connectionId:link.id }; mesh.setEnabled(this.enabled);
         this.entries.set(link.id, mesh); this.mesh ||= mesh;
       }

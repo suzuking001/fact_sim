@@ -1,0 +1,73 @@
+Checking: one-time migration and independent graph / spatial coordinates
+Checking: Graph history and simulation Reset preserve spatial history
+Checking: VIEW is read-only; 3D mouse help and NX-style camera gestures
+Checking: camera rotation keeps the selected equipment fixed on screen
+Checking: left drag grid snapping and spatial undo / redo
+Checking: rotate / scale gizmos, keyboard rotation and model transform history
+Checking: library ghost placement, duplicate / delete and unique binding
+Checking: local port editing matches Babylon all-axis scaled transforms
+Checking: route points add, drag, edit, remove and undo independently
+Checking: live Work follows physical routes without cutting corners; PLAY locks editing
+Checking: save, page reload, load and simulation reset preserve the full layout
+Checking: FASTEST stops rendering and resumes authoritative positions
+Checking: browser console cleanliness
+{
+  "status": "FAIL",
+  "checks": [
+    {
+      "name": "one-time migration and independent graph / spatial coordinates",
+      "ok": true
+    },
+    {
+      "name": "Graph history and simulation Reset preserve spatial history",
+      "ok": true
+    },
+    {
+      "name": "VIEW is read-only; 3D mouse help and NX-style camera gestures",
+      "ok": true
+    },
+    {
+      "name": "camera rotation keeps the selected equipment fixed on screen",
+      "ok": true
+    },
+    {
+      "name": "left drag grid snapping and spatial undo / redo",
+      "ok": true
+    },
+    {
+      "name": "rotate / scale gizmos, keyboard rotation and model transform history",
+      "ok": true
+    },
+    {
+      "name": "library ghost placement, duplicate / delete and unique binding",
+      "ok": true
+    },
+    {
+      "name": "local port editing matches Babylon all-axis scaled transforms",
+      "ok": true
+    },
+    {
+      "name": "route points add, drag, edit, remove and undo independently",
+      "ok": true
+    },
+    {
+      "name": "live Work follows physical routes without cutting corners; PLAY locks editing",
+      "ok": true
+    },
+    {
+      "name": "save, page reload, load and simulation reset preserve the full layout",
+      "ok": true
+    },
+    {
+      "name": "FASTEST stops rendering and resumes authoritative positions",
+      "ok": true
+    },
+    {
+      "name": "browser console cleanliness",
+      "ok": false,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:313:104\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:14:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:313:9"
+    }
+  ],
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',\n+   '[.WebGL-0x321c04661800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)'\n+ ]\n- []\n\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:313:104\n    at check (file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:14:30)\n    at file:///home/hisa/Documents/github/fact_sim/tmp/auto-ux/clean/mcp/scripts/test-factory-world.mjs:313:9",
+  "report": "artifacts/factory3d/verification.json"
+}

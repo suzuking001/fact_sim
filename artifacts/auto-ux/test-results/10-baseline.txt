@@ -1,0 +1,20 @@
+{"cycle":"10","hint":"Clear or change \"no_match\" to see matching nodes.","summary":"0行 • filter: no_match • selected #6","restored":0,"elapsedMs":1719.253669,"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+0 !== 145
+
+    at file:///home/hisa/Documents/github/fact_sim/mcp/scripts/test-auto-ux-analysis.mjs:63:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 0,
+  expected: 145,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+exitCode=1

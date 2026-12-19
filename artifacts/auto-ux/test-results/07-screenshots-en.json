@@ -1,0 +1,24 @@
+{
+  "readyMs": 368,
+  "initialFocus": "sidebarDragRail",
+  "shortcut": true,
+  "actions": 1,
+  "elapsedToDownload": 184,
+  "nodes": 3,
+  "links": 2,
+  "same": true,
+  "shortcutTargets": [
+    "visualizationTab3D",
+    "view3dCanvas",
+    "visualizationTabGraph",
+    "graph"
+  ],
+  "ok": true,
+  "elapsedMs": 2098,
+  "errors": [],
+  "warnings": [
+    "[.WebGL-0x2fcc0439aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2fcc0439aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+  ],
+  "blocked": []
+}

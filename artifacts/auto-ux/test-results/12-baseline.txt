@@ -1,0 +1,20 @@
+{"cycle":"12","simTime":14000,"mobile":{"chartWidth":132,"clipped":1,"crowded":9,"ticks":["0","10","20","30","40","50","60","70","80","90","100"]},"elapsedMs":2011.0910969999998,"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+10 !== 0
+
+    at file:///home/hisa/Documents/github/fact_sim/mcp/scripts/test-auto-ux-analysis.mjs:121:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 10,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+exitCode=1

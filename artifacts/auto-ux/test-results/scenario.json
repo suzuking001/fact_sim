@@ -1,0 +1,121 @@
+{
+  "errors": [],
+  "blocked": [],
+  "warnings": [
+    "[.WebGL-0x2e1c0607a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2e1c0607a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2e1c0607a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x2e1c0607a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "buffer": "Buffer",
+  "mouseConnected": true,
+  "processSeconds": 8,
+  "buildMs": 817,
+  "nodeCount": 5,
+  "linkCount": 4,
+  "before": {
+    "time": 120000,
+    "mode": "event",
+    "count": 10,
+    "ranking": [
+      [
+        2,
+        "Machine #2",
+        88,
+        0.7333,
+        102.4
+      ],
+      [
+        5,
+        "AGV #5",
+        22,
+        0.1833,
+        26.5
+      ],
+      [
+        4,
+        "Buffer #4",
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "after": {
+    "time": 120000,
+    "mode": "event",
+    "count": 20,
+    "ranking": [
+      [
+        2,
+        "Machine #2",
+        60,
+        0.5,
+        87
+      ],
+      [
+        5,
+        "AGV #5",
+        40,
+        0.3333,
+        49
+      ],
+      [
+        4,
+        "Buffer #4",
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "agv": {
+    "vehicles": 1,
+    "time": 9000,
+    "position": {
+      "x": 10.27,
+      "y": 0,
+      "z": 4
+    }
+  },
+  "forkJoin": {
+    "time": 120000,
+    "mode": "event",
+    "count": 10,
+    "ranking": [
+      [
+        2,
+        "Machine #2",
+        88,
+        0.7333,
+        102.4
+      ],
+      [
+        5,
+        "AGV #5",
+        20,
+        0.1667,
+        24.5
+      ],
+      [
+        4,
+        "Buffer #4",
+        22,
+        0.1833,
+        22
+      ]
+    ],
+    "merged": 10
+  },
+  "large": {
+    "nodes": 145,
+    "links": 172,
+    "medianMs": 16.599999994039536,
+    "maxMs": 18.600000001490116
+  },
+  "dark": {
+    "sidebar": "rgb(255, 255, 255)",
+    "text": "rgb(32, 33, 36)"
+  },
+  "pass": true
+}

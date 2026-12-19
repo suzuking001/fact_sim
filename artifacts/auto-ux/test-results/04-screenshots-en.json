@@ -1,0 +1,34 @@
+{
+  "readyMs": 467,
+  "rows": [
+    {
+      "width": 1366,
+      "lines": 1,
+      "overflow": false,
+      "button": 663
+    },
+    {
+      "width": 1280,
+      "lines": 1,
+      "overflow": false,
+      "button": 676
+    },
+    {
+      "width": 1024,
+      "lines": 1,
+      "overflow": false,
+      "button": 687
+    },
+    {
+      "width": 390,
+      "lines": 1,
+      "overflow": false,
+      "button": 670
+    }
+  ],
+  "ok": true,
+  "elapsedMs": 2245,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

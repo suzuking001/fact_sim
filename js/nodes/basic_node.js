@@ -140,12 +140,52 @@
   }
   function assertFormat(data){
     if(data?.__factSimFormat!==2 || !Array.isArray(data.nodes))throw new Error('Unsupported file format. Open a Flow v2 file. The current graph has not been changed.');
-    for(const node of data.nodes)if(node.type==='factory/basic' && (node.properties?.basicNodeVersion!==3 || node.properties?.flow?.version!==2))throw new Error('Unsupported node format. All equipment must use Flow v2.');
+    // Validate storage structure before the live graph is cleared. Incomplete
+    // (but editable) process logic is still allowed until the start check.
+    const record=value=>value && typeof value==='object' && !Array.isArray(value);
+    const records=value=>Array.isArray(value) && value.every(record);
+    const invalid=()=>{ throw new Error('Invalid equipment or connection data. Check the saved model and try again.'); };
+    const nodes=new Map();
+    if(!records(data.groups ?? [])) invalid();
+    for(const node of data.nodes){
+      if(!record(node) || node.id==null || nodes.has(String(node.id)) || !node.type) invalid();
+      nodes.set(String(node.id),node);
+      if(node.type!=='factory/basic') continue;
+      const flow=node.properties?.flow;
+      if(node.properties?.basicNodeVersion!==3 || flow?.version!==2)throw new Error('Unsupported node format. All equipment must use Flow v2.');
+      if(!records(node.inputs ?? []) || !records(node.outputs ?? []) || !records(flow.nodes) || !records(flow.links)) invalid();
+      for(const step of flow.nodes){
+        if(!step.kind || !step.id || !record(step.config) || !records(step.inputs) || !records(step.outputs)) invalid();
+      }
+      if(flow.links.some(link=>link.from==null || link.to==null || link.input==null || link.output==null)) invalid();
+    }
+    if(data.links!=null){
+      if(typeof data.links!=='object') invalid();
+      const linkIds=new Set();
+      const validSlot=(node,side,slot)=>node && Number.isInteger(slot) && slot>=0 &&
+        (node[side]==null || slot<node[side].length);
+      for(const [key,link] of Object.entries(data.links)){
+        if(!Array.isArray(link) && !record(link)) invalid();
+        const [id,from,outSlot,to,inSlot]=Array.isArray(link) ? link :
+          [link.id ?? key,link.origin_id,link.origin_slot,link.target_id,link.target_slot];
+        if(id==null || linkIds.has(String(id)) || !validSlot(nodes.get(String(from)),'outputs',outSlot) ||
+           !validSlot(nodes.get(String(to)),'inputs',inSlot)) invalid();
+        linkIds.add(String(id));
+      }
+    }
     return data;
   }
   App.ensureBasicNodePortIds=ensurePorts;App.syncBasicNodePortsFromFlow=syncPortsFromFlow;App.syncBasicNodePortsForGraph=syncGraphPorts;App.applyBasicTemplate=(node,kind)=>node.applyTemplate(kind);App.basicNodeBehavior=node=>node?.properties?.role || 'equipment';
   App.assertFlowFileFormat=assertFormat;
-  App.prepareSerializedGraphForSave=data=>({data:{...model.clone(data),__factSimFormat:2}});
+  App.prepareSerializedGraphForSave=data=>{
+    const saved=model.clone(data);
+    // Use the same port metadata on the first save as after a Flow v2 reload.
+    for(const node of saved.nodes || []){
+      if(node.type!=='factory/basic')continue;
+      for(const port of [...(node.inputs || []),...(node.outputs || [])])port.flowManaged ??= true;
+    }
+    return {data:{...saved,__factSimFormat:2}};
+  };
   root.BasicNode=BasicNode;
   const remove=root.LGraph.prototype.remove;root.LGraph.prototype.remove=function(node){if(App.FlowRuntime.isActive(node))throw new Error('Reset before deleting equipment with an active Flow.');return remove.call(this,node);};
 })(typeof window==='undefined' ? globalThis : window);

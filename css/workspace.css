@@ -318,6 +318,11 @@ body.mobile-ui.sidebar-hidden.timeline-hidden #stateLegend{ bottom:calc(var(--wo
   gap:6px;
   text-align:start;
 }
+#shortcutPanel .shortcut-row { grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+#shortcutPanel .shortcut-spacer,
+#shortcutPanel .shortcut-row:has(.shortcut-key + button) .shortcut-action { display:none; }
+#shortcutPanel .shortcut-row:has(.shortcut-select) .shortcut-action { grid-column:1/-1; }
+#shortcutPanel .shortcut-key { max-width:138px; }
 #appRoot #sidebar .shortcut-action{ font-size:14px; }
 #appRoot #sidebar .shortcut-key{ font-size:12px; }
 body.sim-running #appRoot #addSyncroGroupPanel{

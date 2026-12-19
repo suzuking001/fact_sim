@@ -202,12 +202,20 @@
     window.initGraph();
 
     const nodes = Array.isArray(App.graph && App.graph._nodes) ? App.graph._nodes : [];
+    const source = nodes.find(node=>node?.properties?.role === 'source');
     const equipment = nodes.find((node)=> node && node.type === 'factory/basic' && node.properties.role === 'equipment');
     const sink = LiteGraph.createNode('factory/basic');
     if(sink){
       App.applyBasicTemplate?.(sink, 'sink');
     }
-    if(!equipment || !sink) throw new Error('Starter graph nodes could not be created');
+    if(!source || !equipment || !sink) throw new Error('Starter graph nodes could not be created');
+    // New graphs start with an empty registry. Give this starter line a
+    // normal editable recipe before capturing its reset and undo snapshots.
+    if(!source.properties.source.entries.length){
+      const types = App.entityModelForGraph(App.graph);
+      const work = types.list()[0] || types.upsert({ name:'Work' });
+      source.properties.source.entries.push({ typeId:work.typeId, count:1 });
+    }
     sink.pos = [660, 180];
     if(typeof window.enforceNodeOverlayMinSize === 'function'){
       try{ window.enforceNodeOverlayMinSize(sink); }catch(_e){}
@@ -245,6 +253,7 @@
   function openNewGraph(){
     createStarterGraph();
     revealApp({ fit:true });
+    App.focusSidebarPanel?.('addNodePanel');
     focusEditorChrome();
   }
 
@@ -354,7 +363,7 @@
   });
 
   window.addEventListener('factsim:file-load-failed', (event)=>{
-    if(!pendingFileOpen && !opening) return;
+    if(!pendingFileOpen || body.classList.contains('landing-hidden')) return;
     const message = event && event.detail && event.detail.message;
     handleActionError(new Error(message || 'The JSON file could not be loaded.'));
   });

@@ -1,0 +1,26 @@
+{
+  "readyMs": 356,
+  "empty": [
+    true,
+    true
+  ],
+  "undoToast": 1,
+  "added": [
+    false,
+    true
+  ],
+  "undone": [
+    true,
+    false
+  ],
+  "count": 3,
+  "redone": [
+    false,
+    true
+  ],
+  "ok": true,
+  "elapsedMs": 2375,
+  "errors": [],
+  "warnings": [],
+  "blocked": []
+}

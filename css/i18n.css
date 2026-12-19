@@ -3,6 +3,15 @@
 .sidebarLanguagePicker { display:flex; justify-content:flex-end; padding:6px 0 0; }
 #appRoot #sidebarHeader { flex-direction:column; align-items:stretch; gap:4px; }
 #appRoot #sidebarHeader .sidebarLanguagePicker { width:100%; flex-shrink:0; margin:0; }
-html[lang="ja"] .landingHero h1 { font-size:clamp(36px,4.3vw,66px); line-height:1.2; }
+.landingHeroMain { container-type:inline-size; }
+@media (max-width:600px) {
+  html[lang="en"] #landingTitle { font-size:clamp(26px,10cqi,44px); line-height:1.08; }
+}
+html[lang="ja"] #landingTitle {
+  font-size:clamp(26px,3vw,48px);
+  font-size:clamp(26px,8cqi,48px);
+  line-height:1.18;
+  text-wrap:balance;
+}
 html[lang="ja"] .landingChoiceCopy small { white-space:normal; }
 @media (max-width:600px) { .landingNav { flex-wrap:wrap; } .languagePicker { gap:4px; } }

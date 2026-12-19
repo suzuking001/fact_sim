@@ -205,10 +205,6 @@ function _applyGraphData(data, options){
   const viewState = data.__factSimView || null;
   const hasSavedGraphView = _hasGraphViewState(viewState);
   const opts = options || {};
-  if(typeof window.stopSimulation === 'function'){
-    try{ window.stopSimulation(); }catch(_e){}
-  }
-  _clearRuntimeVisualState(App.graph);
   const expectedRevision = Number(opts.expectedRevision);
   if(isFinite(expectedRevision)){
     const currentRevision = (typeof App.getGraphLoadRevision === 'function')
@@ -218,6 +214,10 @@ function _applyGraphData(data, options){
       return false;
     }
   }
+  if(typeof window.stopSimulation === 'function'){
+    try{ window.stopSimulation(); }catch(_e){}
+  }
+  _clearRuntimeVisualState(App.graph);
   const source = String(opts.source || '').toLowerCase();
   if(source === 'share'){
     const scriptedNodes = _findScriptedNodes(data);
@@ -850,14 +850,32 @@ App.loadSharedGraphFromUrl = async function(){
 
 const btnSave = document.getElementById('btnSave');
 if(btnSave){
+  btnSave.setAttribute('aria-keyshortcuts', 'Control+S Meta+S');
+  const shortcut = document.createElement('kbd');
+  shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ S' : 'Ctrl + S';
+  shortcut.style.marginInlineStart = 'auto';
+  btnSave.append(shortcut);
+  window.addEventListener('keydown', event => {
+    if(event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey ||
+       !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    if(!document.body.classList.contains('landing-hidden') ||
+       !event.target.matches?.('body, #graph, #view3dCanvas, #btnSave, #sidebarDragRail, #workspaceTabs [role=tab]')) return;
+    event.preventDefault();
+    if(!event.repeat) btnSave.click();
+  });
   btnSave.onclick = ()=>{
+    if(App.placement?.active){
+      App.showToast('Place the node or press Esc before saving.');
+      return;
+    }
     const blob = new Blob([JSON.stringify(App.serializeGraphDataForSave(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'graph.json';
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    App.showToast('JSON download started');
   };
 }
 
@@ -908,26 +926,26 @@ if(fileInput){
   fileInput.addEventListener('change', e => {
     const f = e.target.files[0];
     if(!f) return;
+    // Reserve the request before IO. An earlier read must not replace a
+    // newer file or sample, even if the earlier read finishes last.
+    const loadRevision = App.bumpGraphLoadRevision();
+    const current = () => App.getGraphLoadRevision() === loadRevision;
     const r = new FileReader();
+    const failed = message => {
+      if(!current()) return;
+      alert('Failed to load JSON\n' + message);
+      window.dispatchEvent(new CustomEvent('factsim:file-load-failed', { detail:{ message } }));
+    };
+    r.onerror = () => failed('Check the file location and try again.');
     r.onload = () => {
+      if(!current()) return;
       try{
-        const parsed = JSON.parse(r.result);
-        const loadRevision = (typeof App.bumpGraphLoadRevision === 'function')
-          ? App.bumpGraphLoadRevision()
-          : ((App._graphLoadRevision = (Number(App._graphLoadRevision) || 0) + 1));
-        _applyGraphData(parsed, { source: 'file', expectedRevision: loadRevision });
+        _applyGraphData(JSON.parse(r.result), { source:'file', expectedRevision:loadRevision });
       }catch(err){
-        alert('Failed to load JSON');
-        console.error(err);
-        try{
-          window.dispatchEvent(new CustomEvent('factsim:file-load-failed', {
-            detail: { message: (err && err.message) ? err.message : 'Failed to load JSON' }
-          }));
-        }catch(_e){}
-      }finally{
-        e.target.value = '';
+        failed(err instanceof SyntaxError ? 'Check that the file contains valid JSON.' : err.message);
       }
     };
+    e.target.value = '';
     r.readAsText(f);
   });
 }

@@ -30,29 +30,46 @@
             currentProgress:work.progress, previousProgress:work.progress, currentOperationProgress:work.operationProgress,
             previousOperationProgress:work.operationProgress, route:null }; this.entries.set(work.id, entry);
         }else{
-          // Smooth only on the same active route. Reset, holding, and route changes
-          // snap to the authoritative position, never inventing simulation time.
-          const smooth = state.running && !work.stationary && !entry.work.stationary &&
+          const advancing = state.running && state.time >= this.lastTime;
+          const smooth = advancing && !work.stationary && !entry.work.stationary &&
             work.connectionId === entry.work.connectionId && work.routeSignature === entry.work.routeSignature && work.progress >= entry.work.progress;
-          const smoothOperation = state.running && work.processing && entry.work.processing && work.nodeId === entry.work.nodeId &&
+          const smoothOperation = advancing && work.processing && entry.work.processing && work.nodeId === entry.work.nodeId &&
             work.operationId === entry.work.operationId && work.operationProgress >= entry.work.operationProgress && work.routeSignature === entry.work.routeSignature;
-          entry.previous = smooth || smoothOperation ? entry.displayPosition.clone() : position.clone();
-          entry.previousProgress = smooth ? entry.currentProgress : work.progress;
-          entry.previousOperationProgress = smoothOperation ? entry.currentOperationProgress : work.operationProgress;
-          entry.route = smooth ? routes.get(String(work.connectionId)) : null;
+          const departing = advancing && !work.stationary && entry.work.nodeId === work.from && entry.work.nodeId !== work.nodeId;
+          const arriving = advancing && work.stationary && !entry.work.stationary && work.nodeId === entry.work.nodeId;
+          // A process boundary can fall between two samples. Finish the old leg
+          // through its waypoints before advancing on the next one.
+          entry.handoff = null;
+          if((departing || arriving) && entry.route && !entry.processingObject){
+            entry.handoff = { points:entry.route, progress:entry.currentProgress, connectionId:entry.work.connectionId };
+          }
+          entry.previous = smooth || smoothOperation || arriving || departing ? entry.displayPosition.clone() : position.clone();
+          entry.previousProgress = departing ? 0 : smooth ? entry.currentProgress : work.progress;
+          entry.previousOperationProgress = departing ? 0 : smoothOperation ? entry.currentOperationProgress : work.operationProgress;
           entry.target = position; entry.work = work;
-          if(!smooth && !smoothOperation) entry.displayPosition.copyFrom(position);
+          if(!smooth && !smoothOperation && !departing && !arriving) entry.displayPosition.copyFrom(position);
         }
+        entry.route = work.stationary ? null : routes.get(String(work.connectionId));
         const object = objects.get(String(work.nodeId));
         entry.processingObject = work.processing && object?.animation.type === 'robot' ? object : null;
       }
+      this.lastTime = state.time;
     }
     render(now){
       const progress = Math.max(0, Math.min(1, (now - this.sampleAt) / this.interval));
+      this.frameProgress = progress;
       for(const entry of this.entries.values()){
-        entry.currentProgress = entry.previousProgress + (entry.work.progress - entry.previousProgress) * progress;
-        entry.currentOperationProgress = entry.previousOperationProgress + (entry.work.operationProgress - entry.previousOperationProgress) * progress;
-        if(entry.processingObject) entry.displayPosition.copyFrom(view3d.vector(view3d.robotWorkTarget(entry.processingObject,{ ...entry.work, operationProgress:entry.currentOperationProgress }).position));
+        const split = entry.handoff ? (entry.work.stationary ? 1 : 0.5) : 0;
+        const amount = split === 1 ? 1 : Math.max(0,(progress - split) / (1 - split));
+        entry.currentProgress = entry.previousProgress + (entry.work.progress - entry.previousProgress) * amount;
+        entry.currentOperationProgress = entry.previousOperationProgress + (entry.work.operationProgress - entry.previousOperationProgress) * amount;
+        entry.displayConnectionId = entry.work.connectionId;
+        entry.displayProgress = entry.currentProgress;
+        if(progress < split){
+          entry.displayConnectionId = entry.handoff.connectionId;
+          entry.displayProgress = entry.handoff.progress + (1 - entry.handoff.progress) * progress / split;
+          entry.displayPosition.copyFrom(view3d.vector(view3d.pointOnRoute(entry.handoff.points, entry.displayProgress)));
+        }else if(entry.processingObject) entry.displayPosition.copyFrom(view3d.vector(view3d.robotWorkTarget(entry.processingObject,{ ...entry.work, operationProgress:entry.currentOperationProgress },entry.route).position));
         else if(entry.route) entry.displayPosition.copyFrom(view3d.vector(view3d.pointOnRoute(entry.route, entry.currentProgress)));
         else root.BABYLON.Vector3.LerpToRef(entry.previous, entry.target, progress, entry.displayPosition);
         this.setWorldPosition(entry);

@@ -1,0 +1,2 @@
+{"cycle":"13","simTime":14000,"short":{"offset":0,"follow":true},"back":{"offset":586.0458221024259,"follow":false},"elapsedMs":1342.575895,"errors":[]}
+exitCode=0

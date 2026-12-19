@@ -1,0 +1,374 @@
+{
+  "start": "2026-12-18T21:31:48+09:00",
+  "updated": "2026-12-19T10:52:09.733656+00:00",
+  "cycles": [
+    {
+      "id": "01",
+      "title": "01 破損ファイルで編集中のモデルが崩れる",
+      "record": "cycles/01.md"
+    },
+    {
+      "id": "02",
+      "title": "02 後から選んだモデルが古い読込で上書きされる",
+      "record": "cycles/02.md"
+    },
+    {
+      "id": "03",
+      "title": "03 新規モデルのSourceが左メニューに隠れる",
+      "record": "cycles/03.md"
+    },
+    {
+      "id": "04",
+      "title": "04 初期画面で日本語見出しの語尾が孤立",
+      "record": "cycles/04.md"
+    },
+    {
+      "id": "05",
+      "title": "05 新規作成後にサンプルが開いたまま",
+      "record": "cycles/05.md"
+    },
+    {
+      "id": "06",
+      "title": "06 履歴が空でも取り消し成功と表示",
+      "record": "cycles/06.md"
+    },
+    {
+      "id": "07",
+      "title": "07 保存機能が見つけにくい",
+      "record": "cycles/07.md"
+    },
+    {
+      "id": "08",
+      "title": "08 サンプルライン2の埋め込み版の表示指定が古い",
+      "record": "cycles/08.md"
+    },
+    {
+      "id": "09",
+      "title": "09 ノード一覧で #番号 をIDに完全一致させる",
+      "record": "cycles/09.md"
+    },
+    {
+      "id": "10",
+      "title": "10 ノード一覧の検索をEscまたはボタンで解除できるようにする",
+      "record": "cycles/10.md"
+    },
+    {
+      "id": "11",
+      "title": "11 タイムチャートの行描画を固定見出しの下に制限する",
+      "record": "cycles/11.md"
+    },
+    {
+      "id": "12",
+      "title": "12 幅に合わせてタイムチャート目盛と列幅を調整し設備番号を残す",
+      "record": "cycles/12.md"
+    },
+    {
+      "id": "13",
+      "title": "13 タイムチャートの横移動を保持中の履歴に収める",
+      "record": "cycles/13.md"
+    },
+    {
+      "id": "14",
+      "title": "14 タイムチャートCSVの空出力を防ぎ改行を含む設備名を保持する",
+      "record": "cycles/14.md"
+    },
+    {
+      "id": "15",
+      "title": "15 IME変換確定によるチャットの誤送信を防ぐ",
+      "record": "cycles/15.md"
+    },
+    {
+      "id": "16",
+      "title": "16 接続設定変更後の旧モデルへの誤送信を防ぐ",
+      "record": "cycles/16.md"
+    },
+    {
+      "id": "17",
+      "title": "17 送信を止めた設定エラーの項目へ移動する",
+      "record": "cycles/17.md"
+    },
+    {
+      "id": "18",
+      "title": "18 応答失敗を接続済み表示で上書きしない",
+      "record": "cycles/18.md"
+    },
+    {
+      "id": "19",
+      "title": "19 ツール結果を要約し生データを展開可能にする",
+      "record": "cycles/19.md"
+    },
+    {
+      "id": "20",
+      "title": "20 消去後に遅れて届いたAI応答の復活を防ぐ",
+      "record": "cycles/20.md"
+    }
+  ],
+  "limit": 20,
+  "recorded": 20,
+  "sourceCommit": "eda795c",
+  "branch": "auto-ux/20261218-night",
+  "sessions": [
+    "2026-12-18 JST",
+    "2026-12-19 JST resumed on user instruction"
+  ],
+  "evaluation": {
+    "passed": 299,
+    "attempted": 305,
+    "failed": 6,
+    "passPercentage": 98.03,
+    "notReached": [
+      "test-view3d.mjs retry after Babylon load failure"
+    ],
+    "suites": {
+      "workspace": {
+        "passed": 20,
+        "attempted": 20,
+        "failed": 0,
+        "evidence": "workspace-final.json"
+      },
+      "analysis": {
+        "passed": 6,
+        "attempted": 6,
+        "failed": 0,
+        "evidence": "analysis-final.txt"
+      },
+      "ai local": {
+        "passed": 6,
+        "attempted": 6,
+        "failed": 0,
+        "evidence": "15–20-screenshots.json"
+      },
+      "ai existing Chromium": {
+        "passed": 81,
+        "attempted": 81,
+        "failed": 0,
+        "evidence": "ai-existing.txt"
+      },
+      "i18n": {
+        "passed": 12,
+        "attempted": 12,
+        "failed": 0,
+        "evidence": "final-i18n.mjs.txt"
+      },
+      "flow-v2-fanout": {
+        "passed": 9,
+        "attempted": 9,
+        "failed": 0,
+        "evidence": "final-flow-v2-fanout.cjs.txt"
+      },
+      "flow-v2-runtime": {
+        "passed": 26,
+        "attempted": 26,
+        "failed": 0,
+        "evidence": "final-flow-v2-runtime.cjs.txt"
+      },
+      "flow-v2-samples": {
+        "passed": 8,
+        "attempted": 8,
+        "failed": 0,
+        "evidence": "final-flow-v2-samples.cjs.txt"
+      },
+      "flow-v2-status": {
+        "passed": 6,
+        "attempted": 6,
+        "failed": 0,
+        "evidence": "final-flow-v2-status.cjs.txt"
+      },
+      "flow-v2-wiring": {
+        "passed": 26,
+        "attempted": 26,
+        "failed": 0,
+        "evidence": "final-flow-v2-wiring.cjs.txt"
+      },
+      "join": {
+        "passed": 10,
+        "attempted": 13,
+        "failed": 3,
+        "evidence": "08b-check4.txt"
+      },
+      "engine quick": {
+        "passed": 48,
+        "attempted": 48,
+        "failed": 0,
+        "evidence": "engine-quick.json"
+      },
+      "view3d": {
+        "passed": 16,
+        "attempted": 17,
+        "failed": 1,
+        "evidence": "final-view3d.mjs.txt"
+      },
+      "factory-world": {
+        "passed": 14,
+        "attempted": 15,
+        "failed": 1,
+        "evidence": "final-factory-world.mjs.txt"
+      },
+      "equipment-animation": {
+        "passed": 11,
+        "attempted": 12,
+        "failed": 1,
+        "evidence": "final-equipment-animation.mjs.txt"
+      }
+    },
+    "method": "最終検証の各スイート内の実行済みケースを1件として集計。再試行、改善前の検証、構文検査、比較シナリオを除外。"
+  },
+  "browserComparison": {
+    "baseline": {
+      "addClicks": 3,
+      "addMs": 173.38514399999985,
+      "saveActions": 2,
+      "saveMs": 76.62219200000072,
+      "drawMs": 16.600000001490116,
+      "errors": 0
+    },
+    "current": {
+      "addClicks": 2,
+      "addMs": 124.02067800000077,
+      "saveActions": 1,
+      "saveMs": 8.076226000001043,
+      "drawMs": 16.600000001490116,
+      "errors": 0
+    }
+  },
+  "workflow": {
+    "errors": [],
+    "blocked": [],
+    "buffer": "Buffer",
+    "mouseConnected": true,
+    "processSeconds": 8,
+    "buildMs": 817,
+    "nodeCount": 5,
+    "linkCount": 4,
+    "before": {
+      "time": 120000,
+      "mode": "event",
+      "count": 10,
+      "ranking": [
+        [
+          2,
+          "Machine #2",
+          88,
+          0.7333,
+          102.4
+        ],
+        [
+          5,
+          "AGV #5",
+          22,
+          0.1833,
+          26.5
+        ],
+        [
+          4,
+          "Buffer #4",
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "after": {
+      "time": 120000,
+      "mode": "event",
+      "count": 20,
+      "ranking": [
+        [
+          2,
+          "Machine #2",
+          60,
+          0.5,
+          87
+        ],
+        [
+          5,
+          "AGV #5",
+          40,
+          0.3333,
+          49
+        ],
+        [
+          4,
+          "Buffer #4",
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "agv": {
+      "vehicles": 1,
+      "time": 9000,
+      "position": {
+        "x": 10.27,
+        "y": 0,
+        "z": 4
+      }
+    },
+    "forkJoin": {
+      "time": 120000,
+      "mode": "event",
+      "count": 10,
+      "ranking": [
+        [
+          2,
+          "Machine #2",
+          88,
+          0.7333,
+          102.4
+        ],
+        [
+          5,
+          "AGV #5",
+          20,
+          0.1667,
+          24.5
+        ],
+        [
+          4,
+          "Buffer #4",
+          22,
+          0.1833,
+          22
+        ]
+      ],
+      "merged": 10
+    },
+    "large": {
+      "nodes": 145,
+      "links": 172,
+      "medianMs": 16.599999994039536,
+      "maxMs": 18.600000001490116
+    },
+    "dark": {
+      "sidebar": "rgb(255, 255, 255)",
+      "text": "rgb(32, 33, 36)"
+    },
+    "pass": true
+  },
+  "engineQuick": {
+    "passed": 48,
+    "warned": 0,
+    "failed": 0,
+    "passedCases": 48,
+    "warnedCases": 0,
+    "failedCases": 0,
+    "caseCount": 48,
+    "failureCount": 0,
+    "warningCount": 0,
+    "engineCount": 3,
+    "suite": "quick",
+    "seedCount": 2,
+    "exampleCount": 8,
+    "includesCurrentGraph": false,
+    "stoppedEarly": false,
+    "reruns": 0,
+    "stopOnFirstFailure": false
+  },
+  "syntaxChecks": 21,
+  "limits": [
+    "AI推論はローカル固定応答。",
+    "ChromiumのReadPixels警告により3件失敗。",
+    "同一設備へのFork分岐を使うJoinの3件は作業前と同じ失敗。"
+  ]
+}

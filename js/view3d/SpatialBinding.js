@@ -13,12 +13,27 @@
     a = x * Math.cos(angle.y) + z * Math.sin(angle.y); b = -x * Math.sin(angle.y) + z * Math.cos(angle.y); x = a; z = b;
     return { x:x + object.position.x, y:y + object.position.y, z:z + object.position.z };
   };
-  world.portPosition = (object, direction, portId, slot = 0) => {
-    const port = object.ports[portId] || object.ports[direction]?.[portId] || object.ports[direction]?.[slot] || object.ports[direction];
-    return world.transformLocalPoint(port, object);
+  // Old projects may have a different offset for every port. All routes now
+  // share the equipment origin in plan view and a single transfer height.
+  world.transferHeight = object => object.transferHeight ?? object.ports?.output?.y ?? object.ports?.input?.y ?? object.dimensions.y + 0.22;
+  world.portPosition = object => ({
+    x:object.position.x, z:object.position.z, y:object.position.y + world.transferHeight(object) * object.scale.y
+  });
+  world.isLegacyCarrier = object => ['agv','carrier','conveyor'].includes(object.equipmentType);
+  world.isCarrier = object => ['agv','direct'].includes(object.animation.type) ||
+    (object.animation.type === 'none' && world.isLegacyCarrier(object));
+  world.animationChoice = (object, inbound) => {
+    if(world.isCarrier(object)) return inbound?.transport || (object.animation.type === 'direct' ? 'direct' : 'agv');
+    return object.animation.type === 'robot' ? 'robot' : 'none';
+  };
+  world.easeMotion = progress => {
+    const p = Math.max(0, Math.min(1, Number(progress) || 0));
+    return p * p * (3 - 2 * p);
   };
   world.pointOnRoute = (points, progress) => {
     if(!points?.length) return null;
+    if(progress <= 0) return { ...points[0] };
+    if(progress >= 1) return { ...points.at(-1) };
     const lengths = points.slice(1).map((point, index) => Math.hypot(point.x - points[index].x, point.y - points[index].y, point.z - points[index].z));
     let remaining = lengths.reduce((sum, length) => sum + length, 0) * Math.max(0, Math.min(1, Number(progress) || 0));
     for(let index = 0; index < lengths.length; index++){
@@ -36,33 +51,52 @@
     bind(logical){
       const layout = this.store.ensure();
       const byNode = new Map(logical.nodes.map(node => [String(node.id), node]));
-      const objects = layout.objects.map(object => ({ ...JSON.parse(JSON.stringify(object)),
+      const objects = layout.objects.filter(object => object.nodeId == null || byNode.has(String(object.nodeId))).map(object => ({ ...JSON.parse(JSON.stringify(object)),
         state:byNode.get(String(object.nodeId))?.state || 'UNBOUND', color:byNode.get(String(object.nodeId))?.color || '#b8bec8',
-        name:object.name || byNode.get(String(object.nodeId))?.name || object.id, kind:object.equipmentType }));
+        name:byNode.get(String(object.nodeId))?.name || object.name || object.id, kind:object.equipmentType }));
       const bindings = new Map(objects.filter(object => object.nodeId !== null).map(object => [String(object.nodeId), object]));
+      const routeByConnection = new Map();
+      for(const route of layout.routes){
+        const id = String(route.connectionId);
+        if(!routeByConnection.has(id)) routeByConnection.set(id, route);
+      }
       const connections = logical.connections.flatMap(link => {
         const from = bindings.get(String(link.from)), to = bindings.get(String(link.to)); if(!from || !to) return [];
-        const route = layout.routes.find(route => String(route.connectionId) === String(link.id));
-        return [{ ...link, transport:route?.transport || 'agv', floorFrom:from.position.y, floorTo:to.position.y,
-          points:[world.portPosition(from, 'output', link.fromPortId, link.fromSlot),
-          ...(route?.points || []), world.portPosition(to, 'input', link.toPortId, link.toSlot)] }];
+        const route = routeByConnection.get(String(link.id));
+        const transport = ['agv','direct'].includes(to.animation.type) ? to.animation.type : route?.transport || 'agv';
+        if(world.isCarrier(to) && transport === 'agv') from.vehiclePickup = true;
+        return [{ ...link, transport, floorFrom:from.position.y, floorTo:to.position.y,
+          points:[world.portPosition(from), ...(route?.points || []), world.portPosition(to)] }];
       });
       const routes = new Map(connections.map(link => [String(link.id), link]));
+      const inbound = new Map();
+      for(const route of connections){
+        const key = String(route.to);
+        if(!inbound.has(key)) inbound.set(key, route);
+      }
+      const recoveries = (logical.recoveries || []).flatMap(recovery => {
+        const key = String(recovery.nodeId);
+        if(!bindings.has(key)) return [];
+        const connection = recovery.connectionId == null ? inbound.get(key) : routes.get(String(recovery.connectionId));
+        return [{ ...recovery, connectionId:connection?.id ?? null }];
+      });
       const works = logical.works.flatMap(work => {
         if(work.signal) return [];
         const object = bindings.get(String(work.nodeId)), route = routes.get(String(work.connectionId));
-        // Timed work at a carrier/conveyor describes a transport mission;
-        // an explicit robot animation keeps the operation at the equipment.
-        const transport = ['agv','carrier','conveyor'].includes(object?.equipmentType) && object.animation.type !== 'robot';
-        const processing = work.processing && !transport;
-        const stationary = work.stationary || processing;
-        const robotWork = processing && object?.animation.type === 'robot';
-        const position = robotWork ? world.robotWorkTarget(object, work).position :
-          stationary ? object && world.portPosition(object, 'output', work.portId, work.slot) : world.pointOnRoute(route?.points, work.progress);
-        return position ? [{ ...work, processing, stationary, connectionId:stationary ? null : work.connectionId,
-          position, routeSignature:stationary ? 'held:' + object.id : JSON.stringify(route.points) }] : [];
+        if(!object) return [];
+        const carrier = world.isCarrier(object);
+        const processing = work.processing && !carrier && work.operation !== 'recovery';
+        const robot = processing && object.animation.type === 'robot';
+        const stationary = work.stationary || !route || work.operation === 'recovery';
+        const progress = work.processing ? world.easeMotion(work.operationProgress ?? work.progress) : work.progress;
+        let position;
+        if(robot) position = world.robotWorkTarget(object,work,route?.points).position;
+        else if(stationary) position = world.portPosition(object);
+        else position = world.pointOnRoute(route.points,progress);
+        return [{ ...work, processing, stationary, progress, position, connectionId:stationary ? null : route.id,
+          routeSignature:stationary ? 'held:' + object.id : JSON.stringify(route.points) }];
       });
-      return { ...logical, schemaVersion:2, nodes:objects, logicalNodes:logical.nodes, connections, works };
+      return { ...logical, schemaVersion:2, nodes:objects, logicalNodes:logical.nodes, connections, works, recoveries };
     }
   }
   world.SpatialBinding = SpatialBinding;
