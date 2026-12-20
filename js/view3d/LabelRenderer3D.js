@@ -2,48 +2,134 @@
   'use strict';
   const view3d = root.FactSim3D;
   class LabelRenderer3D {
-    constructor(scene){ this.scene = scene; this.labels = new Map(); this.enabled = true; }
+    constructor(scene){
+      this.scene = scene; this.labels = new Map(); this.enabled = true;
+      this.workLabels = new Map();
+      this.cameraPosition = new view3d.THREE.Vector3();
+    }
+    createSprite(entry,name){
+      const T = view3d.THREE;
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 64;
+      const texture = new T.CanvasTexture(canvas);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.generateMipmaps = false; texture.minFilter = T.LinearFilter;
+      const material = new T.SpriteMaterial({ map:texture, depthWrite:false });
+      const mesh = new T.Sprite(material);
+      mesh.name = name;
+      this.scene.add(mesh);
+      Object.assign(entry,{ mesh, texture, context:canvas.getContext('2d') });
+    }
     update(node, parent, height){
-      const B = root.BABYLON;
       let entry = this.labels.get(node.id);
       if(!entry){
-        const mesh = B.MeshBuilder.CreatePlane('label:' + node.id, { width:2.8, height:0.7 }, this.scene);
-        mesh.parent = parent; mesh.isPickable = false; mesh.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
-        const texture = new B.DynamicTexture('label-text:' + node.id, { width:512, height:128 }, this.scene, false);
-        texture.hasAlpha = true;
-        const material = new B.StandardMaterial('label-material:' + node.id, this.scene);
-        material.diffuseTexture = texture; material.opacityTexture = texture;
-        material.emissiveColor = B.Color3.White(); material.disableLighting = true; material.backFaceCulling = false;
-        mesh.material = material;
-        mesh.scaling.setAll(this.scale || 1);
-        entry = { mesh, texture, material, text:'' }; this.labels.set(node.id, entry);
+        entry = { parent, node, height, mesh:null, text:'' };
+        this.labels.set(node.id,entry);
       }
-      entry.mesh.position.y = height + 0.6;
-      entry.mesh.setEnabled(this.enabled);
+      entry.node = node; entry.height = height;
+      if(!this.enabled) return;
+      if(!entry.mesh) this.createSprite(entry,'label:' + node.id);
+      entry.mesh.position.set(0,height + 0.6,0).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
+      entry.mesh.position.z = -entry.mesh.position.z;
+      if(entry.scaleX !== node.scale.x || entry.scaleY !== node.scale.y){
+        entry.scaleX = node.scale.x; entry.scaleY = node.scale.y;
+        this.scale = null;
+      }
       const text = node.name + '\n' + node.kind.toUpperCase() + ' · ' + node.state;
       if(entry.text === text) return;
       entry.text = text;
-      const ctx = entry.texture.getContext();
-      ctx.clearRect(0, 0, 512, 128);
-      ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.fillRect(0, 0, 512, 128);
+      const ctx = entry.context;
+      ctx.clearRect(0,0,256,64);
+      ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.fillRect(0,0,256,64);
       ctx.fillStyle = '#202124'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '600 54px sans-serif'; ctx.fillText(node.name, 256, 38, 490);
-      ctx.font = '42px sans-serif'; ctx.fillText(node.kind.toUpperCase() + ' · ' + node.state, 256, 94, 490);
-      entry.texture.update();
+      ctx.font = '600 27px sans-serif'; ctx.fillText(node.name,128,19,245);
+      ctx.font = '21px sans-serif'; ctx.fillText(node.kind.toUpperCase() + ' · ' + node.state,128,47,245);
+      entry.texture.needsUpdate = true;
     }
-    limitSize(camera, canvasHeight){
-      // Keep labels readable without covering the equipment at close range.
-      const scale = Math.min(1, 40 * 2 * camera.radius * Math.tan(camera.fov / 2) / (0.7 * canvasHeight));
-      if(this.scale === scale) return;
-      this.scale = scale;
-      for(const entry of this.labels.values()) entry.mesh.scaling.setAll(scale);
+    updateWork(work,parent,height){
+      let entry = this.workLabels.get(work.id);
+      if(!entry){
+        entry = { parent };
+        this.workLabels.set(work.id,entry);
+      }
+      entry.work = work; entry.height = height;
+      if(!this.enabled) return;
+      if(!entry.mesh){
+        this.createSprite(entry,'work-label:' + work.id);
+        entry.mesh.center.set(0.5,0);
+        entry.mesh.renderOrder = 1;
+      }
+      const id = String(work.name || work.id);
+      const type = String(work.type || '');
+      const count = work.contents?.length;
+      if(entry.id === id && entry.type === type && entry.count === count) return;
+      entry.id = id; entry.type = type; entry.count = count;
+      const details = count ? [type,'×' + count].filter(Boolean).join(' · ') : type;
+      const ctx = entry.context;
+      const idFont = '600 27px sans-serif', typeFont = '22px sans-serif';
+      ctx.font = idFont;
+      const idWidth = ctx.measureText(id).width;
+      ctx.font = typeFont;
+      const width = Math.min(ctx.canvas.width,Math.max(72,Math.ceil(Math.max(idWidth,ctx.measureText(details).width) + 24)));
+      entry.aspect = width / ctx.canvas.height;
+      entry.texture.repeat.x = width / ctx.canvas.width;
+      ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+      ctx.beginPath(); ctx.roundRect(0,0,width,ctx.canvas.height,10);
+      ctx.fillStyle = 'rgba(229,231,234,0.6)'; ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = idFont; ctx.fillStyle = '#23262b';
+      ctx.fillText(id,width / 2,details ? 18 : 32,width - 20);
+      if(details){
+        ctx.font = typeFont; ctx.fillStyle = '#39404a';
+        ctx.fillText(details,width / 2,46,width - 20);
+      }
+      entry.texture.needsUpdate = true;
     }
-    setEnabled(enabled){ this.enabled = !!enabled; for(const entry of this.labels.values()) entry.mesh.setEnabled(this.enabled); }
-    remove(id){
-      const entry = this.labels.get(id); if(!entry) return;
-      entry.mesh.dispose(); entry.texture.dispose(); entry.material.dispose(); this.labels.delete(id);
+    prepare(camera, targetDistance, canvasHeight){
+      if(!this.enabled || !canvasHeight) return;
+      const pixelScale = 2 * Math.tan(camera.fov * Math.PI / 360) / canvasHeight;
+      const scale = Math.min(1,40 * targetDistance * pixelScale / 0.7);
+      if(this.scale !== scale){
+        this.scale = scale;
+        for(const {mesh,scaleX,scaleY} of this.labels.values()){
+          if(mesh) mesh.scale.set(2.8 * scale * scaleX,0.7 * scale * scaleY,1);
+        }
+      }
+      for(const {parent,mesh,aspect,height:offset} of this.workLabels.values()){
+        // Read the final world position after the robot or AGV has placed the work for this frame.
+        parent.getWorldPosition(mesh.position);
+        mesh.position.y += offset;
+        const depth = -this.cameraPosition.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse).z;
+        const height = Math.min(0.62,30 * depth * pixelScale);
+        mesh.visible = parent.visible && depth > camera.near;
+        if(mesh.visible) mesh.scale.set(height * aspect,height,1);
+      }
     }
-    dispose(){ for(const id of this.labels.keys()) this.remove(id); }
+    setEnabled(enabled){
+      this.enabled = !!enabled;
+      for(const entry of this.labels.values()){
+        if(enabled) this.update(entry.node,entry.parent,entry.height);
+        if(entry.mesh) entry.mesh.visible = this.enabled;
+      }
+      for(const entry of this.workLabels.values()){
+        if(enabled) this.updateWork(entry.work,entry.parent,entry.height);
+        if(entry.mesh) entry.mesh.visible = this.enabled;
+      }
+    }
+    removeLabel(labels,id){
+      const entry = labels.get(id);
+      if(!entry) return;
+      entry.mesh?.removeFromParent();
+      entry.mesh?.material.dispose();
+      entry.texture?.dispose();
+      labels.delete(id);
+    }
+    remove(id){ this.removeLabel(this.labels,id); }
+    removeWork(id){ this.removeLabel(this.workLabels,id); }
+    dispose(){
+      for(const id of this.labels.keys()) this.remove(id);
+      for(const id of this.workLabels.keys()) this.removeWork(id);
+    }
   }
   view3d.LabelRenderer3D = LabelRenderer3D;
 })(window);

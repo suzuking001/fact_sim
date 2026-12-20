@@ -7,5 +7,6 @@ The following subdirectories are intentionally excluded from Git:
 - `engine-test/`
 - `auto-fix/`
 - `auto-optimize/`
+- `view3d/` for the 3D browser verification reports
 
 Keep durable documentation and source fixtures outside these directories.

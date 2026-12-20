@@ -7,6 +7,8 @@ FACT SIM の移動物はすべて共通の Entity として扱います。`work`
 - グラフ直下の `__factSimEntityModel` が schema v2 の Type カタログです。
 - Type は `typeId / name / subtype / tags / capacity / allowedContentTypeIds / defaultAttributes / appearance` を持ちます。
 - `appearance.shape` は `circle / rounded-square / square / triangle / diamond / hexagon`、`appearance.colorTheme` は `auto / blue / orange / green / purple / red / cyan / yellow / gray` から選択します。旧グラフは `circle + auto` として読み込まれます。
+- `appearance.animation3d` は3Dビューのタイプ別表示です。`agv` はAGV、`worker` は歩行する作業者を表し、省略時はボックスを表示します。
+- `appearance.color3d` は3Dモデルの主色です。`#RRGGBB` 形式で保存し、省略時はモデルの標準色を使います。
 - `capacity = 0` の Type は子を持てません。1以上は直接の子の最大数です。
 - `allowedContentTypeIds` が空ならすべての Type を子として許可します。値がある場合だけ許可リストとして働きます。
 - Node の `properties.initialContents` には Type、数量、load、再帰的な children だけを保存します。

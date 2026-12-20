@@ -28,6 +28,8 @@
     getLogicalState(){
       const graph = App.graph;
       const timeMs = Number(root.simNow?.()) || 0;
+      const workTypes = App.entityModelForGraph(graph);
+      const instances = App.runtimeInstancesForGraph(graph);
       const recoveries = [], activeProcesses = new Map(), returning = new Set();
       const nodes = (graph?._nodes || []).map(node => {
         const state = String(node._state ?? node._stateName ?? 'IDLE').toUpperCase();
@@ -46,11 +48,14 @@
             node.properties.flow.nodes.some(step => step.kind === 'recovery' && step.config.seconds > 0);
           if(!ready && !(timed && item?.kind === 'recovery')) continue;
           if(cell.entity) returning.add(cell.entity.instanceId);
-          const entityId = (cell.visualEntity || cell.entity)?.instanceId;
+          const entity = cell.visualEntity || cell.entity;
+          const entityId = entity?.instanceId;
           const process = runtime.visuals?.findLast(row => row.kind === 'process' && !row.signal &&
             (entityId == null || row.entityId === entityId));
           recoveries.push({ nodeId:node.id, id:node.id + ':' + cell.id, ready,
-            connectionId:cell.incomingLink ?? process?.linkId, progress:ready ? 1 : timerProgress(cell,timeMs) });
+            connectionId:cell.incomingLink ?? process?.linkId, outgoingConnectionId:cell.visualLink,
+            workId:entityId == null ? null : String(entityId), animation3d:workTypes?.get(entity?.typeId)?.appearance.animation3d,
+            progress:ready ? 1 : timerProgress(cell,timeMs) });
         }
         return { id:node.id, name:String(node.title || node.type || node.id),
           state, color:this.getStateColor(state) };
@@ -71,17 +76,29 @@
         const recovering = row.kind === 'recovery' || returning.has(row.entityId);
         const processing = !row.signal && !recovering && (row.kind === 'process' || local) && row.waitingOutputSlot === undefined;
         const held = row.stationary || row.waitingOutputSlot !== undefined || !link || recovering;
-        const slot = row.waitingOutputSlot ?? node?._flowRuntime?.offers?.find(offer => offer.entity.instanceId === row.entityId)?.slot ?? 0;
-        return { id:String(row.entityId), name:String(row.entity?.id || row.entityId), nodeId:row.nodeId,
+        const offer = node?._flowRuntime?.offers?.find(offer => offer.entity.instanceId === row.entityId);
+        const slot = row.waitingOutputSlot ?? offer?.slot ?? 0;
+        const entityType = workTypes?.get(row.entity?.typeId);
+        const type = entityType?.name || row.entity?.type || row.entity?.typeId;
+        const animation3d = entityType?.appearance.animation3d;
+        const children = animation3d === 'worker' ? instances.childrenOf(row.entity) : undefined;
+        const contents = children?.map(child => String(child.instanceId));
+        const contentColors = children?.length ? Object.fromEntries(children.flatMap(child => {
+          const color = workTypes.get(child.typeId)?.appearance.color3d;
+          return color ? [[child.instanceId,color]] : [];
+        })) : undefined;
+        return { id:String(row.entityId), name:String(row.entity?.id || row.entityId), type,
+          animation3d, modelColor:entityType?.appearance.color3d, contents, contentColors, nodeId:row.nodeId,
           from:held ? row.nodeId : link.from, to:held ? row.nodeId : link.to,
-          connectionId:held ? null : row.linkId, incomingLink:!recovering && row.kind === 'process' ? row.linkId : undefined,
+          connectionId:held ? null : row.linkId, incomingLink:!recovering && (row.kind === 'process' || local)
+            ? row.linkId ?? local?.incomingLink : undefined,
           slot, portId:node?.outputs?.[slot]?.portId,
           progress:held ? 1 : Math.max(0, Math.min(1, Number(row.progress) || 0)),
           operation:local ? 'process' : String(row.kind || 'held'),
           operationId:local ? row.nodeId + ':' + local.id + ':' + local.startedAt : String(row.id || row.entityId),
           operationProgress:local ? timerProgress(local,timeMs) : Math.max(0, Math.min(1, Number(row.progress) || 0)),
           processing:!!processing, signal:!!row.signal,
-          stationary:!!held, waiting:!!row.waiting };
+          stationary:!!held, waiting:!!row.waiting, waitingOutput:row.waitingOutputSlot !== undefined || !!offer };
       });
       return { schemaVersion:1, time:timeMs / 1000, running:!!root.isSimRunning?.(),
         fastest:!!root.isFastestMode?.(), selectedNodeIds:this.getSelection(), nodes, connections, works, recoveries };

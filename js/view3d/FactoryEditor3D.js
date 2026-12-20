@@ -12,7 +12,9 @@
       root.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()), options);
       root.addEventListener('blur', () => this.suspend(), options);
       viewer.canvas.addEventListener('contextmenu', event => event.preventDefault(), options);
-      this.pointerObserver = viewer.scene.onPointerObservable.add(event => this.pointer(event));
+      for(const type of ['pointerdown','pointermove','pointerup']){
+        viewer.canvas.addEventListener(type,event => this.pointer(event),options);
+      }
       viewer.options.selectedObjectId = () => this.selectedObjectId;
       viewer.options.isEditing = () => this.editable();
       viewer.options.onPick = (metadata, event) => this.pick(metadata, event);
@@ -52,18 +54,16 @@
       this.ui.refresh(); this.viewer.requestRender();
     }
     groundPoint(event, level = 0){
-      const B = root.BABYLON, rect = this.viewer.canvas.getBoundingClientRect(), engine = this.viewer.engine;
-      const ray = this.viewer.scene.createPickingRay((event.clientX - rect.left) * engine.getRenderWidth() / rect.width,
-        (event.clientY - rect.top) * engine.getRenderHeight() / rect.height, B.Matrix.Identity(), this.viewer.scene.activeCamera);
-      const distance = ray.intersectsPlane(B.Plane.FromPositionAndNormal(new B.Vector3(0, level, 0), B.Vector3.Up()));
-      if(distance === null || distance < 0) return null;
-      const point = ray.origin.add(ray.direction.scale(distance)); return { x:point.x, y:point.y, z:point.z };
+      const T = world.THREE;
+      const plane = new T.Plane(new T.Vector3(0,1,0),-level);
+      const point = this.viewer.ray(event).intersectPlane(plane,new T.Vector3());
+      if(point) point.z = -point.z;
+      return point;
     }
-    pointer(event){
+    pointer(input){
       if(!this.editable()) return;
-      const B = root.BABYLON, input = event.event;
-      if(event.type === B.PointerEventTypes.POINTERDOWN && input.button === 0){
-        const id = event.pickInfo?.pickedMesh?.metadata?.objectId, object = this.store.object(id);
+      if(input.type === 'pointerdown' && input.button === 0){
+        const id = this.viewer.pick(input).objectId, object = this.store.object(id);
         if(!object || this.drag) return;
         const start = this.groundPoint(input,object.position.y);
         if(!start) return;
@@ -72,7 +72,7 @@
         this.viewer.canvas.setPointerCapture?.(input.pointerId);
       }else if(this.drag && input.pointerId === this.drag.pointerId){
         const { id, start, position, x, y } = this.drag;
-        if(event.type === B.PointerEventTypes.POINTERMOVE){
+        if(input.type === 'pointermove'){
           if(!this.store.transaction && Math.hypot(input.clientX - x,input.clientY - y) < 4) return;
           const point = this.groundPoint(input,position.y);
           if(!point || !this.store.begin()) return;
@@ -80,7 +80,7 @@
           next.y = position.y;
           const current = this.store.object(id).position;
           if(current.x !== next.x || current.z !== next.z) this.store.update(id, { position:next }, true);
-        }else if(event.type === B.PointerEventTypes.POINTERUP){
+        }else if(input.type === 'pointerup'){
           this.drag = null; this.store.commit();
         }
       }
@@ -88,7 +88,7 @@
     keydown(event){
       if(!this.active() || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
       const key = event.key.toLowerCase(), modifier = event.ctrlKey || event.metaKey;
-      if(['w','a','s','d','shift'].includes(key) && !modifier){ this.keys.add(key); event.preventDefault(); return; }
+      if(['w','a','s','d','shift'].includes(key) && !modifier){ this.keys.add(key); this.viewer.requestRender(); event.preventDefault(); return; }
       if(key === 'escape'){
         if(this.drag) this.suspend();
         else if(this.editable()) this.setMode('view');
@@ -101,10 +101,13 @@
       event.preventDefault(); event.stopPropagation();
     }
     suspend(){
+      const pointerId = this.drag?.pointerId;
       this.keys.clear(); this.drag = null; this.store.cancel();
+      if(pointerId !== undefined && this.viewer.canvas.hasPointerCapture(pointerId)) this.viewer.canvas.releasePointerCapture(pointerId);
+      this.viewer.camera.cancel();
       this.viewer.requestRender();
     }
-    dispose(){ this.suspend(); this.listeners.abort(); this.viewer.scene.onPointerObservable.remove(this.pointerObserver); }
+    dispose(){ this.suspend(); this.listeners.abort(); }
   }
   world.FactoryEditor3D = FactoryEditor3D;
 })(window);

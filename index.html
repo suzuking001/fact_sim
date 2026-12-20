@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261218simple3d"></script>
+  <script src="js/app/i18n-translations.js?v=20261220weldingCell"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -32,14 +32,14 @@
   <script src="js/nodes-config.js?v=20260226a"></script>
   <script src="config/node-definitions.js?v=20260920a"></script>
 
-  <link rel="stylesheet" href="css/app.css?v=20261217timeline" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261217icons" />
+  <link rel="stylesheet" href="css/app.css?v=20261220sidebarEdge" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261220timeline" />
   <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261217icons" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261217icons" />
-  <link rel="stylesheet" href="css/view3d.css?v=20261218simple3d" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261220sidebar" />
+  <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
 <body>
@@ -203,7 +203,7 @@
     </div>
   </div>
 </div>
-<button id="sidebarDragRail" type="button" aria-label="Drag or toggle sidebar" aria-controls="sidebar" aria-expanded="true"></button>
+<button id="sidebarDragRail" type="button" aria-label="Drag to resize the side menu or click to hide it" aria-controls="sidebar" aria-expanded="true"></button>
 <div id="sidebar">
     <div id="sidebarHeader">
       <div class="appBrandRow">
@@ -470,10 +470,13 @@
       <select id="view3dAnimation" disabled>
         <option value="" disabled>Select equipment first</option>
         <option value="robot">Multi-joint robot</option>
+        <option value="welding">Robot welding cell</option>
         <option value="agv">AGV</option>
         <option value="direct">Work only</option>
         <option value="none">None</option>
       </select>
+      <label for="view3dEquipmentColor">Model color</label>
+      <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEquipmentColor" disabled></select></div>
       <p class="factoryHint" id="view3dAgvHint" hidden>AGVs appear during transport and return trips.</p>
       <p class="factoryHint" id="view3dInputHint" hidden>Connect an upstream node in Graph to show transport.</p>
       <button type="button" id="view3dMove" data-world-mode="edit" data-workspace-icon="layout" aria-controls="factory3dEditor" aria-expanded="false" disabled>
@@ -502,12 +505,26 @@
         <button type="button" data-action="redo">Redo</button>
       </div>
     </div>
+    <div id="factory3dEntityHost" class="workspaceSection">
+      <label class="factoryHeading" data-workspace-icon="cube" for="view3dEntityType">Entity Type</label>
+      <select id="view3dEntityType" disabled><option value="">Select Entity Type</option></select>
+      <label class="factoryHeading" data-workspace-icon="play" for="view3dEntityAnimation">Entity animation</label>
+      <select id="view3dEntityAnimation" disabled>
+        <option value="" disabled>Select Entity Type</option>
+        <option value="box">Box</option>
+        <option value="agv">AGV</option>
+        <option value="worker">Walking worker</option>
+      </select>
+      <label for="view3dEntityColor">Model color</label>
+      <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEntityColor" disabled></select></div>
+    </div>
     <div class="workspaceSection">
       <div class="factoryHeading" data-workspace-icon="view">Display settings</div>
       <div class="view3dOptions">
         <label><input id="view3dLabels" type="checkbox" checked> Labels</label>
         <label><input id="view3dConnections" type="checkbox" checked> Connections</label>
       </div>
+      <label class="view3dGridSpacing"><span>Floor grid spacing (m)</span><input id="view3dGridSpacing" type="number" value="1" step="any" inputmode="decimal" autocomplete="off"></label>
     </div>
     <details class="workspaceSection">
       <summary class="workspaceSectionHeading" data-workspace-icon="mouse">Mouse Controls</summary>
@@ -591,12 +608,10 @@
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
   <!-- Timing Chart Dock -->
-  <div id="timelineDock" data-view="chart">
+  <div id="timelineDock" data-view="chart" role="region" aria-labelledby="timelineTitle">
     <div id="timelineResizeHandle" aria-label="Resize timing chart"></div>
     <div id="timelineHeader">
-      <div class="timelineHeaderLeft">
-        <h2 class="timelineTitle">Timeline</h2>
-      </div>
+      <h2 id="timelineTitle" class="timelineTitle">Timeline</h2>
       <span id="timelineSelection" class="timelineSelection">Nothing selected</span>
       <div id="timelineChartActions" class="timelineActions">
         <button id="timelineAutoOrderBtn" class="timelineBtn">Reset Rows</button>
@@ -907,6 +922,8 @@ SOFTWARE.
           Homepage: <a href="https://github.com/pieroxy/lz-string" target="_blank" rel="noopener">https://github.com/pieroxy/lz-string</a><br>
           License: MIT License
         </p>
+        <h3>Three.js</h3>
+        <p><a href="js/vendor/three/LICENSE.txt" target="_blank" rel="noopener">MIT License</a></p>
         <p>
           Full third-party copyright and license notices:
           <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>
@@ -919,7 +936,7 @@ SOFTWARE.
   <script src="js/app/landing.js?v=20260919preview8x"></script>
   <script src="js/core.js?v=20261007i18n"></script>
     <script src="js/nodes/work.js?v=20260914flow2"></script>
-  <script src="js/nodes/entity_model.js?v=20260914flow2"></script>
+  <script src="js/nodes/entity_model.js?v=20261220modelColors"></script>
   <script src="js/nodes/sigports.js"></script>
     <script src="js/nodes/menu.js?v=20261217timeline"></script>
     <script src="js/nodes/ioflip.js?v=20260926flipio"></script>
@@ -973,27 +990,31 @@ SOFTWARE.
   <script src="js/app/examples.js?v=20260919folderstart"></script>
   <script src="js/app/file-io.js?v=20261217timeline"></script>
   <script src="js/app/workspace-ui.js?v=20261218simple3d"></script>
-  <script src="js/app/ui.js?v=20261217timeline"></script>
+  <script src="js/app/ui.js?v=20261220sidebar"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
-  <script src="js/view3d/CoordinateConverter.js?v=20261004world"></script>
-  <script src="js/view3d/FactoryLayout3D.js?v=20261218simple3d"></script>
-  <script src="js/visualization/VisualizationAdapter.js?v=20261218handoff"></script>
-  <script src="js/view3d/SpatialBinding.js?v=20261218simple3d"></script>
-  <script src="js/view3d/ModelRegistry.js?v=20261003a"></script>
-  <script src="js/view3d/ModelLoader.js?v=20261003a"></script>
-  <script src="js/view3d/SceneManager.js?v=20261004world"></script>
-  <script src="js/view3d/CameraController.js?v=20261217mouse"></script>
-  <script src="js/view3d/LabelRenderer3D.js?v=20261218simple3d"></script>
-  <script src="js/view3d/NodeRenderer3D.js?v=20261218handoff"></script>
-  <script src="js/view3d/ConnectionRenderer3D.js?v=20261218simple3d"></script>
-  <script src="js/view3d/WorkRenderer3D.js?v=20261218handoff"></script>
-  <script src="js/view3d/RobotAnimator.js?v=20261218handoff"></script>
-  <script src="js/view3d/AGVAnimator.js?v=20261218handoff"></script>
-  <script src="js/view3d/EquipmentAnimationController.js?v=20261218handoff"></script>
-  <script src="js/view3d/Viewer3D.js?v=20261218simple3d"></script>
-  <script src="js/view3d/FactoryEditorUI.js?v=20261218simple3d"></script>
-  <script src="js/view3d/FactoryEditor3D.js?v=20261218simple3d"></script>
-  <script src="js/view3d/View3DController.js?v=20261218simple3d"></script>
+  <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
+  <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
+  <script src="js/view3d/FactoryLayout3D.js?v=20261220modelColors"></script>
+  <script src="js/visualization/VisualizationAdapter.js?v=20261220weldingCell"></script>
+  <script src="js/view3d/SpatialBinding.js?v=20261220torchLayout"></script>
+  <script src="js/view3d/ModelRegistry.js?v=20261220three"></script>
+  <script src="js/view3d/ModelLoader.js?v=20261220three"></script>
+  <script src="js/view3d/SceneManager.js?v=20261220gridSpacing"></script>
+  <script src="js/view3d/CameraController.js?v=20261220three"></script>
+  <script src="js/view3d/LabelRenderer3D.js?v=20261220workerCargo"></script>
+  <script src="js/view3d/NodeRenderer3D.js?v=20261220torchLayout"></script>
+  <script src="js/view3d/ConnectionRenderer3D.js?v=20261220three"></script>
+  <script src="js/view3d/WorkRenderer3D.js?v=20261220weldingHandoff"></script>
+  <script src="js/view3d/RobotAnimator.js?v=20261220torchLayout"></script>
+  <script src="js/view3d/WeldingCellAnimator.js?v=20261220weldingArcClamp"></script>
+  <script src="js/view3d/AGVAnimator.js?v=20261220modelColors"></script>
+  <script src="js/view3d/WorkerAnimator.js?v=20261220modelColors"></script>
+  <script src="js/view3d/WorkerCargo3D.js?v=20261220workerHeading"></script>
+  <script src="js/view3d/EquipmentAnimationController.js?v=20261220weldingHandoff"></script>
+  <script src="js/view3d/Viewer3D.js?v=20261220modelColors"></script>
+  <script src="js/view3d/FactoryEditorUI.js?v=20261220weldingCell"></script>
+  <script src="js/view3d/FactoryEditor3D.js?v=20261220three"></script>
+  <script src="js/view3d/View3DController.js?v=20261220gridSpacing"></script>
   <script src="js/ai/providers/ai-provider.js?v=20260927vision"></script>
   <script src="js/ai/generation-settings.js?v=20260928settings"></script>
   <script src="js/ai/models/model-registry.js?v=20260927models"></script>

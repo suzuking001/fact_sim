@@ -7,10 +7,7 @@ the Apache License 2.0 that applies to `fact_sim` itself.
 ## 1. litegraph.js
 
 - Upstream: https://github.com/jagenjo/litegraph.js
-- Loaded via CDN:
-  - https://cdnjs.cloudflare.com/ajax/libs/litegraph.js/0.7.13/css/litegraph.min.css
-  - https://cdnjs.cloudflare.com/ajax/libs/litegraph.js/0.7.13/build/litegraph.min.js
-- Bundled copy: `js/vendor/litegraph.min.js`
+- Bundled files: `js/vendor/litegraph.min.js` and `js/vendor/litegraph.min.css`
 - License: MIT License
 
 ```text
@@ -64,3 +61,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 3. Three.js r187
+
+- Distribution: [three@0.187.0](https://www.npmjs.com/package/three/v/0.187.0)
+- Bundled files and update instructions: [js/vendor/three](js/vendor/three/README.md)
+- Licenses: [Three.js](js/vendor/three/LICENSE.txt), [glTF addon dependencies](js/vendor/three/THIRD_PARTY_LICENSES.txt), [Draco](js/vendor/three/draco/LICENSE.txt), and [Basis Universal](js/vendor/three/basis/LICENSE.txt)

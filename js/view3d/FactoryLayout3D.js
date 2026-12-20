@@ -1,4 +1,4 @@
-// Persistent spatial model. No Babylon objects or simulation state are stored here.
+// Persistent spatial model for the factory layout.
 (function(root){
   'use strict';
   const App = root.App, world = root.FactSim3D = root.FactSim3D || {};
@@ -57,6 +57,9 @@
       result.ports.input ||= { x:0, y:result.dimensions.y + 0.22, z:0 };
       result.ports.output ||= { x:0, y:result.ports.input.y ?? result.dimensions.y + 0.22, z:0 };
       result.animation.type ||= world.defaultEquipmentAnimation(type);
+      const animationColor = world.normalizeModelColor(result.animation.color);
+      if(animationColor) result.animation.color = animationColor;
+      else delete result.animation.color;
       return result;
     }
     ensure(graph = App.graph){

@@ -2,7 +2,6 @@
    Kept separate from canvas/engine styles and the landing page. */
 :root{
   --sidebar-width: 340px;
-  --timeline-header: 64px;
   --workspace-ink: #202123;
   --workspace-muted: #686a70;
   --workspace-line: #e8e8eb;
@@ -371,14 +370,6 @@ body.sim-running #appRoot #addSyncroGroupPanel{
   -webkit-backdrop-filter:blur(20px) saturate(1.1);
   backdrop-filter:blur(20px) saturate(1.1);
 }
-#appRoot #timelineHeader{
-  padding:8px 16px;
-  border-bottom-color:rgba(255,255,255,.5);
-  background:rgba(255,255,255,.14);
-  gap:12px;
-}
-#appRoot #timelineHeader .timelineBtn{ min-height:36px; padding:0 11px; border-radius:9px; border-color:rgba(255,255,255,.56); background:rgba(255,255,255,.38); font-size:13px; }
-#appRoot #timelineHeader .timelineSelection{ font-size:13px; }
 #appRoot :is(#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel){
   background:rgba(255,255,255,.12);
   -webkit-backdrop-filter:blur(10px) saturate(1.04);
@@ -426,13 +417,7 @@ body.sim-running.performance-adaptive #appRoot #timelineHeader{
   overflow-wrap:anywhere;
 }
 #workspaceTooltip[hidden]{ display:none; }
-@media(max-width:1150px){
-  #appRoot #timelineHeader .timelineSelection{ display:none; }
-  #appRoot #timelineHeader{ padding-inline:8px; gap:6px; }
-  #appRoot #timelineHeader .timelineBtn{ padding-inline:8px; }
-}
 @media(max-width:760px){
-  :root{ --timeline-header:64px; }
   #appRoot #sidebar{ padding:14px 12px; }
   #appRoot #editorTopHud{ top:8px; gap:6px; flex-wrap:wrap; }
   #appRoot #editorTopHud #simTimeHud{ min-width:106px; padding:10px 12px; }

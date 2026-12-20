@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { FactSimRuntime } from '../dist/fact-sim-runtime.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const reportPath = 'artifacts/view3d/factory-world.json';
 const runtime = new FactSimRuntime({ repoRoot, preferredPort:0 });
 const report = { date:new Date().toISOString(), checks:[], pageErrors:[], consoleErrors:[] };
-await fs.mkdir(path.join(repoRoot, 'artifacts/factory3d'), { recursive:true });
+await fs.mkdir(path.dirname(path.join(repoRoot,reportPath)), { recursive:true });
 await fs.mkdir(path.join(repoRoot, 'tmp'), { recursive:true });
 async function check(name, fn){
   console.log('Checking: ' + name);
@@ -17,25 +18,28 @@ async function check(name, fn){
 try {
   const page = await runtime.ensureReady();
   page.on('pageerror', error => report.pageErrors.push(error.message));
-  page.on('console', message => { if(['error','warning'].includes(message.type())) report.consoleErrors.push(message.text()); });
+  page.on('console', message => {
+    const text = message.text();
+    // Chromium emits this driver message when Playwright reads back a WebGL screenshot.
+    if(/\]GL Driver Message .*GPU stall due to ReadPixels/.test(text)) return;
+    if(['error','warning'].includes(message.type())) report.consoleErrors.push(text);
+  });
   await runtime.reloadPage(); await runtime.loadExample('simple'); await runtime.stopSimulation();
   await page.setViewportSize({ width:1440, height:1100 });
   await page.evaluate(() => { App.setSidebarHidden(false, { persist:false }); document.body.classList.add('landing-hidden','timeline-hidden'); });
   await page.locator('#visualizationTab3D').click(); await page.waitForFunction(() => App.view3d.viewer?.active);
   const project = (kind, id) => page.evaluate(({ kind, id }) => {
-    const viewer = App.view3d.viewer, B = BABYLON;
-    const position = kind === 'object' ? viewer.nodes.entries.get(id).mesh.getAbsolutePosition() : new B.Vector3(id.x,id.y,id.z);
-    const camera = viewer.scene.activeCamera;
-    const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
-    const projected = B.Vector3.Project(position, B.Matrix.Identity(), transform, camera.viewport.toGlobal(viewer.engine.getRenderWidth(), viewer.engine.getRenderHeight()));
+    const viewer = App.view3d.viewer, T = FactSim3D.THREE;
+    const position = kind === 'object' ? viewer.nodes.entries.get(id).mesh.getWorldPosition(new T.Vector3()) : new T.Vector3(id.x,id.y,-id.z);
+    const projected = position.project(viewer.camera.camera);
     const rect = viewer.canvas.getBoundingClientRect();
-    return { x:rect.left + projected.x * rect.width / viewer.engine.getRenderWidth(), y:rect.top + projected.y * rect.height / viewer.engine.getRenderHeight() };
+    return { x:rect.left + (projected.x + 1) * rect.width / 2,y:rect.top + (1 - projected.y) * rect.height / 2 };
   }, {kind,id});
   const object = id => page.evaluate(id => JSON.parse(JSON.stringify(App.factoryLayout3D.object(id))), id);
   const resetCamera = () => page.evaluate(() => {
     const viewer = App.view3d.viewer;
-    viewer.camera.camera.alpha = -Math.PI / 2;
-    viewer.camera.camera.beta = Math.PI / 3;
+    viewer.camera.alpha = Math.PI / 2;
+    viewer.camera.beta = Math.PI / 3;
     viewer.fit();
   });
   const press = async key => { await page.locator('#view3dCanvas').focus(); await page.keyboard.press(key); };
@@ -90,8 +94,8 @@ try {
       await page.mouse.up({button});
     };
     const orbit = () => page.evaluate(() => {
-      const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
-      return {alpha,beta,radius,target:target.asArray()};
+      const {alpha,beta,radius,target} = App.view3d.viewer.camera;
+      return {alpha,beta,radius,target:target.toArray()};
     });
     const before = await object(firstId), point = await project('object',firstId);
     await page.mouse.click(point.x,point.y);
@@ -120,7 +124,7 @@ try {
     assert.deepEqual((await object(firstId)).position,before.position);
     const radius = (await orbit()).radius;
     await page.mouse.wheel(0,-120);
-    await page.waitForFunction(radius => App.view3d.viewer.camera.camera.radius < radius,radius);
+    await page.waitForFunction(radius => App.view3d.viewer.camera.radius < radius,radius);
     const cameraBefore = await orbit();
     await page.locator('#view3dCanvas').focus(); await page.keyboard.down('w'); await page.waitForTimeout(180); await page.keyboard.up('w');
     const cameraAfter = await orbit();
@@ -133,9 +137,8 @@ try {
     const rect = await page.locator('#view3dCanvas').boundingBox();
     const depth = id => page.evaluate(id => {
       const viewer = App.view3d.viewer, camera = viewer.camera.camera;
-      camera.getViewMatrix();
-      const position = viewer.nodes.entries.get(id).mesh.getAbsolutePosition();
-      return BABYLON.Vector3.Dot(position.subtract(camera.position), camera.getForwardRay(1).direction);
+      const position = viewer.nodes.entries.get(id).mesh.getWorldPosition(new FactSim3D.THREE.Vector3());
+      return position.sub(camera.position).dot(camera.getWorldDirection(new FactSim3D.THREE.Vector3()));
     },id);
     let ratio;
     for(const id of ids){
@@ -158,15 +161,14 @@ try {
       for(let i=0;i<7;i++) await page.mouse.wheel(0,-120);
       await page.waitForFunction(({id,initial}) => {
         const viewer = App.view3d.viewer, camera = viewer.camera.camera;
-        camera.getViewMatrix();
-        const position = viewer.nodes.entries.get(id).mesh.getAbsolutePosition();
-        return BABYLON.Vector3.Dot(position.subtract(camera.position),camera.getForwardRay(1).direction) < initial / 3;
+        const position = viewer.nodes.entries.get(id).mesh.getWorldPosition(new FactSim3D.THREE.Vector3());
+        return position.sub(camera.position).dot(camera.getWorldDirection(new FactSim3D.THREE.Vector3())) < initial / 3;
       },{id,initial});
       const zoomed = await project('object',id);
       assert.ok(Math.hypot(zoomed.x-pivot.x,zoomed.y-pivot.y)<1,`Zoom pivot drift for ${id}`);
       const near = await depth(id);
       await page.mouse.wheel(0,120);
-      await page.waitForFunction(near => App.view3d.viewer.camera.camera.radius > near,near);
+      await page.waitForFunction(near => App.view3d.viewer.camera.radius > near,near);
       const restored = await project('object',id);
       assert.ok(Math.hypot(restored.x-pivot.x,restored.y-pivot.y)<1);
     }
@@ -175,8 +177,8 @@ try {
     const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
       .map(node => App.factoryLayout3D.objectForNode(node.id).id));
     const camera = () => page.evaluate(() => {
-      const {alpha,beta,radius,target} = App.view3d.viewer.camera.camera;
-      return {alpha,beta,radius,target:target.asArray()};
+      const {alpha,beta,radius,target} = App.view3d.viewer.camera;
+      return {alpha,beta,radius,target:target.toArray()};
     });
     const displacement = (point,before) => Math.hypot(point.x - before.x,point.y - before.y);
     const rect = await page.locator('#view3dCanvas').boundingBox();
@@ -305,7 +307,9 @@ try {
       }));
       const before=JSON.stringify(App.factoryLayout3D.getData()), blocked=!App.factoryLayout3D.update(App.factoryLayout3D.getData().objects[0].id,{position:{x:999,y:0,z:999}});
       const entry=viewer.works.entries.get(work.id);
-      return {distance:distanceToRoute(work.position),meshDistance:entry?distanceToRoute(entry.mesh.getAbsolutePosition()):0,waypoints:route.points.length,blocked,unchanged:before===JSON.stringify(App.factoryLayout3D.getData()),progress:work.progress};
+      const displayed=entry?.mesh.getWorldPosition(new FactSim3D.THREE.Vector3());
+      if(displayed) displayed.z=-displayed.z;
+      return {distance:distanceToRoute(work.position),meshDistance:displayed?distanceToRoute(displayed):0,waypoints:route.points.length,blocked,unchanged:before===JSON.stringify(App.factoryLayout3D.getData()),progress:work.progress};
     },connectionId);
     assert.ok(result.distance<1e-6); assert.ok(result.meshDistance<1e-5); assert.equal(result.waypoints,4); assert.equal(result.blocked,true); assert.equal(result.unchanged,true);
     await runtime.stopSimulation(); await page.waitForFunction(()=>App.view3d.viewer.state.time===simNow()/1000);
@@ -331,11 +335,11 @@ try {
     await page.waitForTimeout(180);
     assert.deepEqual(await page.evaluate(()=>({frames:App.view3d.viewer.frames,snapshots:App.view3d.viewer.snapshots})),before);
     await runtime.stopSimulation(); await page.waitForFunction(()=>App.view3d.viewer.active && App.view3d.viewer.state.time===simNow()/1000);
-    const distance=await page.evaluate(()=>Math.max(0,...[...App.view3d.viewer.works.entries.values()].map(entry=>BABYLON.Vector3.Distance(entry.mesh.getAbsolutePosition(),entry.target))));
+    const distance=await page.evaluate(()=>Math.max(0,...[...App.view3d.viewer.works.entries.values()].map(entry=>entry.mesh.getWorldPosition(new FactSim3D.THREE.Vector3()).distanceTo(new FactSim3D.THREE.Vector3(entry.target.x,entry.target.y,-entry.target.z)))));
     assert.ok(distance<1e-6); await runtime.setPlaybackSpeed(1,false);
   });
   await check('browser console cleanliness', async()=>{ assert.deepEqual(report.pageErrors,[]); assert.deepEqual(report.consoleErrors,[]); });
   report.status='PASS';
 }catch(error){ report.status='FAIL'; report.error=error.stack; process.exitCode=1; }
-finally{ await fs.writeFile(path.join(repoRoot,'artifacts/factory3d/verification.json'),JSON.stringify(report,null,2)); await runtime.close(); }
-console.log(JSON.stringify({status:report.status,checks:report.checks.map(({name,ok,error})=>({name,ok,error})),error:report.error,report:'artifacts/factory3d/verification.json'},null,2));
+finally{ await fs.writeFile(path.join(repoRoot,reportPath),JSON.stringify(report,null,2)); await runtime.close(); }
+console.log(JSON.stringify({status:report.status,checks:report.checks.map(({name,ok,error})=>({name,ok,error})),error:report.error,report:reportPath},null,2));

@@ -5,24 +5,36 @@ import { fileURLToPath } from 'node:url';
 import { FactSimRuntime } from '../dist/fact-sim-runtime.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const output = path.join(repoRoot, 'artifacts/view3d');
+const reportPath = 'artifacts/view3d/workspace.json';
 const temporary = path.join(repoRoot, 'tmp');
 const runtime = new FactSimRuntime({ repoRoot, preferredPort:0 });
 const report = { date:new Date().toISOString(), checks:[], pageErrors:[], resourceErrors:[], consoleErrors:[] };
-await fs.mkdir(output, { recursive:true });
+await fs.mkdir(path.dirname(path.join(repoRoot, reportPath)), { recursive:true });
 await fs.mkdir(temporary, { recursive:true });
 async function check(name, fn){
   try { const detail = await fn(); report.checks.push({ name, ok:true, detail }); }
   catch(error){ report.checks.push({ name, ok:false, error:error.stack }); throw error; }
 }
-const counters = page => page.evaluate(() => ({ frames:App.view3d.viewer.frames, snapshots:App.view3d.viewer.snapshots,
-  meshes:App.view3d.viewer.scene.meshes.length, textures:App.view3d.viewer.scene.textures.length,
-  materials:App.view3d.viewer.scene.materials.length, loops:App.view3d.viewer.engine._activeRenderLoops.length }));
+const counters = page => page.evaluate(() => {
+  const viewer = App.view3d.viewer, materials = new Set();
+  let meshes = 0;
+  viewer.scene.traverse(object => {
+    if(object.isMesh) meshes++;
+    if(object.material) for(const material of [].concat(object.material)) materials.add(material);
+  });
+  return { frames:viewer.frames,snapshots:viewer.snapshots,meshes,materials:materials.size,
+    textures:viewer.renderer.info.memory.textures,loops:Number(viewer.frameId !== null) };
+});
 
 try {
   const page = await runtime.ensureReady();
   page.on('pageerror', error => report.pageErrors.push(error.message));
-  page.on('console', message => { if(['error','warning'].includes(message.type())) report.consoleErrors.push(message.text()); });
+  page.on('console', message => {
+    const text = message.text();
+    // Chromium emits this driver message when Playwright reads back a WebGL screenshot.
+    if(/\]GL Driver Message .*GPU stall due to ReadPixels/.test(text)) return;
+    if(['error','warning'].includes(message.type())) report.consoleErrors.push(text);
+  });
   page.on('response', response => { if(response.status() >= 400) report.resourceErrors.push({ url:response.url(), status:response.status() }); });
   await runtime.reloadPage(); // always test the newly edited scripts
   await runtime.stopSimulation();
@@ -30,15 +42,19 @@ try {
     document.body.classList.add('landing-hidden');
     document.getElementById('appRoot').setAttribute('aria-hidden', 'false');
   });
-  await check('lazy Babylon load and empty Scene', async () => {
-    assert.equal(await page.evaluate(() => !!window.BABYLON), false);
+  await check('lazy Three.js load and empty Scene', async () => {
+    assert.equal(await page.evaluate(() => !!FactSim3D.THREE), false);
     await runtime.clearGraph();
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(() => App.view3d.viewer?.active);
-    const state = await page.evaluate(() => ({ nodes:App.view3d.viewer.nodes.entries.size,
-      ground:!!App.view3d.viewer.sceneManager.ground, camera:!!App.view3d.viewer.scene.activeCamera,
-      lights:App.view3d.viewer.scene.lights.length }));
+    const state = await page.evaluate(() => {
+      const viewer = App.view3d.viewer, {ground,grid} = viewer.sceneManager;
+      return { nodes:viewer.nodes.entries.size,ground:!!ground,camera:!!viewer.camera.camera,
+        lights:viewer.scene.children.filter(object => object.isLight).length,
+        gridSpacing:grid.material.uniforms.spacing.value,gridOnFloor:grid.parent === ground };
+    });
     assert.equal(state.nodes, 0); assert.equal(state.ground, true); assert.equal(state.camera, true); assert.ok(state.lights > 0);
+    assert.equal(state.gridSpacing,1); assert.equal(state.gridOnFloor,true);
     return state;
   });
   await runtime.loadExample('simple');
@@ -49,9 +65,10 @@ try {
   await check('idle scene skips updates and Fit draws the next frame', async () => {
     await page.waitForFunction(() => {
       const viewer = App.view3d.viewer;
-      return viewer.frames > 0 && !viewer.renderRequested && viewer.scene.isReady();
+      return viewer.frames > 0 && !viewer.renderRequested && viewer.frameId === null;
     });
     const before = await counters(page);
+    assert.equal(before.loops,0);
     await page.waitForTimeout(300);
     const after = await counters(page);
     assert.equal(after.frames, before.frames);
@@ -80,11 +97,11 @@ try {
     assert.deepEqual(await shortcutPosition(), graphPosition);
     assert.deepEqual(await shortcuts.locator('li:visible kbd').allTextContents(), ['F','H','WASD']);
     await factoryCanvas.press('h');
-    const factoryFitRadius = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
+    const factoryFitRadius = await page.evaluate(() => App.view3d.viewer.camera.radius);
     await factoryCanvas.press('f');
-    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.camera.radius < radius, factoryFitRadius));
+    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.radius < radius, factoryFitRadius));
     await factoryCanvas.press('h');
-    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.radius), factoryFitRadius);
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.radius), factoryFitRadius);
   });
   await check('legacy layout, connections, shared palette, read-only plain snapshots', async () => {
     const result = await page.evaluate(() => {
@@ -106,15 +123,13 @@ try {
   });
   await check('2D selection → highlight and 3D click → existing inspector', async () => {
     await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[1]], false));
-    await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).mesh.renderOutline);
+    await page.waitForFunction(() => App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).outline.visible);
     await factoryCanvas.press('h');
     const target = await page.evaluate(() => {
       const viewer = App.view3d.viewer, node = App.graph._nodes[0], mesh = viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(node.id).id).mesh;
-      const engine = viewer.engine, camera = viewer.camera.camera;
-      const point = BABYLON.Vector3.Project(mesh.getAbsolutePosition(), BABYLON.Matrix.Identity(), viewer.scene.getTransformMatrix(),
-        camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+      const position = mesh.getWorldPosition(new FactSim3D.THREE.Vector3()).project(viewer.camera.camera);
       const rect = viewer.canvas.getBoundingClientRect();
-      return { id:node.id, x:rect.left + point.x * rect.width / engine.getRenderWidth(), y:rect.top + point.y * rect.height / engine.getRenderHeight() };
+      return { id:node.id,x:rect.left + (position.x + 1) * rect.width / 2,y:rect.top + (1 - position.y) * rect.height / 2 };
     });
     await page.mouse.click(target.x, target.y);
     await page.waitForFunction(id => App.canvas.selected_nodes[id] && App.selectionInspector.target.nodeId === id, target.id);
@@ -122,13 +137,40 @@ try {
   });
   await check('camera, labels and connection controls', async () => {
     await factoryCanvas.press('f');
-    const focused = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
+    const focused = await page.evaluate(() => App.view3d.viewer.camera.radius);
     await factoryCanvas.press('h');
-    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.camera.radius > radius, focused));
-    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.mode === BABYLON.Camera.PERSPECTIVE_CAMERA), true);
+    assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.radius > radius, focused));
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.isPerspectiveCamera), true);
     await page.locator('#view3dLabels').uncheck(); await page.locator('#view3dConnections').uncheck();
-    assert.equal(await page.evaluate(() => [...App.view3d.viewer.labels.labels.values()].every(row => !row.mesh.isEnabled()) && !App.view3d.viewer.connections.mesh.isEnabled()), true);
+    assert.equal(await page.evaluate(() => [...App.view3d.viewer.labels.labels.values()].every(row => !row.mesh?.visible) && !App.view3d.viewer.connections.mesh.visible), true);
     await page.locator('#view3dLabels').check(); await page.locator('#view3dConnections').check();
+  });
+  await check('floor grid takes fractional spacing and keeps the last valid value', async () => {
+    const input = page.locator('#view3dGridSpacing');
+    const readSpacing = () => page.evaluate(() => App.view3d.viewer.sceneManager.grid.material.uniforms.spacing.value);
+    const edit = async value => { await input.fill(value); await input.press('Tab'); };
+    assert.equal(await input.inputValue(),'1');
+    const before = await counters(page);
+    await edit('0.5');
+    assert.equal(await readSpacing(),0.5);
+    await page.waitForFunction(frames => App.view3d.viewer.frames > frames,before.frames);
+    for(const value of ['0','-1','']){
+      await edit(value);
+      assert.equal(await input.inputValue(),'0.5');
+      assert.equal(await readSpacing(),0.5);
+    }
+    await edit('2.75');
+    assert.equal(await readSpacing(),2.75);
+    const reopened = await page.context().newPage();
+    try {
+      await reopened.goto(page.url());
+      await reopened.waitForFunction(() => App.view3d?.gridSpacing === 2.75);
+      assert.equal(await reopened.locator('#view3dGridSpacing').inputValue(),'2.75');
+    } finally {
+      await reopened.close();
+    }
+    await edit('1');
+    assert.equal(await readSpacing(),1);
   });
   await check('live Work motion, node state and final snapshot', async () => {
     // Count foreground paints on the tab that is hidden during this simulation.
@@ -153,9 +195,25 @@ try {
       return work.processing && old && work.operationProgress > old.operationProgress;
     }));
     await page.waitForFunction(() => App.getVisualizationState().nodes.some(node => node.state === 'PROCESS'));
-    assert.ok(await page.evaluate(() => [...App.view3d.viewer.works.entries.values()].some(entry => BABYLON.Vector3.Distance(entry.previous, entry.target) > 0)));
+    assert.ok(await page.evaluate(() => [...App.view3d.viewer.works.entries.values()].some(entry => entry.previous.distanceTo(entry.target) > 0)));
     await runtime.stopSimulation();
     await page.waitForFunction(() => App.view3d.viewer.state.time === simNow() / 1000 && !App.view3d.viewer.state.running);
+    const label = await page.evaluate(() => {
+      const viewer = App.view3d.viewer;
+      const work = [...viewer.works.entries.values()].find(entry => entry.work.type)?.work;
+      if(!work) return null;
+      const entity = App.runtimeInstancesForGraph(App.graph).get(work.id);
+      const type = App.entityModelForGraph(App.graph).get(entity.typeId);
+      const entry = viewer.labels.workLabels.get(work.id);
+      return {id:entry.id,type:entry.type,entityId:entity.id,entityType:type.name};
+    });
+    assert.ok(label);
+    assert.equal(label.id,label.entityId);
+    assert.equal(label.type,label.entityType);
+    await page.locator('#view3dLabels').uncheck();
+    assert.equal(await page.evaluate(() => [...App.view3d.viewer.labels.workLabels.values()].some(entry => entry.mesh?.visible)),false);
+    await page.locator('#view3dLabels').check();
+    await page.waitForFunction(() => [...App.view3d.viewer.labels.workLabels.values()].some(entry => entry.mesh?.visible));
     assert.equal(await page.evaluate(() => App.canvas.testForegroundDraws), 0);
     await page.evaluate(() => {
       App.canvas.testRestoreForegroundDraw();
@@ -173,7 +231,10 @@ try {
     const after = await counters(page);
     assert.equal(after.frames, before.frames); assert.equal(after.snapshots, before.snapshots);
     await runtime.stopSimulation();
-    await page.waitForFunction(() => App.view3d.viewer.active && App.view3d.viewer.state.time === simNow() / 1000);
+    await page.waitForFunction(() => {
+      const viewer = App.view3d.viewer;
+      return viewer.active && viewer.state.time === simNow() / 1000 && !viewer.stateChanged && !viewer.renderRequested;
+    });
     await runtime.setPlaybackSpeed(1, false);
     return { pausedFrames:after.frames, pausedSnapshots:after.snapshots };
   });
@@ -213,6 +274,7 @@ try {
     return result;
   });
   await check('actual GLB loader, optional model replacement and disposal', async () => {
+    assert.equal(await page.evaluate(() => !!FactSim3D.threeLoaders),false);
     // Minimal valid glTF triangle with an embedded buffer; no downloaded model.
     const binary = Buffer.alloc(36);
     [0,0,0, 1,0,0, 0,1,0].forEach((value, index) => binary.writeFloatLE(value, index * 4));
@@ -224,7 +286,11 @@ try {
     const header = Buffer.alloc(20); header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4);
     header.writeUInt32LE(28 + padded.length + binary.length, 8); header.writeUInt32LE(padded.length, 12); header.writeUInt32LE(0x4e4f534a, 16);
     const binHeader = Buffer.alloc(8); binHeader.writeUInt32LE(binary.length, 0); binHeader.writeUInt32LE(0x004e4942, 4);
-    await fs.writeFile(path.join(temporary, 'view3d-fixture.glb'), Buffer.concat([header, padded, binHeader, binary]));
+    const fixtureRoute = '**/tmp/view3d-fixture.glb';
+    await page.route(fixtureRoute, route => route.fulfill({
+      contentType:'model/gltf-binary',
+      body:Buffer.concat([header, padded, binHeader, binary])
+    }));
     await page.evaluate(() => {
       FactSim3D.models.register('test-model', 'tmp/view3d-fixture.glb');
       App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id, { model:'test-model' });
@@ -232,9 +298,18 @@ try {
     await page.waitForFunction(() => !!App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
     // Verify the imported model reaches a ready scene before testing disposal.
     // Removing it during parallel shader compilation can produce driver warnings.
-    await page.waitForFunction(() => App.view3d.viewer.scene.isReady());
-    await page.evaluate(() => { App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id, { model:'' }); });
+    await page.waitForFunction(() => App.view3d.viewer.frameId === null);
+    await page.evaluate(async () => {
+      const blob = await (await fetch('tmp/view3d-fixture.glb')).blob();
+      FactSim3D.models.register('test-local-file',new File([blob],'fixture.glb'));
+      App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id,{ model:'test-local-file' });
+    });
+    await page.waitForFunction(() => !!App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
+    await page.evaluate(() => {
+      App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id,{ model:'' });
+    });
     await page.waitForFunction(() => !App.view3d.viewer.nodes.entries.get(App.factoryLayout3D.objectForNode(App.graph._nodes[1].id).id).model);
+    await page.unroute(fixtureRoute);
   });
   await check('workspace tabs switch one left menu at a time and keep the canvas visible', async () => {
     const graphTab = page.locator('#visualizationTabGraph');
@@ -275,13 +350,20 @@ try {
     const size = await page.evaluate(() => {
       const viewer = App.view3d.viewer;
       return { width:viewer.canvas.clientWidth, height:viewer.canvas.clientHeight,
-        aspect:viewer.engine.getRenderWidth() / viewer.engine.getRenderHeight() };
+        aspect:viewer.canvas.width / viewer.canvas.height };
     });
     assert.ok(Math.abs(size.aspect - size.width / size.height) < 0.01);
     await page.locator('[data-mobile-panel="menu"]').click(); await page.waitForFunction(() => !App.view3d.viewer.active);
     await page.locator('#workspaceTabAI').click();
     assert.equal(await page.locator('#aiChatInput').isVisible(), true);
     await page.locator('[data-mobile-panel="timeline"]').click();
+    await page.locator('#timelineHeader').waitFor({state:'visible'});
+    const toolbar = await page.locator('#timelineChartActions').evaluate(actions => ({
+      height:actions.parentElement.clientHeight,
+      allActionsFit:actions.scrollWidth <= actions.clientWidth
+    }));
+    assert.ok(toolbar.height <= 48);
+    assert.equal(toolbar.allActionsFit,true);
     await page.locator('[data-mobile-panel="canvas"]').click(); await page.waitForFunction(() => App.view3d.viewer.active);
     const mobilePosition = await shortcutPosition();
     await page.screenshot({ path:path.join(temporary, 'view3d-mobile.png') });
@@ -298,12 +380,42 @@ try {
   });
   await check('the bottom dock shows only Timeline and can still pop out', async () => {
     assert.equal(await page.locator('#timelineDock [role="tab"]').count(), 0);
+    const header = await page.locator('#timelineHeader').boundingBox();
+    const chart = await page.locator('#timelineCanvas').boundingBox();
+    assert.ok(header && header.height <= 36);
+    assert.ok(chart && chart.height > header.height);
     const opened = page.waitForEvent('popup');
     await page.locator('#timelineChartPopoutBtn').click();
     const popup = await opened;
     assert.equal(await popup.locator('#timelineCanvas').isVisible(), true);
     await popup.locator('.workspacePopoutActions button').last().click();
     await page.locator('#timelineDock #timelineCanvas').waitFor({ state:'visible' });
+  });
+  await check('dragging the side menu resizes the 3D canvas and the timeline dock', async () => {
+    await page.evaluate(() => App.setSidebarHidden(false,{persist:false}));
+    const rail = page.locator('#sidebarDragRail');
+    const sidebar = page.locator('#sidebar');
+    assert.equal(await rail.evaluate(element => getComputedStyle(element,'::before').content),'none');
+    assert.equal(await rail.evaluate(element => getComputedStyle(element).cursor),'ew-resize');
+    const before = await sidebar.evaluate(menu => menu.offsetWidth);
+    const drag = async delta => {
+      await page.waitForFunction(() => {
+        const sidebar = document.getElementById('sidebar').getBoundingClientRect();
+        const handle = document.getElementById('sidebarDragRail').getBoundingClientRect();
+        return Math.abs(handle.left + handle.width / 2 - sidebar.right) < 1;
+      });
+      const {x,y,width,height} = await rail.boundingBox();
+      await page.mouse.move(x + width / 2,y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2 + delta,y + height / 2,{steps:8});
+      await page.mouse.up();
+    };
+    await drag(120);
+    assert.equal(await sidebar.evaluate(menu => menu.offsetWidth),before + 120);
+    await page.waitForFunction(width => [document.getElementById('view3dCanvas'),document.getElementById('timelineDock')]
+      .every(element => Math.abs(element.getBoundingClientRect().left - width) < 1),before + 120);
+    await drag(-120);
+    assert.equal(await sidebar.evaluate(menu => menu.offsetWidth),before);
   });
   await check('Graph editing still works after switching the canvas', async () => {
     await page.locator('#visualizationTabGraph').click();
@@ -337,10 +449,10 @@ try {
     assert.equal(await list.locator('option').count(),count+1);
     const id = await list.inputValue();
     assert.ok(id);
-    const radius = await page.evaluate(() => App.view3d.viewer.camera.camera.radius);
+    const radius = await page.evaluate(() => App.view3d.viewer.camera.radius);
     await list.selectOption({index:1});
     await list.selectOption(id);
-    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.camera.radius),radius);
+    assert.equal(await page.evaluate(() => App.view3d.viewer.camera.radius),radius);
     await page.locator('#visualizationTabGraph').click();
     await graphCanvas.focus();
     await page.keyboard.press('Delete');
@@ -348,12 +460,97 @@ try {
     assert.equal(await list.locator('option').count(),count);
     assert.equal(await page.evaluate(id=>App.view3d.viewer.nodes.entries.has(id),id),false);
   });
+  await check('animation and model colors are selected independently and restored from project JSON', async () => {
+    await runtime.loadExample('simple');
+    await page.waitForFunction(() => App.view3d.viewer.animations.robots.size === 2);
+    const type = page.locator('#view3dEntityType');
+    const animation = page.locator('#view3dEntityAnimation');
+    const entityColor = page.locator('#view3dEntityColor');
+    const equipment = page.locator('#view3dEquipment');
+    const equipmentColor = page.locator('#view3dEquipmentColor');
+    const [robot,otherRobot] = await page.evaluate(() => [...App.view3d.viewer.animations.robots.keys()]);
+    const [first,second] = await page.evaluate(() => App.entityModelForGraph(App.graph).list().map(row => ({
+      id:row.typeId, appearance:row.appearance
+    })));
+    assert.ok(first && second && robot && otherRobot);
+    assert.equal(await entityColor.locator('option').count(),11);
+    assert.equal(await equipmentColor.locator('option').count(),11);
+    await equipment.selectOption(robot);
+    assert.equal(await equipmentColor.inputValue(),'');
+    await equipmentColor.selectOption('#426eab');
+    const robotColors = await page.evaluate(([firstId,otherId]) => {
+      const viewer = App.view3d.viewer;
+      const hasPaint = (id,hex) => {
+        const robot = viewer.animations.robots.get(id);
+        const arm = robot.assemblies.find(part => part.mesh.name === 'robot-upper-arm');
+        const tint = new FactSim3D.THREE.Color(hex);
+        return [arm.shared.detail,arm.shared.distant].every(geometry => {
+          const colors = geometry.getAttribute('color');
+          for(let i=0;i<colors.count;i++){
+            if(Math.abs(colors.getX(i) - tint.r) < 1e-5 && Math.abs(colors.getY(i) - tint.g) < 1e-5 &&
+              Math.abs(colors.getZ(i) - tint.b) < 1e-5) return true;
+          }
+          return false;
+        });
+      };
+      return [hasPaint(firstId,'#426eab'),hasPaint(otherId,'#ffd122')];
+    },[robot,otherRobot]);
+    assert.deepEqual(robotColors,[true,true]);
+    await equipment.selectOption(otherRobot);
+    assert.equal(await equipmentColor.inputValue(),'');
+    await type.selectOption(first.id);
+    assert.equal(await animation.inputValue(),'box');
+    await entityColor.selectOption('#c95852');
+    await animation.selectOption('agv');
+    await type.selectOption(second.id);
+    await animation.selectOption('worker');
+    await entityColor.selectOption('#558c5c');
+    const saved = await page.evaluate(() => App.serializeGraphDataForSave());
+    await page.evaluate(project => {
+      App.applyGraphData(JSON.parse(JSON.stringify(project)),{source:'file'});
+    },saved);
+    await equipment.selectOption(robot);
+    assert.equal(await equipmentColor.inputValue(),'#426eab');
+    await equipmentColor.selectOption('');
+    assert.equal(await page.evaluate(id => App.factoryLayout3D.object(id).animation.color,robot),undefined);
+    await type.selectOption(first.id);
+    assert.equal(await animation.inputValue(),'agv');
+    assert.equal(await entityColor.inputValue(),'#c95852');
+    await type.selectOption(second.id);
+    assert.equal(await animation.inputValue(),'worker');
+    assert.equal(await entityColor.inputValue(),'#558c5c');
+    const appearances = await page.evaluate(ids => ids.map(id => App.entityModelForGraph(App.graph).get(id).appearance),[first.id,second.id]);
+    assert.deepEqual(appearances,[{...first.appearance,animation3d:'agv',color3d:'#c95852'},
+      {...second.appearance,animation3d:'worker',color3d:'#558c5c'}]);
+    await animation.selectOption('box');
+    assert.equal(await page.evaluate(id => App.entityModelForGraph(App.graph).get(id).appearance.animation3d,second.id),undefined);
+    assert.equal(await entityColor.inputValue(),'#558c5c');
+    await entityColor.selectOption('');
+    assert.equal(await page.evaluate(id => App.entityModelForGraph(App.graph).get(id).appearance.color3d,second.id),undefined);
+  });
   await check('resource and browser console cleanliness', async () => {
     assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.resourceErrors, []); assert.deepEqual(report.consoleErrors, []);
   });
-  await check('failed Babylon load is isolated; Retry recovers', async () => {
+  await check('welding animation is available in the equipment menu and survives a project round trip', async () => {
+    const equipment = page.locator('#view3dEquipment'), animation = page.locator('#view3dAnimation');
+    const robot = await page.evaluate(() => App.view3d.viewer.animations.robots.keys().next().value);
+    await equipment.selectOption(robot);
+    await animation.selectOption('welding');
+    const color = page.locator('#view3dEquipmentColor');
+    await color.selectOption('#6ba8d3');
+    await page.waitForFunction(id => App.view3d.viewer.animations.weldingCells.get(id)?.color === '#6ba8d3',robot);
+    const project = await page.evaluate(() => App.serializeGraphDataForSave());
+    await page.evaluate(data => App.applyGraphData(JSON.parse(JSON.stringify(data)),{source:'file'}),project);
+    await equipment.selectOption(robot);
+    assert.equal(await animation.inputValue(),'welding');
+    assert.equal(await color.inputValue(),'#6ba8d3');
+    assert.equal(await page.evaluate(id => App.view3d.viewer.animations.weldingCells.get(id)?.robots.length,robot),2);
+    await animation.selectOption('robot');
+    assert.equal(await page.evaluate(id => App.view3d.viewer.animations.weldingCells.has(id),robot),false);
+  });
+  await check('failed Three.js load is isolated; Retry recovers', async () => {
     const failurePage = await page.context().newPage();
-    await failurePage.route('**/js/vendor/babylon/babylon.js', route => route.abort());
+    await failurePage.route(/\/js\/vendor\/three\/three\.min\.js(\?|$)/, route => route.abort());
     await failurePage.goto(page.url());
     await failurePage.waitForFunction(() => App.graph && App.view3d);
     await failurePage.evaluate(() => { stopSimulation(); document.body.classList.add('landing-hidden'); });
@@ -364,7 +561,7 @@ try {
     assert.equal(await failurePage.evaluate(() => getComputedStyle(document.getElementById('graph')).visibility), 'visible');
     await failurePage.locator('#visualizationTab3D').click();
     await failurePage.waitForFunction(() => !document.getElementById('view3dRetry').hidden);
-    await failurePage.unroute('**/js/vendor/babylon/babylon.js');
+    await failurePage.unroute(/\/js\/vendor\/three\/three\.min\.js(\?|$)/);
     await failurePage.locator('#view3dRetry').click();
     await failurePage.waitForFunction(() => App.view3d.viewer?.active);
     await failurePage.close();
@@ -372,8 +569,8 @@ try {
   report.status = 'PASS';
 }catch(error){ report.status = 'FAIL'; report.error = error.stack; process.exitCode = 1; }
 finally {
-  await fs.writeFile(path.join(output, 'verification.json'), JSON.stringify(report, null, 2));
+  await fs.writeFile(path.join(repoRoot, reportPath), JSON.stringify(report, null, 2));
   await runtime.close();
 }
 console.log(JSON.stringify({ status:report.status, checks:report.checks.map(({ name, ok, error }) => ({ name, ok, error })),
-  errors:report.error, report:'artifacts/view3d/verification.json' }, null, 2));
+  errors:report.error, report:reportPath }, null, 2));

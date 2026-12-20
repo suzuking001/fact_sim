@@ -658,154 +658,139 @@ if(btnBenchmark){
   window.addEventListener('keydown', (e)=>{ if(e.key==='Escape') close(); });
 })();
 
-// Sidebar drawer (drag rail)
+// Sidebar drawer and width adjustment.
 (function(){
   const rail = document.getElementById('sidebarDragRail');
   const sidebar = document.getElementById('sidebar');
   const body = document.body;
   if(!rail || !sidebar || !body) return;
 
-  const hideSnapW = 72;
-  let mode = '';
-  let sidebarWidth = 0;
-  let currentVisibleWidth = 0;
+  const rootStyle = document.documentElement.style;
+  const isHidden = ()=> body.classList.contains('sidebar-hidden');
+  const currentLayout = ()=> body.classList.contains('mobile-ui') ? 'mobile'
+    : body.classList.contains('tablet-ui') ? 'tablet' : 'desktop';
+  const widthProperty = layout => '--sidebar-width-' + layout;
+  const widthKey = layout => 'fact-sim.sidebar-width.' + layout;
   const readSavedState = ()=>{
-    try{
-      return localStorage.getItem('sidebar-hidden') === '1';
-    }catch(_e){
-      return false;
-    }
+    try{ return localStorage.getItem('sidebar-hidden') === '1'; }
+    catch(_e){ return false; }
   };
-  const getSidebarWidth = ()=>{
-    const rect = sidebar.getBoundingClientRect();
-    if(rect && rect.width > 0) return rect.width;
+  const setWidth = (layout,width)=> rootStyle.setProperty(widthProperty(layout),`${Math.round(width)}px`);
+  const saveWidth = layout =>{
+    const width = sidebar.offsetWidth;
+    setWidth(layout,width);
+    try{ localStorage.setItem(widthKey(layout),String(width)); }catch(_e){}
+  };
+  for(const layout of ['desktop','tablet','mobile']){
     try{
-      const raw = String(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width') || '').trim();
-      const parsed = parseFloat(raw);
-      if(isFinite(parsed) && parsed > 0) return parsed;
+      const width = Number(localStorage.getItem(widthKey(layout)));
+      if(Number.isFinite(width) && width > 0) setWidth(layout,width);
     }catch(_e){}
-    return 340;
-  };
-  const canUseDesktopDrag = ()=> !body.classList.contains('mobile-ui') && !body.classList.contains('tablet-ui');
-  const setCursor = (value)=>{
-    const next = value || '';
-    try{ document.documentElement.style.cursor = next; }catch(_e){}
-    body.style.cursor = next;
-  };
-  const clearDragStyles = ()=>{
-    body.classList.remove('sidebar-dragging');
-    sidebar.style.removeProperty('transform');
-    rail.style.removeProperty('left');
-    setCursor('');
-  };
-  const clampVisibleWidth = (value)=>{
-    const width = sidebarWidth || getSidebarWidth();
-    const next = Number(value);
-    if(!isFinite(next)) return width;
-    return Math.max(0, Math.min(width, next));
-  };
-  const positionRail = (visibleWidth)=>{
-    const left = Math.max(0, Math.round(clampVisibleWidth(visibleWidth) - 8));
-    rail.style.left = `${left}px`;
-  };
-  const applySidebarPreview = (visibleWidth)=>{
-    const desired = clampVisibleWidth(visibleWidth);
-    currentVisibleWidth = desired;
-    const width = sidebarWidth || getSidebarWidth();
-    sidebar.style.transform = `translateX(${Math.round(desired - width)}px)`;
-    positionRail(desired);
-  };
-  // initial state from localStorage
-  try{
-    if(readSavedState()) body.classList.add('sidebar-hidden');
-  }catch(e){}
-  const updateRailState = ()=>{
-    const hidden = body.classList.contains('sidebar-hidden');
+  }
+  if(readSavedState()) body.classList.add('sidebar-hidden');
+
+  function updateRailState(){
+    const hidden = isHidden();
     sidebar.inert = hidden;
-    rail.setAttribute('aria-expanded', hidden ? 'false' : 'true');
-    const label = hidden ? 'Drag right to show side panel' : 'Drag left on edge to hide side panel';
-    rail.setAttribute('aria-label', label);
+    rail.setAttribute('aria-expanded',String(!hidden));
+    const label = hidden ? 'Click or drag to show the side menu' : 'Drag to resize the side menu or click to hide it';
+    rail.setAttribute('aria-label',label);
     rail.title = label;
-  };
-  const setSidebarHidden = (hidden, options)=>{
-    const opt = options || {};
-    const next = !!hidden;
-    clearDragStyles();
-    body.classList.toggle('sidebar-hidden', next);
-    if(opt.persist !== false && !body.classList.contains('mobile-ui')){
-      try{ localStorage.setItem('sidebar-hidden', next ? '1' : '0'); }catch(_e){}
-    }
+  }
+  function showSidebar(hidden){
+    body.classList.toggle('sidebar-hidden',hidden);
     updateRailState();
-    try{ if(App.canvas && App.canvas.draw) App.canvas.draw(true,true); }catch(_e){}
-    try{
-      if(opt.syncMobileUi === false) return;
-      if(typeof App.syncMobileUiState === 'function') App.syncMobileUiState();
-    }catch(_e){}
-  };
-  App.isSidebarHidden = ()=> body.classList.contains('sidebar-hidden');
+    App.canvas?.setDirty?.(true,true);
+  }
+  let drag = null;
+  let suppressPointerClick = false;
+  function endDrag(){
+    const { pointerId } = drag;
+    drag = null;
+    body.classList.remove('sidebar-dragging');
+    if(rail.hasPointerCapture(pointerId)) rail.releasePointerCapture(pointerId);
+  }
+  function cancelDrag(){
+    if(!drag) return;
+    suppressPointerClick = true;
+    rootStyle.setProperty(widthProperty(drag.layout),drag.originalWidth);
+    showSidebar(drag.hidden);
+    endDrag();
+  }
+  function setSidebarHidden(hidden,options = {}){
+    cancelDrag();
+    showSidebar(Boolean(hidden));
+    if(options.persist !== false && currentLayout() === 'desktop'){
+      try{ localStorage.setItem('sidebar-hidden',hidden ? '1' : '0'); }catch(_e){}
+    }
+    if(options.syncMobileUi !== false) App.syncMobileUiState?.();
+  }
+  App.isSidebarHidden = isHidden;
   App.setSidebarHidden = setSidebarHidden;
-  App.toggleSidebarHidden = ()=> setSidebarHidden(!body.classList.contains('sidebar-hidden'));
+  App.toggleSidebarHidden = ()=> setSidebarHidden(!isHidden());
   App.getSavedSidebarHidden = readSavedState;
   updateRailState();
 
-  rail.addEventListener('mousedown', (event)=>{
-    if(!canUseDesktopDrag() || event.button !== 0) return;
-    sidebarWidth = getSidebarWidth();
-    currentVisibleWidth = body.classList.contains('sidebar-hidden') ? 0 : sidebarWidth;
-    mode = body.classList.contains('sidebar-hidden') ? 'reveal' : 'dock';
-    body.classList.add('sidebar-dragging');
-    setCursor('ew-resize');
-    if(mode === 'reveal'){
-      setSidebarHidden(false, { persist:false, syncMobileUi:false });
-      body.classList.add('sidebar-dragging');
-      setCursor('ew-resize');
-      applySidebarPreview(sidebarWidth);
-    }
-    event.preventDefault();
+  rail.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button !== 0 || drag) return;
+    const layout = currentLayout(), hidden = isHidden();
+    suppressPointerClick = false;
+    drag = { pointerId:event.pointerId, layout, hidden, startX:event.clientX, startWidth:hidden ? 0 : sidebar.offsetWidth,
+      originalWidth:rootStyle.getPropertyValue(widthProperty(layout)), started:false };
+    rail.setPointerCapture(event.pointerId);
   });
-
-  window.addEventListener('mousemove', (event)=>{
-    if(!mode) return;
-    const desired = clampVisibleWidth(event.clientX);
-    if(desired <= hideSnapW){
-      currentVisibleWidth = 0;
-      setSidebarHidden(true, { persist:false, syncMobileUi:false });
+  rail.addEventListener('pointermove',event=>{
+    if(!drag || event.pointerId !== drag.pointerId) return;
+    const delta = event.clientX - drag.startX;
+    if(!drag.started){
+      if(Math.abs(delta) < 4) return;
+      drag.started = true;
+      suppressPointerClick = true;
       body.classList.add('sidebar-dragging');
-      setCursor('ew-resize');
-      positionRail(0);
+    }
+    const width = drag.startWidth + delta;
+    const hidden = drag.layout === 'desktop' && width <= 72;
+    if(!hidden) setWidth(drag.layout,width);
+    if(hidden !== isHidden()) showSidebar(hidden);
+  });
+  rail.addEventListener('pointerup',event=>{
+    if(!drag || event.pointerId !== drag.pointerId) return;
+    const {layout,started,hidden,originalWidth} = drag;
+    endDrag();
+    if(!started) return;
+    if(isHidden()) rootStyle.setProperty(widthProperty(layout),originalWidth);
+    else saveWidth(layout);
+    if(isHidden() !== hidden) setSidebarHidden(isHidden());
+  });
+  for(const eventName of ['pointercancel','lostpointercapture']){
+    rail.addEventListener(eventName,event=>{
+      if(event.pointerId === drag?.pointerId) cancelDrag();
+    });
+  }
+  rail.addEventListener('click',event=>{
+    if(event.detail && suppressPointerClick) return;
+    if(currentLayout() === 'mobile') App.setMobileUiPanel('canvas');
+    else if(currentLayout() === 'tablet') App.setTabletUiAction('menu');
+    else App.toggleSidebarHidden();
+  });
+  rail.addEventListener('keydown',event=>{
+    if(event.key === 'Escape' && drag){
+      event.preventDefault();
+      cancelDrag();
       return;
     }
-    if(body.classList.contains('sidebar-hidden')){
-      setSidebarHidden(false, { persist:false, syncMobileUi:false });
-      body.classList.add('sidebar-dragging');
-      setCursor('ew-resize');
-    }
-    applySidebarPreview(desired);
-  });
-
-  rail.addEventListener('keydown', (event)=>{
-    if(event.key !== 'Enter' && event.key !== ' ') return;
+    if(!['ArrowLeft','ArrowRight'].includes(event.key)) return;
     event.preventDefault();
-    App.toggleSidebarHidden();
-  });
-
-  window.addEventListener('mouseup', ()=>{
-    if(!mode) return;
-    const wasMode = mode;
-    const shouldHide = currentVisibleWidth <= hideSnapW;
-    mode = '';
-    setSidebarHidden(shouldHide);
-    if(typeof App.showToast === 'function' && (wasMode === 'dock' || wasMode === 'reveal')){
-      App.showToast(shouldHide ? 'Menu hidden' : 'Menu shown');
+    if(isHidden()){
+      if(event.key === 'ArrowRight') setSidebarHidden(false);
+      return;
     }
+    const layout = currentLayout();
+    setWidth(layout,sidebar.offsetWidth + (event.key === 'ArrowRight' ? 16 : -16));
+    saveWidth(layout);
   });
-
-  window.addEventListener('resize', ()=>{
-    mode = '';
-    clearDragStyles();
-    updateRailState();
-  });
-
+  window.addEventListener('blur',cancelDrag);
+  window.addEventListener('resize',cancelDrag);
 })();
 
 // Phone viewer layout and bottom navigation

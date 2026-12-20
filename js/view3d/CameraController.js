@@ -2,178 +2,165 @@
   'use strict';
   const view3d = root.FactSim3D;
   class CameraController {
-    constructor(scene, canvas, { getSelectedMesh, canPanWithLeftButton }){
-      const B = root.BABYLON;
-      this.camera = new B.ArcRotateCamera('factory-camera', -Math.PI / 2, Math.PI / 3, 20, B.Vector3.Zero(), scene);
-      this.camera.attachControl(canvas, true, false, 0);
-      this.canvas = canvas;
-      this.getSelectedMesh = getSelectedMesh;
-      this.canPanWithLeftButton = canPanWithLeftButton;
-      this.camera.inputs.attached.pointers.buttons = [2];
-      this.camera.movement.input.inputMap = [];
-      this.camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
-      this.camera.inputs.removeByType('ArcRotateCameraMouseWheelInput');
-      this.camera.upperRadiusLimit = 100000;
-      this.camera.minZ = 0.01;
-      this.camera.maxZ = 1000000;
-      this.camera.lowerRadiusLimit = this.camera.minZ * 4;
+    constructor(canvas, { getSelectedMesh, canPanWithLeftButton }){
+      const T = view3d.THREE;
+      this.camera = new T.PerspectiveCamera(0.8 * 180 / Math.PI,1,0.01,1000000);
+      this.canvas = canvas; this.getSelectedMesh = getSelectedMesh; this.canPanWithLeftButton = canPanWithLeftButton;
+      this.target = new T.Vector3();
+      this.alpha = Math.PI / 2; this.beta = Math.PI / 3; this.radius = 20;
+      this.up = new T.Vector3(0,1,0);
       this.bounds = { minX:-5, maxX:5, minZ:-5, maxZ:5, maxY:1 };
-      this.mouseListeners = new AbortController();
-      const pointerOptions = { capture:true, signal:this.mouseListeners.signal };
-      canvas.addEventListener('pointerdown', event => this.beginMouseDrag(event), pointerOptions);
-      canvas.addEventListener('pointermove', event => this.moveMouseDrag(event), pointerOptions);
-      canvas.addEventListener('wheel', event => this.zoom(event), { ...pointerOptions, passive:false });
+      this.gestures = new Map();
+      this.listeners = new AbortController();
+      const options = { capture:true, signal:this.listeners.signal };
+      canvas.addEventListener('pointerdown',event => this.begin(event),options);
+      canvas.addEventListener('pointermove',event => this.drag(event),options);
       for(const name of ['pointerup','pointercancel','lostpointercapture']){
-        canvas.addEventListener(name, event => {
-          const drag = this.mouseDrag;
-          if(drag?.id !== event.pointerId) return;
-          if(drag.button === 1) event.stopImmediatePropagation();
-          if(drag.button === 0 && drag.started && name === 'pointerup') this.panReleaseEvent = event;
-          this.endMouseDrag();
-        }, pointerOptions);
+        canvas.addEventListener(name,event => this.end(event),options);
       }
-      canvas.addEventListener('mousedown', event => { if(event.button === 1) event.preventDefault(); }, pointerOptions);
-      root.addEventListener('blur', () => this.endMouseDrag(), { signal:this.mouseListeners.signal });
-    }
-    beginMouseDrag(event){
-      this.panReleaseEvent = null;
-      if(event.pointerType !== 'mouse' || (event.button !== 1 && !(event.button === 0 && this.canPanWithLeftButton()))) return;
-      const middle = event.button === 1;
-      this.mouseDrag = { id:event.pointerId, button:event.button, x:event.clientX, y:event.clientY, started:middle };
-      if(middle){
+      canvas.addEventListener('wheel',event => {
+        if(!event.deltaY) return;
         event.preventDefault();
-        event.stopImmediatePropagation();
-        this.canvas.setPointerCapture(event.pointerId);
-      }
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+        this.zoom(Math.exp(Math.max(-1,Math.min(1,event.deltaY * unit * 0.0015))));
+      },{ ...options, passive:false });
+      canvas.addEventListener('mousedown',event => { if(event.button === 1) event.preventDefault(); },options);
+      root.addEventListener('blur',() => this.cancel(),{ signal:this.listeners.signal });
+      this.updateTransform();
     }
-    moveMouseDrag(event){
-      const drag = this.mouseDrag;
-      if(!drag || event.pointerId !== drag.id) return;
-      const middle = drag.button === 1;
-      if(!(event.buttons & (middle ? 4 : 1))){ this.endMouseDrag(); return; }
-      if(middle) event.stopImmediatePropagation();
-      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-      if(!drag.started){
-        if(Math.hypot(dx,dy) < 4) return;
-        drag.started = true;
-        this.canvas.setPointerCapture(event.pointerId);
-      }
-      drag.x = event.clientX; drag.y = event.clientY;
-      if(!middle || event.shiftKey) this.pan(dx,dy);
-      else if(dx || dy){
-        if(drag.pivot === undefined) drag.pivot = this.getSelectedMesh()?.getAbsolutePosition().clone() ?? null;
-        this.rotateOrbit(dx,dy,drag.pivot);
-      }
+    begin(event){
+      this.completedDrag = null;
+      if(event.button === 0 && !this.canPanWithLeftButton()) return;
+      if(event.button !== 0 && event.button !== 1) return;
+      const gesture = { x:event.clientX, y:event.clientY, button:event.button, touch:event.pointerType === 'touch', moved:false };
+      this.gestures.set(event.pointerId,gesture);
+      if(event.button > 0) this.canvas.setPointerCapture(event.pointerId);
+      if(gesture.touch && this.gestures.size > 1) for(const active of this.gestures.values()) active.moved = true;
     }
-    isClick(event){ return event.button === 0 && event !== this.panReleaseEvent; }
+    drag(event){
+      const gesture = this.gestures.get(event.pointerId);
+      if(!gesture) return;
+      const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+      if(!gesture.moved && Math.hypot(dx,dy) < 4) return;
+      gesture.moved = true;
+      this.canvas.setPointerCapture(event.pointerId);
+      const other = gesture.touch && [...this.gestures.values()].find(active => active !== gesture && active.touch);
+      if(other){
+        const before = Math.hypot(gesture.x - other.x,gesture.y - other.y);
+        const after = Math.hypot(event.clientX - other.x,event.clientY - other.y);
+        this.pan(dx / 2,dy / 2);
+        if(before > 1 && after > 1) this.zoom(before / after);
+      }else if(!gesture.touch && (gesture.button === 0 || (gesture.button === 1 && event.shiftKey))){
+        this.pan(dx,dy);
+      }else{
+        if(gesture.pivot === undefined) gesture.pivot = this.selectedPosition();
+        this.rotateOrbit(dx,dy,gesture.pivot);
+      }
+      gesture.x = event.clientX; gesture.y = event.clientY;
+    }
+    end(event){
+      const gesture = this.gestures.get(event.pointerId);
+      if(!gesture) return;
+      if(event.type === 'pointerup' && gesture.moved) this.completedDrag = event;
+      this.gestures.delete(event.pointerId);
+    }
+    cancel(){
+      for(const id of this.gestures.keys()) if(this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
+      this.gestures.clear();
+    }
+    isClick(event){ return event.button === 0 && event !== this.completedDrag; }
+    selectedPosition(){
+      return this.getSelectedMesh()?.getWorldPosition(new view3d.THREE.Vector3()) ?? null;
+    }
+    updateTransform(){
+      const horizontal = this.radius * Math.sin(this.beta);
+      this.camera.position.set(horizontal * Math.cos(this.alpha),this.radius * Math.cos(this.beta),horizontal * Math.sin(this.alpha))
+        .add(this.target);
+      this.camera.lookAt(this.target);
+      this.camera.updateMatrixWorld();
+    }
     rotateOrbit(dx,dy,pivot){
-      const B = root.BABYLON, camera = this.camera;
-      const alpha = camera.alpha - dx * 0.006;
-      const beta = Math.max(camera.lowerBetaLimit ?? -Infinity,
-        Math.min(camera.upperBetaLimit ?? Infinity, camera.beta - dy * 0.006));
+      const T = view3d.THREE;
+      const alpha = this.alpha + dx * 0.006;
+      const beta = Math.max(0.001,Math.min(Math.PI - 0.001,this.beta - dy * 0.006));
       if(pivot){
-        // Turn the camera and its look-at point together to keep the pivot fixed on screen.
-        const pitchAxis = new B.Vector3(Math.sin(camera.alpha),0,-Math.cos(camera.alpha));
-        const pitch = B.Quaternion.RotationAxis(pitchAxis,beta - camera.beta);
-        const yaw = B.Quaternion.RotationAxis(B.Axis.Y,camera.alpha - alpha);
-        camera.target.rotateByQuaternionAroundPointToRef(yaw.multiply(pitch),pivot,camera.target);
+        // Rotate the camera and target together about the selected equipment.
+        const pitchAxis = new T.Vector3(Math.sin(this.alpha),0,-Math.cos(this.alpha));
+        const pitch = new T.Quaternion().setFromAxisAngle(pitchAxis,beta - this.beta);
+        const yaw = new T.Quaternion().setFromAxisAngle(this.up,this.alpha - alpha);
+        this.target.sub(pivot).applyQuaternion(yaw.multiply(pitch)).add(pivot);
       }
-      camera.alpha = alpha;
-      camera.beta = beta;
-    }
-    endMouseDrag(){
-      const drag = this.mouseDrag;
-      this.mouseDrag = null;
-      if(drag && this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
-    }
-    hasInertia(){
-      const camera = this.camera;
-      return !!(camera.inertialAlphaOffset || camera.inertialBetaOffset || camera.inertialRadiusOffset ||
-        camera.inertialPanningX || camera.inertialPanningY);
+      this.alpha = alpha; this.beta = beta;
+      this.updateTransform();
     }
     pan(dx,dy){
-      const B = root.BABYLON, camera = this.camera;
-      const height = 2 * camera.radius * Math.tan(camera.fov / 2);
-      const offset = camera.getDirection(new B.Vector3(-dx,dy,0)).scaleInPlace(height / Math.max(1,this.canvas.clientHeight));
-      camera.target.addInPlace(offset);
+      const scale = 2 * this.radius * Math.tan(this.camera.fov * Math.PI / 360) / Math.max(1,this.canvas.clientHeight);
+      this.target.add(new view3d.THREE.Vector3(-dx,dy,0).applyQuaternion(this.camera.quaternion).multiplyScalar(scale));
+      this.updateTransform();
     }
-    zoom(event){
-      if(!event.deltaY) return;
-      event.preventDefault();
-      const B = root.BABYLON, camera = this.camera;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvas.clientHeight : 1;
-      const factor = Math.exp(Math.max(-1, Math.min(1, event.deltaY * unit * 0.0015)));
-      camera.getViewMatrix();
-      const forward = camera.getForwardRay(1).direction;
-      const mesh = this.getSelectedMesh();
-      mesh?.computeWorldMatrix();
-      const selected = mesh?.getAbsolutePosition();
-      const depth = selected ? B.Vector3.Dot(selected.subtract(camera.position), forward) : 0;
-      const pivot = depth > camera.minZ ? selected : camera.target;
-      const distance = pivot === selected ? depth : camera.radius;
-      let minimum = camera.lowerRadiusLimit;
+    zoom(factor){
+      const T = view3d.THREE, camera = this.camera;
+      const forward = camera.getWorldDirection(new T.Vector3());
+      const mesh = this.getSelectedMesh(), selected = this.selectedPosition();
+      const depth = selected ? new T.Vector3().subVectors(selected,camera.position).dot(forward) : 0;
+      const pivot = depth > camera.near ? selected : this.target;
+      const distance = pivot === selected ? depth : this.radius;
+      const lowerLimit = camera.near * 4;
+      let minimum = lowerLimit;
       if(pivot === selected){
-        // Stop just in front of the selected equipment, even when its center is far off-axis.
-        for(const corner of mesh.getBoundingInfo().boundingBox.vectorsWorld){
-          minimum = Math.max(minimum, B.Vector3.Dot(pivot.subtract(corner), forward) + camera.lowerRadiusLimit);
+        const offset = new T.Vector3();
+        for(const x of [-0.5,0.5]) for(const y of [-0.5,0.5]) for(const z of [-0.5,0.5]){
+          offset.set(x,y,z).applyMatrix4(mesh.matrixWorld).sub(pivot);
+          minimum = Math.max(minimum,lowerLimit - offset.dot(forward));
         }
       }
-      const next = Math.max(Math.min(minimum, distance), Math.min(Math.max(camera.upperRadiusLimit, distance), distance * factor));
+      const next = Math.max(Math.min(minimum,distance),Math.min(Math.max(100000,distance),distance * factor));
       if(next === distance) return;
-      // Move along the line to the pivot so it stays at the same screen position.
-      const position = B.Vector3.Lerp(pivot, camera.position, next / distance);
-      camera.target.copyFrom(position.addInPlace(forward.scale(next)));
-      camera.radius = next;
+      this.target.lerpVectors(pivot,camera.position,next / distance).addScaledVector(forward,next);
+      this.radius = next;
+      this.updateTransform();
     }
-    move(keys, delta){
+    move(keys,delta){
       if(!keys.size || !delta) return;
-      const B = root.BABYLON, forward = this.camera.getForwardRay().direction;
-      const direction = new B.Vector3(forward.x, 0, forward.z);
-      if(direction.lengthSquared() < 0.001) direction.set(0,0,1);
-      direction.normalize(); const right = B.Vector3.Cross(B.Vector3.Up(), direction).normalize();
-      const step = Math.min(delta, 0.05) * (keys.has('shift') ? 18 : 6), offset = B.Vector3.Zero();
-      if(keys.has('w')) offset.addInPlace(direction); if(keys.has('s')) offset.subtractInPlace(direction);
-      if(keys.has('d')) offset.addInPlace(right); if(keys.has('a')) offset.subtractInPlace(right);
-      if(offset.lengthSquared() === 0) return;
-      offset.normalize().scaleInPlace(step);
-      this.camera.target.addInPlace(offset);
+      const T = view3d.THREE, direction = this.camera.getWorldDirection(new T.Vector3());
+      direction.y = 0;
+      if(direction.lengthSq() < 0.001) direction.set(0,0,-1);
+      direction.normalize();
+      const right = new T.Vector3().crossVectors(direction,this.up).normalize(), offset = new T.Vector3();
+      if(keys.has('w')) offset.add(direction);
+      if(keys.has('s')) offset.sub(direction);
+      if(keys.has('d')) offset.add(right);
+      if(keys.has('a')) offset.sub(right);
+      if(!offset.lengthSq()) return;
+      this.target.add(offset.normalize().multiplyScalar(Math.min(delta,0.05) * (keys.has('shift') ? 18 : 6)));
+      this.updateTransform();
     }
     fit(bounds = this.bounds){
       this.bounds = bounds;
-      const camera = this.camera, engine = camera.getScene().getEngine();
-      const aspect = Math.max(0.1, engine.getRenderWidth() / Math.max(1, engine.getRenderHeight()));
       const minY = bounds.minY || 0;
-      const dx = Math.max(3, bounds.maxX - bounds.minX), dz = Math.max(3, bounds.maxZ - bounds.minZ), dy = Math.max(1, (bounds.maxY || 1) - minY);
-      camera.setTarget(new root.BABYLON.Vector3((bounds.minX + bounds.maxX) / 2, minY + dy / 2, (bounds.minZ + bounds.maxZ) / 2), false, false, true);
-      camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-      camera.inertialPanningX = camera.inertialPanningY = 0;
-      // Fit all eight corners in the current camera basis. A sphere is too
-      // conservative for the long, shallow layouts common in factory graphs.
-      const ca = Math.cos(camera.alpha), sa = Math.sin(camera.alpha), cb = Math.cos(camera.beta), sb = Math.sin(camera.beta);
-      const tanV = Math.tan(camera.fov / 2), tanH = tanV * aspect;
+      const dx = Math.max(3,bounds.maxX - bounds.minX), dz = Math.max(3,bounds.maxZ - bounds.minZ), dy = Math.max(1,(bounds.maxY || 1) - minY);
+      this.target.set((bounds.minX + bounds.maxX) / 2,minY + dy / 2,-(bounds.minZ + bounds.maxZ) / 2);
+      const ca = Math.cos(this.alpha), sa = Math.sin(this.alpha), cb = Math.cos(this.beta), sb = Math.sin(this.beta);
+      const tanV = Math.tan(this.camera.fov * Math.PI / 360), tanH = tanV * Math.max(0.1,this.camera.aspect);
       let distance = 1;
-      for(const x of [-dx / 2, dx / 2]) for(const y of [-dy / 2, dy / 2]) for(const z of [-dz / 2, dz / 2]){
-        const horizontal = -sa * x + ca * z, vertical = -ca * cb * x + sb * y - sa * cb * z;
+      for(const x of [-dx / 2,dx / 2]) for(const y of [-dy / 2,dy / 2]) for(const z of [-dz / 2,dz / 2]){
+        const horizontal = sa * x - ca * z, vertical = -ca * cb * x + sb * y - sa * cb * z;
         const near = ca * sb * x + cb * y + sa * sb * z;
-        distance = Math.max(distance, near + Math.abs(horizontal) / tanH, near + Math.abs(vertical) / tanV);
+        distance = Math.max(distance,near + Math.abs(horizontal) / tanH,near + Math.abs(vertical) / tanV);
       }
-      camera.radius = distance * 1.2;
+      this.radius = distance * 1.2;
+      this.updateTransform();
     }
     focus(node){
       if(!node) return false;
-      const arm = node.animation.type === 'robot' ? view3d.robotArmDimensions(node) : null;
-      const height = Math.max(node.dimensions.y,arm ? arm.shoulderY + arm.upper + arm.lower : 0) + 1.2;
-      const corners = [-node.dimensions.x / 2,node.dimensions.x / 2].flatMap(x =>
-        [0,height].flatMap(y => [-node.dimensions.z / 2,node.dimensions.z / 2].map(z => view3d.transformLocalPoint({x,y,z}, node))));
-      this.fit({ minX:Math.min(...corners.map(point => point.x)), maxX:Math.max(...corners.map(point => point.x)),
-        minZ:Math.min(...corners.map(point => point.z)), maxZ:Math.max(...corners.map(point => point.z)),
-        minY:Math.min(...corners.map(point => point.y)), maxY:Math.max(...corners.map(point => point.y)) });
+      this.fit(view3d.equipmentBounds(node,view3d.equipmentHeight(node)));
       return true;
     }
-    dispose(){
-      this.endMouseDrag(); this.mouseListeners.abort();
-      this.camera.dispose();
+    resize(width,height){
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
     }
+    dispose(){ this.cancel(); this.listeners.abort(); }
   }
   view3d.CameraController = CameraController;
 })(window);

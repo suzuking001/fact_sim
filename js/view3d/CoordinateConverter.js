@@ -15,5 +15,5 @@
   view3d.nodePosition = node => {
     return { ...node.position, y:node.position.y + view3d.nodeDimensions(node).height / 2 };
   };
-  view3d.vector = point => new root.BABYLON.Vector3(point.x, point.y, point.z);
+  view3d.vector = point => new view3d.THREE.Vector3(point.x, point.y, point.z);
 })(window);

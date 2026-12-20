@@ -6,6 +6,7 @@ tmp/*
 /artifacts/engine-test/
 /artifacts/auto-fix/
 /artifacts/auto-optimize/
+/artifacts/view3d/
 
 # Local test runners and operating-system metadata
 /playwright-report/

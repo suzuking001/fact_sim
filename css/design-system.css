@@ -54,7 +54,7 @@
   --workspace-ink: var(--ui-text);
   --workspace-muted: var(--ui-text-muted);
   --workspace-line: var(--ui-border);
-  --sidebar-width: 280px;
+  --sidebar-width: clamp(240px, var(--sidebar-width-desktop, 280px), calc(100vw - 512px));
 }
 
 /* Reusable classes for new panels, plus bridges for existing controls. */
@@ -201,15 +201,48 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
 #appRoot .editorRunSpeedLabel { font-size: 11px; }
 #appRoot #speedFactor { font-size: 12px; }
 body.sim-running #appRoot :is(#editorRunHud,#simTimeHud) { background: transparent !important; box-shadow: none !important; }
+body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud {
+  max-width: calc(100vw - var(--sidebar-width) - 24px);
+  flex-wrap: wrap;
+}
 
 /* Timeline and detail windows. */
 #appRoot #timelineDock { border-top: 1px solid var(--ui-border); background: var(--ui-panel-translucent); box-shadow: none; backdrop-filter: blur(2px); }
-#appRoot #timelineHeader { height: 42px; min-height: 42px; padding: 4px var(--ui-space-2); gap: var(--ui-space-2); border-bottom: 1px solid var(--ui-border); background: var(--ui-panel-translucent-light); }
-#appRoot #timelineHeader .timelineTitle { display: block; margin: 0; color: var(--ui-text); font-size: var(--ui-menu-heading-size); letter-spacing: normal; text-transform: none; }
+#appRoot #timelineHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 4px var(--ui-space-2) 2px;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-panel-translucent-light);
+}
+#appRoot #timelineHeader .timelineTitle { flex: none; margin: 0; color: var(--ui-text); font-size: var(--ui-menu-heading-size); white-space: nowrap; }
+#appRoot #timelineHeader .timelineSelection { flex: 1; min-width: 0; color: var(--ui-text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#appRoot #timelineHeader .timelineActions { display: flex; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#appRoot #timelineHeader .timelineBtn {
+  flex: none;
+  min-height: 26px;
+  padding: 0 var(--ui-space-2);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#appRoot #timelineHeader .timelineBtn:hover { background: var(--ui-surface-hover); }
+#appRoot #timelineHeader .timelineBtn:focus-visible { outline-offset: -2px; }
+@media (max-width: 1180px) {
+  #appRoot #timelineHeader .timelineBtn { min-height: 36px; }
+}
+@media (max-width: 760px) {
+  #appRoot #timelineHeader :is(.timelineTitle, .timelineSelection) { display: none; }
+  #appRoot #timelineHeader .timelineBtn { padding-inline: 5px; }
+}
 #selectionInspectorPanel .entityInspectorTabs { gap: 2px; padding: 2px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface-hover); }
 #selectionInspectorPanel .entityInspectorTab.is-active { background: var(--ui-surface) !important; color: var(--ui-text) !important; box-shadow: var(--ui-shadow-sm) !important; }
-#appRoot #timelineHeader .timelineBtn { min-height: var(--ui-control-height-sm); padding: 0 8px; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
-#appRoot #timelineHeader .timelineSelection { color: var(--ui-text-muted); font-size: 12px; }
 #appRoot :is(#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel) { background: var(--ui-panel-translucent-light); backdrop-filter: none; }
 body.sim-running #appRoot :is(#timelineDock,#timelineBody,#timelineChartPanel,#nodePropsPanel,#selectionInspectorPanel) { background: var(--ui-panel-translucent-light) !important; box-shadow: none !important; }
 #nodePropsTable { font-size: 12px; }
@@ -325,6 +358,5 @@ body:not(.landing-hidden) .landingSection { border-color: var(--ui-border); bord
   body.mobile-ui.sidebar-hidden #sidebar { visibility: hidden; }
   #appRoot #editorTopHud { max-width: calc(100vw - 16px); flex-wrap: wrap; }
   #appRoot #editorTopHud #simTimeHud { min-width: 0; }
-  #appRoot #timelineHeader { min-height: var(--timeline-header); }
   #selectionInspectorPanel .selectionInspectorLayout { grid-template-columns: 1fr; }
 }

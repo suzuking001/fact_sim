@@ -35,10 +35,15 @@
     const defaults = isObject(fallback) ? fallback : {};
     const requestedShape = normalizeText(source.shape || defaults.shape).toLowerCase();
     const requestedTheme = normalizeText(source.colorTheme || defaults.colorTheme).toLowerCase();
-    return {
+    const appearance = {
       shape: ENTITY_SHAPES.includes(requestedShape) ? requestedShape : 'circle',
       colorTheme: ENTITY_COLOR_THEMES.includes(requestedTheme) ? requestedTheme : 'auto'
     };
+    const animation3d = source.animation3d ?? defaults.animation3d;
+    if(animation3d === 'agv' || animation3d === 'worker') appearance.animation3d = animation3d;
+    const color3d = normalizeText(source.color3d ?? defaults.color3d).toLowerCase();
+    if(/^#[0-9a-f]{6}$/.test(color3d)) appearance.color3d = color3d;
+    return appearance;
   }
 
   function slug(value){

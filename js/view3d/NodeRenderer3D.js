@@ -1,77 +1,126 @@
 (function(root){
   'use strict';
   const view3d = root.FactSim3D;
-  class NodeRenderer3D {
-    constructor(scene, labels, models, requestRender){ this.scene = scene; this.labels = labels; this.models = models; this.requestRender = requestRender; this.entries = new Map(); this.materials = new Map(); }
-    material(color){
-      if(!this.materials.has(color)){
-        const B = root.BABYLON, material = new B.StandardMaterial('state:' + color, this.scene);
-        material.diffuseColor = B.Color3.FromHexString(color); material.specularColor = new B.Color3(0.12, 0.12, 0.12);
-        this.materials.set(color, material);
+  const radians = Math.PI / 180;
+  const carrierStop = node => !view3d.isWeldingCell(node) && (view3d.isCarrier(node) || node.vehiclePickup) && !node.model && node.equipmentType !== 'conveyor';
+  view3d.equipmentHeight = node => {
+    const arm = node.animation.type === 'robot' || view3d.isWeldingCell(node) ? view3d.robotArmDimensions() : null;
+    return Math.max(node.dimensions.y,arm ? arm.shoulderY + arm.reach : 0,
+      carrierStop(node) ? Math.max(1,view3d.transferHeight(node) + 0.25) : 0);
+  };
+  view3d.equipmentBounds = (node,equipmentHeight) => {
+    const bounds = { minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,minY:0,maxY:1 };
+    const welding = view3d.isWeldingCell(node);
+    const halfWidth = Math.max(node.dimensions.x / 2,welding ? 2.5 : 0);
+    const halfDepth = Math.max(node.dimensions.z / 2,welding ? 1.4 : 0);
+    const angle = welding ? node.weldingYaw ?? 0 : 0;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for(const x of [-halfWidth,halfWidth]){
+      for(const y of [0,equipmentHeight + 1.2]) for(const z of [-halfDepth,halfDepth]){
+        const point = view3d.transformLocalPoint({x:c * x + s * z,y,z:-s * x + c * z},node);
+        bounds.minX = Math.min(bounds.minX,point.x); bounds.maxX = Math.max(bounds.maxX,point.x);
+        bounds.minY = Math.min(bounds.minY,point.y); bounds.maxY = Math.max(bounds.maxY,point.y);
+        bounds.minZ = Math.min(bounds.minZ,point.z); bounds.maxZ = Math.max(bounds.maxZ,point.z);
       }
-      return this.materials.get(color);
     }
-    update(nodes, selectedIds, selectedObjectId){
-      const B = root.BABYLON, live = new Set(nodes.map(node => node.id)), selected = new Set(selectedIds);
-      for(const [id, entry] of this.entries) if(!live.has(id)){
-        this.labels.remove(id); entry.model?.dispose(); entry.parent.dispose(); this.entries.delete(id);
+    return bounds;
+  };
+
+  class NodeRenderer3D {
+    constructor(scene,labels,models,onModelChange){
+      const T = view3d.THREE;
+      this.scene = scene; this.labels = labels; this.models = models; this.onModelChange = onModelChange;
+      this.entries = new Map(); this.materials = new Map(); this.envelopes = new Map();
+      this.geometry = new T.BoxGeometry(1,1,1);
+      this.selectionGeometry = new T.EdgesGeometry(this.geometry);
+      this.selectionMaterial = new T.LineBasicMaterial({ color:'#202124' });
+    }
+    material(color,envelope){
+      const bank = envelope ? this.envelopes : this.materials;
+      if(!bank.has(color)){
+        const options = envelope ? { color,transparent:true,opacity:0.22,depthWrite:false } : { color };
+        bank.set(color,new view3d.THREE.MeshLambertMaterial(options));
       }
-      const bounds = { minX:Infinity, maxX:-Infinity, minZ:Infinity, maxZ:-Infinity, minY:0, maxY:1 };
+      return bank.get(color);
+    }
+    create(node){
+      const T = view3d.THREE;
+      const parent = new T.Group(), mesh = new T.Mesh(this.geometry);
+      parent.name = 'node:' + node.id; mesh.name = 'equipment:' + node.id;
+      parent.userData = { objectId:node.id,nodeId:node.nodeId };
+      mesh.userData.pickWhenHidden = true;
+      const outline = new T.LineSegments(this.selectionGeometry,this.selectionMaterial);
+      outline.scale.setScalar(1.012); outline.visible = false;
+      mesh.add(outline); parent.add(mesh); this.scene.add(parent);
+      const entry = { parent,mesh,outline,model:null,modelError:null };
+      this.entries.set(node.id,entry);
+      return entry;
+    }
+    releaseModel(model){
+      if(!model) return;
+      model.removeFromParent();
+      const skeletons = new Set();
+      model.traverse(object => { if(object.skeleton) skeletons.add(object.skeleton); });
+      for(const skeleton of skeletons) skeleton.dispose();
+    }
+    updateModel(entry,source){
+      if(entry.source === source) return;
+      entry.source = source;
+      this.releaseModel(entry.model);
+      entry.model = null; entry.modelError = null;
+      if(!source){ entry.request = null; return; }
+      const request = this.models.instantiate(source);
+      entry.request = request;
+      request.then(model => {
+        if(!model) return;
+        if(!entry.parent.parent || entry.request !== request){ this.releaseModel(model); return; }
+        entry.model = model;
+        entry.parent.add(model);
+        this.onModelChange();
+      }).catch(error => { if(entry.request === request) entry.modelError = error.message; });
+    }
+    remove(id,entry){
+      this.labels.remove(id);
+      this.releaseModel(entry.model);
+      entry.parent.removeFromParent();
+      this.entries.delete(id);
+    }
+    update(nodes,selectedIds,selectedObjectId){
+      const live = new Set(nodes.map(node => node.id)), selected = new Set(selectedIds);
+      for(const [id,entry] of this.entries) if(!live.has(id)) this.remove(id,entry);
+      const bounds = { minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,minY:0,maxY:1 };
       for(const node of nodes){
-        let entry = this.entries.get(node.id);
-        if(!entry){
-          const parent = new B.TransformNode('node:' + node.id, this.scene);
-          const mesh = B.MeshBuilder.CreateBox('equipment:' + node.id, { size:1 }, this.scene);
-          mesh.parent = parent; mesh.metadata = { objectId:node.id, nodeId:node.nodeId }; mesh.outlineWidth = 0.045;
-          entry = { parent, mesh, modelKey:null, model:null, modelError:null }; this.entries.set(node.id, entry);
+        const entry = this.entries.get(node.id) || this.create(node);
+        const { parent,mesh,outline } = entry;
+        const equipmentHeight = view3d.equipmentHeight(node);
+        const key = JSON.stringify([node.position,node.rotation,node.scale,node.dimensions,equipmentHeight,carrierStop(node),node.weldingYaw]);
+        if(entry.spatialKey !== key){
+          entry.spatialKey = key;
+          parent.position.set(node.position.x,node.position.y,node.position.z);
+          parent.rotation.set(node.rotation.x * radians,node.rotation.y * radians,node.rotation.z * radians,'YXZ');
+          parent.scale.set(node.scale.x,node.scale.y,node.scale.z);
+          const height = carrierStop(node) ? Math.min(0.012,node.dimensions.y) : node.dimensions.y;
+          mesh.position.y = height / 2;
+          mesh.scale.set(node.dimensions.x,height,node.dimensions.z);
+          entry.bounds = view3d.equipmentBounds(node,equipmentHeight);
         }
-        entry.parent.position.set(node.position.x, node.position.y, node.position.z);
-        entry.parent.rotationQuaternion = B.Quaternion.RotationYawPitchRoll(node.rotation.y * Math.PI / 180, node.rotation.x * Math.PI / 180, node.rotation.z * Math.PI / 180);
-        entry.parent.scaling.set(node.scale.x, node.scale.y, node.scale.z);
-        // Keep a carrier stop visible under the vehicle as a floor marking.
-        const stop = (view3d.isCarrier(node) || node.vehiclePickup) && !node.model && node.equipmentType !== 'conveyor';
-        const heightOnFloor = stop ? Math.min(0.012,node.dimensions.y) : node.dimensions.y;
-        entry.mesh.position.y = heightOnFloor / 2;
-        entry.mesh.scaling.set(node.dimensions.x, heightOnFloor, node.dimensions.z);
-        entry.mesh.metadata.nodeId = node.nodeId;
-        entry.mesh.material = this.material(node.color);
-        entry.mesh.renderOutline = selected.has(node.nodeId) || selectedObjectId === node.id;
-        entry.mesh.outlineColor = B.Color3.FromHexString('#202124');
-        // GLB loading is lazy and optional; a failed model keeps its primitive.
-        const modelKey = node.model || '';
-        if(entry.modelKey !== modelKey){
-          entry.model?.dispose(); entry.model = null; entry.modelError = null; entry.mesh.visibility = 1;
-          entry.modelKey = modelKey;
-          if(this.models.registry.get(modelKey)) this.models.instantiate(modelKey, entry.parent).then(instance => {
-            if(!instance) return;
-            if(entry.parent.isDisposed() || entry.modelKey !== modelKey){ instance.dispose(); return; }
-            entry.model = instance;
-            instance.rootNodes.forEach(model => model.getChildMeshes().forEach(mesh => { mesh.metadata = { objectId:node.id, nodeId:node.nodeId }; }));
-            entry.mesh.visibility = 0.22; // shared state / selection envelope over optional model
-            this.requestRender();
-          }).catch(error => { entry.modelError = error.message; });
-        }
-        const arm = node.animation.type === 'robot' ? view3d.robotArmDimensions(node) : null;
-        const equipmentHeight = Math.max(node.dimensions.y, arm ? arm.shoulderY + arm.upper + arm.lower : 0,
-          stop ? Math.max(1,view3d.transferHeight(node) + 0.25) : 0);
-        this.labels.update(node, entry.parent, equipmentHeight);
-        // Include the full rotated footprint, so Fit never cuts off equipment.
-        const height = equipmentHeight + 1.2;
-        const corners = [-node.dimensions.x / 2, node.dimensions.x / 2].flatMap(x =>
-          [0,height].flatMap(y => [-node.dimensions.z / 2,node.dimensions.z / 2].map(z => view3d.transformLocalPoint({x,y,z}, node))));
-        for(const point of corners){
-          bounds.minX = Math.min(bounds.minX, point.x); bounds.maxX = Math.max(bounds.maxX, point.x);
-          bounds.minZ = Math.min(bounds.minZ, point.z); bounds.maxZ = Math.max(bounds.maxZ, point.z);
-          bounds.minY = Math.min(bounds.minY, point.y);
-          bounds.maxY = Math.max(bounds.maxY, point.y);
-        }
+        parent.userData.nodeId = node.nodeId;
+        outline.visible = selected.has(node.nodeId) || selectedObjectId === node.id;
+        this.updateModel(entry,this.models.registry.get(node.model));
+        entry.stateMaterial = this.material(node.color,false);
+        mesh.material = entry.model ? this.material(node.color,true) : entry.stateMaterial;
+        this.labels.update(node,parent,equipmentHeight);
+        const box = entry.bounds;
+        bounds.minX = Math.min(bounds.minX,box.minX); bounds.maxX = Math.max(bounds.maxX,box.maxX);
+        bounds.minY = Math.min(bounds.minY,box.minY); bounds.maxY = Math.max(bounds.maxY,box.maxY);
+        bounds.minZ = Math.min(bounds.minZ,box.minZ); bounds.maxZ = Math.max(bounds.maxZ,box.maxZ);
       }
-      return nodes.length ? bounds : { minX:-5, maxX:5, minZ:-5, maxZ:5, maxY:1 };
+      return nodes.length ? bounds : { minX:-5,maxX:5,minZ:-5,maxZ:5,maxY:1 };
     }
     dispose(){
-      for(const entry of this.entries.values()){ entry.model?.dispose(); entry.parent.dispose(); }
-      for(const material of this.materials.values()) material.dispose();
-      this.entries.clear(); this.materials.clear();
+      for(const [id,entry] of this.entries) this.remove(id,entry);
+      for(const material of [...this.materials.values(),...this.envelopes.values(),this.selectionMaterial]) material.dispose();
+      this.geometry.dispose(); this.selectionGeometry.dispose();
     }
   }
   view3d.NodeRenderer3D = NodeRenderer3D;

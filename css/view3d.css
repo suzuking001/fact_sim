@@ -10,8 +10,8 @@ body.view3d-active #graph { visibility:hidden; pointer-events:none; }
 #view3dMessage p { max-width:500px; }
 #workspace3DMenu [hidden] { display:none !important; }
 #workspace3DMenu .factoryHeading { display:flex; align-items:center; min-height:30px; font:600 14px/1.4 var(--ui-font); }
-#factory3dEditorHost, #factory3dEditor { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
-#factory3dEditorHost :is(select,input,button) { box-sizing:border-box; width:100%; min-width:0; }
+#factory3dEditorHost, #factory3dEditor, #factory3dEntityHost { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+:is(#factory3dEditorHost,#factory3dEntityHost) :is(select,input,button) { box-sizing:border-box; width:100%; min-width:0; }
 #factory3dEditorHost .factoryHint { margin:0; color:var(--ui-text-muted); font:12px/1.5 var(--ui-font); }
 #appRoot #sidebar #view3dMove { margin-top:6px; }
 #appRoot #sidebar #view3dMove[aria-expanded="true"] { background:var(--ui-text) !important; color:var(--ui-surface) !important; }
@@ -23,3 +23,7 @@ body.mobile-ui .factoryDesktopHint, body:not(.mobile-ui) .factoryMobileHint { di
 .view3dOptions { display:flex; gap:6px 18px; flex-wrap:wrap; }
 .view3dOptions label { display:inline-flex; align-items:center; min-height:34px; gap:6px; cursor:pointer; }
 .view3dOptions input { margin:0; flex:none; }
+.view3dGridSpacing { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,5.5rem); align-items:center; gap:8px; }
+.view3dGridSpacing input { width:100%; min-width:0; }
+.view3dColorField { display:grid; grid-template-columns:18px minmax(0,1fr); gap:8px; align-items:center; }
+.view3dColorField span { width:16px; height:16px; border-radius:4px; border:1px solid var(--ui-border,#c7ccd3); background:var(--model-color,transparent); }

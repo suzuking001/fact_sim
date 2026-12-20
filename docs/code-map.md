@@ -10,8 +10,8 @@
 | ダブルクリックでローカル HTTP 起動 | `Start_FactSim.bat` | `scripts/start-factsim.ps1`（Python 3・localhost 限定サーバー・既存サーバー再利用） |
 | 全体 UI・画面切替・左メニューのタブ | `js/app/ui.js`, `js/app/workspace-ui.js` | `index.html`（タブとメニュー）、`js/app/landing.js`, `css/design-system.css`, `css/app.css`, `css/workspace.css` |
 | 日本語・英語切替（初回はブラウザ設定、未対応時は日本語） | `js/app/i18n.js`, `js/app/i18n-translations.js` | `css/i18n.css`, `index.html`（言語選択）、`docs/i18n.md`, `mcp/scripts/test-i18n.mjs` |
-| 3D設備の配置・アニメーション選択・表示設定・Camera・GLB | `js/view3d/View3DController.js`, `js/view3d/FactoryLayout3D.js`, `js/visualization/VisualizationAdapter.js` | `js/view3d/SpatialBinding.js`, `js/view3d/FactoryEditor3D.js`, `js/view3d/FactoryEditorUI.js`, `js/view3d/*Renderer3D.js`, `js/view3d/CameraController.js`, `js/view3d/ModelLoader.js`, `css/view3d.css`, `docs/view3d.md` |
-| 3D設備アニメーション・多関節ロボット・AGV・Work追従 | `js/view3d/EquipmentAnimationController.js` | `js/view3d/RobotAnimator.js`, `js/view3d/AGVAnimator.js`, `js/view3d/WorkRenderer3D.js`, `js/view3d/SpatialBinding.js`, `mcp/scripts/test-equipment-animation.mjs`, `docs/view3d.md` |
+| 3D設備の配置・アニメーション選択・表示設定・Camera・GLB | `js/view3d/View3DController.js`, `js/view3d/FactoryLayout3D.js`, `js/visualization/VisualizationAdapter.js` | `js/view3d/SpatialBinding.js`, `js/view3d/FactoryEditor3D.js`, `js/view3d/FactoryEditorUI.js`, `js/view3d/*Renderer3D.js`, `js/view3d/CameraController.js`, `js/view3d/ModelLoader.js`, `js/vendor/three/README.md`, `docs/view3d.md`（検証は`mcp/`で`npm run test:3d`） |
+| 3D設備・エンティティのアニメーション | `js/view3d/FactoryEditorUI.js`, `js/view3d/EquipmentAnimationController.js`, `js/view3d/WorkRenderer3D.js` | `js/view3d/RobotAnimator.js`, `js/view3d/WeldingCellAnimator.js`, `js/view3d/AGVAnimator.js`, `js/view3d/WorkerAnimator.js`, `js/view3d/WorkerCargo3D.js`, `js/view3d/SpatialBinding.js`, `mcp/scripts/test-equipment-animation.mjs`, `docs/view3d.md` |
 | AI Assistant・Provider・Tool・生成設定 | `js/ai/ui/ai-chat-panel.js`, `js/ai/agent/factsim-agent.js` | `js/ai/generation-settings.js`, `js/ai/providers/*`, `js/ai/tools/*`, `js/ai/models/model-registry.js`, `css/ai-assistant.css`, `docs/ai-assistant.md` |
 | AI 停滞調査・全体状態・実時間計測 | `js/ai/tools/simulation-diagnostics.js` | `js/ai/agent/system-prompt.js`, `mcp/scripts/test-ai-assistant.mjs`, `mcp/scripts/test-ai-scenarios.mjs`（実Ollama・10質問） |
 | AI 取り消し保護・テンプレート検査・追加10指示 | `js/ai/tools/tool-registry.js`, `js/ai/tools/factsim-tools.js` | `mcp/scripts/test-ai-scenarios.mjs --suite=extended`、`docs/ai-assistant.md` |
@@ -22,7 +22,7 @@
 | Flow Sensor のノード内グラフ・拡大モーダル・別ウィンドウ表示 | `js/nodes/basic_node.js`, `js/app/sensor-chart-ui.js` | `css/sensor-chart.css`, `js/app/flow-runtime.js` |
 | Flow 実行・搬送・Recovery・Fork の複製出力・Joinでの同一Type/ID合流 | `js/app/flow-runtime.js` | `js/nodes/basic_node.js`, `js/link-anim.js`, `mcp/scripts/test-flow-v2-runtime.cjs`, `mcp/scripts/test-flow-v2-fanout.cjs`, `mcp/scripts/test-flow-v2-join.cjs` |
 | Flow ノード内の状態・条件成立・経過時間 | `js/app/flow-status.js` | `js/app/flow-view.js`, `mcp/scripts/test-flow-v2-status.cjs` |
-| ノード定義・追加メニュー | `js/nodes/<対象ノード>.js`, `js/app/node-catalog.js` | `js/app/node-definition-editor.js`, `config/node-definitions.json`, `js/nodes/register.js`, `js/nodes/menu.js`, `js/nodes-config.js` |
+| ノード定義・追加メニュー | `js/nodes/<対象ノード>.js`, `js/app/node-catalog.js` | `js/app/node-definition-editor.js`, `config/node-definitions.json`, `js/nodes/register.js`, `js/nodes/menu.js`, `js/nodes-config.js`、[設備ノードの状態に関する参考資料](equipment-node-state-reference.csv) |
 | リンク・編集履歴・表示位置 | `js/app/graph-links.js`, `js/app/history.js` | `js/app/fit.js`, `js/app/background-layout.js` |
 | 保存・読込・example | `js/app/file-io.js`, `js/app/examples.js` | `sample/<対象example>.json`, `sample/<対象example>.js`, `docs/sample-line2-ja.md`（4型の構成・分岐設定） |
 | シミュレーション操作・基準 engine | `js/app/sim.js`, `js/app/engine.js` | `js/core.js`（速度変更・時計・実時間倍率）, `js/app/stop-groups.js`。自動最適化では基準 engine を変更しない |
