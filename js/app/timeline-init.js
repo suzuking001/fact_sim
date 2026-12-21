@@ -22,6 +22,8 @@ function initTimeline(){
 
   const chartPanel = document.getElementById('timelineChartPanel');
   const chartPopoutBtn = document.getElementById('timelineChartPopoutBtn');
+  const openComparison = App.installTimelineComparison?.(App.timelineChart, chartPanel);
+  if(openComparison) document.getElementById('timelineCompareBtn')?.addEventListener('click', openComparison);
   const minH = 120;
   const hideSnapH = 72;
   const clamp = (v, min, max)=> Math.max(min, Math.min(max, v));
@@ -105,6 +107,7 @@ function initTimeline(){
       metaText: ()=> (document.getElementById('timelineSelection')?.textContent || 'Nothing selected'),
       createActions(doc, close){
         const actions = [];
+        if(openComparison) actions.push(makePopupActionButton(doc, 'Compare equipment', openComparison));
         actions.push(makePopupActionButton(doc, 'Reset Rows', ()=>{
           if(App.timelineChart && typeof App.timelineChart.resetTimelineOrderToAuto === 'function'){
             App.timelineChart.resetTimelineOrderToAuto();
@@ -130,6 +133,7 @@ function initTimeline(){
         }
       },
       onClose(){
+        chartPanel.querySelector('#timelineComparison[open]')?.close();
         if(App.timelineChart){
           if(typeof App.timelineChart.bindInteractionWindow === 'function') App.timelineChart.bindInteractionWindow(window);
           if(typeof App.timelineChart.resize === 'function') App.timelineChart.resize();

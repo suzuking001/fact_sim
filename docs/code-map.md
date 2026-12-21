@@ -28,7 +28,7 @@
 | シミュレーション操作・基準 engine | `js/app/sim.js`, `js/app/engine.js` | `js/core.js`（速度変更・時計・実時間倍率）, `js/app/stop-groups.js`。自動最適化では基準 engine を変更しない |
 | event-fast | `js/app/engine-fast-runtime.js`, `js/app/engine-fast-mode.js` | `js/app/engine-fast-compiler.js`（Flow 同期メンバー・接続索引の事前計算）, `js/app/engine-fast-kernels.js`（出力参照の再利用）, `js/app/engine-fast-compat.js`, `js/app/flow-runtime.js`（同期表・状態/空き確認・表示履歴・静的経路・数量を展開しない Source 選択） |
 | Engine Test・benchmark | `js/app/engine-test.js`, `js/app/benchmark.js` | runtime group 01、`docs/agent-operations.md` の Engine Test 節、`mcp/scripts/test-engine-selection.mjs`（3エンジン登録・旧設定の移行・MCP・全 engine parity）、`mcp/scripts/test-engine-fast-flow.mjs`（Flow 同期・全 engine parity、`--hot-paths` / `--topology` / `--scheduling` で追加高速化も検証）、`mcp/scripts/test-engine-fast-hot-paths.cjs`（境界時刻・履歴の重複/退避/復元）、`mcp/scripts/test-engine-fast-topology.cjs`（配線変更・動的設定・空き確認・復元・Reset）、`mcp/scripts/test-engine-fast-scheduling.cjs`（Source 数量・順序・内容・編集・復元・Reset）、`mcp/scripts/benchmark-engine-fast-flow.mjs`（各5回、追加オプションで方式を比較。`--scheduling` は数量10万の Source も測定） |
-| タイミングチャート | `js/app/timeline-init.js`, `js/timeline.js` | runtime group 01 / 05 の CSV 処理 |
+| タイミングチャート・設備比較 | `js/app/timeline-init.js`, `js/timeline.js` | `js/app/timeline-comparison.js`、runtime group 01 / 05 の CSV 処理 |
 
 ## MCP・自動運用
 

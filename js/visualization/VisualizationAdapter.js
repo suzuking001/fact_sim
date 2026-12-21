@@ -14,13 +14,13 @@
     getSelection(){
       return Object.values(App.canvas?.selected_nodes || {}).map(node => node.id);
     }
-    selectNode(id, additive = false){
+    selectNode(id, additive = false, { ensureTimelineVisible = true } = {}){
       const node = App.graph?.getNodeById(id);
       if(!node || !App.canvas) return false;
       App.canvas.selected_group = null;
       App.canvas.selectNodes([node], additive);
       App.canvas.setDirty(true, true);
-      App.timelineChart?.selectNodeFromGraph?.(node, { ensureVisible:true, draw:true });
+      App.timelineChart?.selectNodeFromGraph?.(node, { ensureVisible:ensureTimelineVisible, draw:true });
       App.nodePropsPanel?.selectNodeFromGraph?.(node, { ensureVisible:true, syncTimeline:false });
       App.selectionInspector?.setNode?.(node);
       return true;

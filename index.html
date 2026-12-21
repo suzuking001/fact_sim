@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261221entityAGVSensorLabels"></script>
+  <script src="js/app/i18n-translations.js?v=20261221entityAGVComparison"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -33,7 +33,7 @@
   <script src="config/node-definitions.js?v=20260920a"></script>
 
   <link rel="stylesheet" href="css/app.css?v=20261220sidebarEdge" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261221modelControls" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261221comparison" />
   <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
@@ -626,14 +626,47 @@
       <span id="timelineCompleted" class="timelineSelection" title="Total items recorded by all sinks since the last reset." hidden><span>Completed</span> <strong id="timelineCompletedCount">0</strong></span>
       <span id="timelineSelection" class="timelineSelection" hidden>Nothing selected</span>
       <div id="timelineChartActions" class="timelineActions">
+        <button id="timelineCompareBtn" class="timelineBtn" type="button" aria-haspopup="dialog" aria-controls="timelineComparison" title="Compare equipment" aria-label="Compare equipment">Compare</button>
         <button id="timelineAutoOrderBtn" class="timelineBtn">Reset Rows</button>
-        <button id="timelineExportBtn" class="timelineBtn">Export CSV</button>
+        <button id="timelineExportBtn" class="timelineBtn" aria-label="Export CSV" title="Export CSV">CSV</button>
         <button id="timelineFollowBtn" class="timelineBtn">Follow: ON</button>
         <button id="timelineChartPopoutBtn" class="timelineBtn">Pop Out</button>
       </div>
     </div>
     <div id="timelineBody">
-      <div id="timelineChartPanel"><canvas id="timelineCanvas"></canvas></div>
+      <div id="timelineChartPanel">
+        <canvas id="timelineCanvas"></canvas>
+        <dialog id="timelineComparison" aria-labelledby="timelineComparisonTitle">
+          <header class="timelineComparisonHeader">
+            <h2 id="timelineComparisonTitle">Compare equipment</h2>
+            <div class="timelineComparisonActions">
+              <button id="timelineComparisonRefresh" type="button">Refresh</button>
+              <form method="dialog"><button type="submit" autofocus>Close</button></form>
+            </div>
+          </header>
+          <p class="timelineComparisonScope">
+            <span>Recorded simulation time</span>
+            <strong id="timelineComparisonRange">—</strong>
+          </p>
+          <div class="timelineComparisonScroll" tabindex="0" role="region" aria-label="Equipment state durations">
+            <table aria-describedby="timelineComparisonDefinition">
+              <thead>
+                <tr>
+                  <th scope="col"><button type="button" data-sort="name">Equipment</button></th>
+                  <th scope="col" aria-sort="descending"><button type="button" data-sort="wait" title="Time recorded in the handoff wait state. Inspect the equipment and downstream steps to check why it waited.">Handoff wait (s)</button></th>
+                  <th scope="col"><button type="button" data-sort="utilization">Utilization</button></th>
+                  <th scope="col"><button type="button" data-sort="process">Processing (s)</button></th>
+                  <th scope="col"><button type="button" data-sort="recovery">Recovery (s)</button></th>
+                  <th scope="col"><button type="button" data-sort="idle">Idle (s)</button></th>
+                  <th scope="col" data-optional-duration><button type="button" data-sort="other" title="Recorded states outside the four categories, including errors">Other (s)</button></th>
+                </tr>
+              </thead>
+              <tbody id="timelineComparisonRows"></tbody>
+            </table>
+          </div>
+          <p id="timelineComparisonDefinition">Utilization is processing and recovery time divided by recorded idle, processing, handoff wait and recovery time.</p>
+        </dialog>
+      </div>
     </div>
   </div>
   <div id="workspacePopoutPanels" hidden>
@@ -972,7 +1005,7 @@ SOFTWARE.
   <script src="sample/pallet_station_demo.js?v=20260916recovery"></script>
   <script src="sample/sample_line1.js?v=20260916recovery"></script>
   <script src="sample/sample_line2.js?v=20260916recovery"></script>
-  <script src="js/timeline.js?v=20261221modelControls"></script>
+  <script src="js/timeline.js?v=20261221comparison"></script>
   <script src="js/app/state.js?v=20261217render"></script>
   <script src="js/app/background-layout.js?v=20260914flow2"></script>
   <script src="js/app/graph-links.js?v=20261221connectionsHistory"></script>
@@ -997,7 +1030,8 @@ SOFTWARE.
   <script src="js/app/sensor-chart-ui.js?v=20261221sensorLabels"></script>
   <script src="js/app/entity-ui.js?v=20261221modelControls"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
-  <script src="js/app/timeline-init.js?v=20261217timeline"></script>
+  <script src="js/app/timeline-comparison.js?v=20261221comparison"></script>
+  <script src="js/app/timeline-init.js?v=20261221comparison"></script>
   <script src="js/app/graph-init.js?v=20261221nodeDisplay"></script>
   <script src="js/app/examples.js?v=20260919folderstart"></script>
   <script src="js/app/file-io.js?v=20261221workspaceModes"></script>
@@ -1007,7 +1041,7 @@ SOFTWARE.
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
   <script src="js/view3d/FactoryLayout3D.js?v=20261220modelColors"></script>
-  <script src="js/visualization/VisualizationAdapter.js?v=20261220weldingCell"></script>
+  <script src="js/visualization/VisualizationAdapter.js?v=20261221comparison"></script>
   <script src="js/view3d/SpatialBinding.js?v=20261220torchLayout"></script>
   <script src="js/view3d/ModelRegistry.js?v=20261220three"></script>
   <script src="js/view3d/ModelLoader.js?v=20261220three"></script>

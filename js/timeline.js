@@ -762,7 +762,7 @@
       return true;
     }
 
-    _utilizationStats(entry, now, cutoff){
+    _utilizationStats(entry, now, cutoff, durations){
       if(!entry || !Array.isArray(entry.segments) || !entry.segments.length){
         return { activeSec: 0, loadSec: 0, pct: null, text: '--' };
       }
@@ -776,6 +776,7 @@
         if(e <= s) continue;
         const dur = e - s;
         const state = String(seg.state || 'other').toLowerCase();
+        if(durations) durations[Object.hasOwn(durations, state) ? state : 'other'] += dur;
         if(state === 'process' || state === 'recovery'){
           activeSec += dur;
         }
@@ -788,6 +789,20 @@
       }
       const pct = (activeSec / loadSec) * 100;
       return { activeSec, loadSec, pct, text: `${pct.toFixed(1)}%` };
+    }
+
+    equipmentComparison(){
+      const end = this._lastNow;
+      const start = Math.max(0, end - this.historySec);
+      const rows = [];
+      for(const node of this._nodeList()){
+        if(node.properties?.role === 'source' || node.properties?.role === 'sink') continue;
+        const durations = { idle:0, process:0, wait:0, recovery:0, other:0 };
+        const { pct } = this._utilizationStats(this.entries.get(this._nodeKey(node)), end, start, durations);
+        if(pct === null && !durations.other) continue;
+        rows.push({ node, utilization:pct, ...durations });
+      }
+      return { start, end, rows };
     }
 
     _recordNode(node, now){
@@ -984,8 +999,17 @@
       const node = nodes[rowIdx];
       if(x < this.leftGutter){
         const nid = (node && typeof node.id !== 'undefined') ? node.id : this._nodeKey(node);
+        const app = window.App;
+        const workspaceChart = app?.timelineChart === this && app.graph === this.graph;
         if(this.selectedNodeId !== null && this.selectedNodeId == nid){
+          if(workspaceChart && app.visualization?.getSelection().join() === String(nid)){
+            app.canvas?.deselectAllNodes?.();
+            app.nodePropsPanel?.selectNodeFromGraph?.(null, { syncTimeline:false });
+            app.selectionInspector?.clear?.();
+          }
           this._setSelectedNodeId(null);
+        }else if(workspaceChart && app.visualization?.selectNode(nid, false, { ensureTimelineVisible:false })){
+          return;
         }else{
           this._setSelectedNodeId(nid);
         }

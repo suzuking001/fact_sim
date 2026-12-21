@@ -183,5 +183,12 @@ window.FactSimTranslations = [
   ["Move nodes","複数のノードを移動"],
   ['Nothing to undo','元に戻せる操作がありません'],['Nothing to redo','やり直せる操作がありません'],
   ['Start / Pause','開始・一時停止'],
-  ['Cycle time','サイクルタイム'],['Cycle time and items per hour','サイクルタイムと時間あたりの通過数']
+  ['Cycle time','サイクルタイム'],['Cycle time and items per hour','サイクルタイムと時間あたりの通過数'],
+  ['Compare','比較'],['Compare equipment','設備を比較'],['Recorded simulation time','記録したシミュレーション時刻'],
+  ['Equipment state durations','設備別の状態時間'],['Handoff wait (s)','受け渡し待ち（秒）'],
+  ['Processing (s)','処理（秒）'],['Recovery (s)','復帰（秒）'],['Idle (s)','待機（秒）'],['Other (s)','その他（秒）'],
+  ['Time recorded in the handoff wait state. Inspect the equipment and downstream steps to check why it waited.','受け渡し待ちとして記録した時間です。待った理由は設備や後工程を確認してください。'],
+  ['Recorded states outside the four categories, including errors','エラーなど、4つの区分に含まれない状態の記録時間です。'],
+  ['Run the model to record equipment states.','モデルを実行すると、設備ごとの状態が記録されます。'],
+  ['Equipment changed. The comparison has been refreshed.','設備が変更されたため、比較表を更新しました。']
 ];

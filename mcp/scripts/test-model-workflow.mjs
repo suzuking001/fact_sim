@@ -107,6 +107,7 @@ try{
     const timeline=await loc('#timelineCanvas').boundingBox();
     await page.mouse.click(timeline.x+55,timeline.y+26);clicks++;
     await wait(id=>String(App.timelineChart.selectedNodeId)===String(id),ids.equipment);
+    assert.deepEqual(await page.evaluate(()=>App.visualization.getSelection()),[ids.equipment]);
     assert.ok(await loc('#timelineSelection').isVisible());
     await click('#btnReset');await wait(()=>document.getElementById('simulationRunState').dataset.state==='reset');
     await wait(()=>document.getElementById('timelineCompletedCount').textContent==='0');
