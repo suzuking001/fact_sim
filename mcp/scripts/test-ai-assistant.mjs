@@ -664,6 +664,7 @@ try{
     }
   }
 
+  await page.locator('#aiSettingsToggle').click();
   await page.evaluate(endpoint=>{document.getElementById('aiOllamaEndpoint').value=endpoint;},`http://127.0.0.1:${server.address().port}/mock-ollama`);
   await page.locator('#aiProviderSelect').selectOption('ollama');
   await page.waitForFunction(()=>!document.getElementById('aiOllamaModels').disabled);
@@ -686,12 +687,15 @@ try{
   await page.locator('#aiAdvancedSettings summary').click();
   for(const [id,value] of [['aiTemperature','0.65'],['aiMaxOutputTokens','1234'],['aiMaxToolIterations','2'],['aiRequestTimeoutSeconds','300'],['aiOllamaNumCtx','8192'],['aiOllamaTopP','0.8'],['aiOllamaTopK','30'],['aiOllamaRepeatPenalty','1.2'],['aiOllamaSeed','42'],['aiOllamaKeepAliveSeconds','120']]){await page.locator('#'+id).fill(value);await page.locator('#'+id).press('Tab');}
   check('UI saves generation settings and updates an already connected Ollama provider without reconnecting',await page.evaluate(()=>App.AI.agent.provider.requestTimeoutMs===300000 && App.AI.agent.maxToolIterations===2 && JSON.parse(localStorage.getItem('factsim-ai-settings')).generation.numCtx===8192));
+  await page.locator('#aiSettingsToggle').click();
   await page.locator('#aiClearBtn').click();await page.locator('#aiChatInput').fill('[test-generation-settings]');await page.locator('#aiSendBtn').click();
   await page.waitForFunction(()=>!App.AI.agent.running && App.AI.agent.messages.some(message=>message.role==='assistant' && message.content==='Ollama stream'));
   const generationBody=generationRequests.at(-1);
   check('UI generation values reach the actual Ollama HTTP request',generationBody?.options.temperature===0.65 && generationBody.options.num_predict===1234 && generationBody.options.num_ctx===8192 && generationBody.options.top_p===0.8 && generationBody.options.top_k===30 && generationBody.options.repeat_penalty===1.2 && generationBody.options.seed===42 && generationBody.keep_alive==='120s',generationBody ? {options:generationBody.options,keep_alive:generationBody.keep_alive} : null);
   const generationCount=generationRequests.length;
+  await page.locator('#aiSettingsToggle').click();
   await page.locator('#aiRequestTimeoutSeconds').fill('-1');await page.locator('#aiRequestTimeoutSeconds').press('Tab');
+  await page.locator('#aiSettingsToggle').click();
   await page.locator('#aiChatInput').fill('[test-generation-settings] invalid');await page.locator('#aiSendBtn').click();
   check('invalid settings block sending, keep the draft and retain the previous saved value',generationRequests.length===generationCount && await page.locator('#aiChatInput').inputValue()==='[test-generation-settings] invalid' && await page.evaluate(()=>document.getElementById('aiGenerationSettingsStatus').dataset.state==='error' && JSON.parse(localStorage.getItem('factsim-ai-settings')).generation.requestTimeoutSeconds===300));
   await page.locator('#aiRequestTimeoutSeconds').fill('0');await page.locator('#aiRequestTimeoutSeconds').press('Tab');
@@ -702,8 +706,8 @@ try{
   await page.locator('[data-mobile-panel="menu"]').click();
   await page.waitForFunction(()=>document.getElementById('sidebar').getBoundingClientRect().left>=0);
   await page.locator('#aiRequestTimeoutSeconds').evaluate(input=>input.parentElement.scrollIntoView({block:'start'}));
-  const mobileSettings=await page.evaluate(()=>{const panel=document.getElementById('aiPanel').getBoundingClientRect(),input=document.getElementById('aiRequestTimeoutSeconds').getBoundingClientRect(),composer=document.querySelector('.aiComposer').getBoundingClientRect();return {inBounds:input.left>=panel.left && input.right<=panel.right && panel.right<=innerWidth,composerVisible:composer.bottom<=panel.bottom && composer.height>0};});
-  check('advanced settings stay within the mobile panel and leave the composer accessible',mobileSettings.inBounds && mobileSettings.composerVisible,mobileSettings);
+  const mobileSettings=await page.evaluate(()=>{const panel=document.getElementById('aiPanel').getBoundingClientRect(),input=document.getElementById('aiRequestTimeoutSeconds').getBoundingClientRect(),composer=document.querySelector('.aiComposer').getBoundingClientRect();return {inBounds:input.left>=panel.left && input.right<=panel.right && panel.right<=innerWidth,composerHidden:composer.height===0};});
+  check('advanced settings stay within the mobile panel and leave the chat available through the gear',mobileSettings.inBounds && mobileSettings.composerHidden,mobileSettings);
   await page.screenshot({path:path.join(root,'tmp','ai-generation-settings-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:960});
   await page.screenshot({path:screenshotPath,fullPage:true});
   await page.locator('#visualizationTabGraph').click();
@@ -713,6 +717,7 @@ try{
   check('reopening saved Ollama settings restores the chosen model and automatically fetches the full list',await page.locator('#aiProviderSelect').inputValue()==='ollama' && await page.locator('#aiOllamaModels').inputValue()==='mock-ollama' && await page.locator('#aiOllamaModels option[value="mock-text"]').count()===1);
   check('reopening restores zero timeout and all generation values',await page.evaluate(()=>document.getElementById('aiRequestTimeoutSeconds').value==='0' && document.getElementById('aiMaxOutputTokens').value==='1234' && document.getElementById('aiOllamaSeed').value==='42' && App.AI.agent.maxToolIterations===2));
   await page.locator('#workspaceTabAI').click();
+  await page.locator('#aiSettingsToggle').click();
   await page.locator('#aiAdvancedSettings summary').click();await page.locator('#aiResetGenerationSettings').click();
   check('reset restores generation defaults while retaining provider, model and endpoint',await page.evaluate(()=>{const settings=JSON.parse(localStorage.getItem('factsim-ai-settings'));return settings.generation.requestTimeoutSeconds===90 && settings.generation.temperature===0.2 && settings.generation.maxOutputTokens===null && settings.generation.numCtx===null && settings.provider==='ollama' && settings.ollamaModel==='mock-ollama' && settings.ollamaEndpoint.endsWith('/mock-ollama');}));
   await page.evaluate(()=>{const settings=JSON.parse(localStorage.getItem('factsim-ai-settings'));settings.ollamaModel='removed-model:tag';localStorage.setItem('factsim-ai-settings',JSON.stringify(settings));});

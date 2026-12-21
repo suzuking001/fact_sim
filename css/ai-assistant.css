@@ -1,9 +1,18 @@
-.aiProviderSection { display:flex; flex-direction:column; max-height:min(45%, 380px); }
-#appRoot #sidebar .workspaceSection.aiProviderSection { flex-shrink:1; min-height:72px; }
-.aiPanelHeader span { display:block; color:var(--ui-text-muted); font-size:12px; overflow-wrap:anywhere; }
-.aiPanelHeader span[data-state="ready"] { color:var(--ui-success); }
-.aiPanelHeader span[data-state="error"] { color:var(--ui-danger); }
-.aiSettings { min-height:0; overflow:auto; }
+#aiPanel { position:relative; }
+.aiPanelHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:8px 2px; border-bottom:1px solid var(--ui-border); }
+.aiPanelIdentity { min-width:0; }
+.aiPanelContext { display:flex; align-items:baseline; gap:6px; font-size:12px; font-weight:650; }
+#aiContextMode { flex:none; }
+#aiContextTarget { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#aiContextTarget::before { content:"·"; margin-inline-end:6px; }
+#aiProviderStatus { display:block; color:var(--ui-text-muted); font-size:12px; overflow-wrap:anywhere; }
+#aiProviderStatus[data-state="ready"] { color:var(--ui-success); }
+#aiProviderStatus[data-state="error"] { color:var(--ui-danger); }
+#appRoot #sidebar #aiSettingsToggle { display:grid; flex:none; place-items:center; width:34px; min-height:34px; padding:0; margin:0; }
+#appRoot #sidebar #aiSettingsToggle::before { margin:0; }
+#appRoot #sidebar #aiSettingsToggle[aria-expanded="true"] { background:var(--ui-surface-hover) !important; }
+#appRoot #sidebar .aiSettings { flex:1; min-height:0; overflow:auto; }
+.aiSettings h2 { margin:0; font-size:14px; }
 .aiSettings label { display:grid; gap:4px; margin:8px 0; font-weight:600; }
 .aiSettings :is(input,select) { width:100%; box-sizing:border-box; }
 .aiSettings button { width:100%; }
@@ -16,7 +25,8 @@
 .aiAdvancedSettings small { font-size:11px; font-weight:400; color:var(--ui-text-muted); }
 #appRoot #sidebar .aiAdvancedSettings input:invalid { border-color:var(--ui-danger); }
 .aiAdvancedSettings [data-state="error"] { color:var(--ui-danger); }
-.aiChatSection { display:flex; flex-direction:column; flex:1 0 280px; min-height:0; }
+.aiChatSection { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+.aiSettings[hidden], .aiChatSection[hidden] { display:none !important; }
 .aiChatMessages { flex:1; min-height:54px; overflow:auto; display:flex; flex-direction:column; gap:8px; }
 .aiMessage { max-width:100%; min-width:0; display:grid; gap:4px; }
 .aiMessage-user { align-self:flex-end; }

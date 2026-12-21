@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const runtime = new FactSimRuntime({repoRoot: root, preferredPort:0});
 const ids = process.argv.slice(2).filter(arg=>/^\d+$/.test(arg)).map(Number);
 const phase = process.argv.includes('--measure-before') ? 'baseline' : 'screenshots';
-const target = path.join(root,'artifacts/auto-ux');
+const target = process.env.FACTSIM_UX_REPORT_DIR || path.join(root,'artifacts/auto-ux');
 await mkdir(path.join(target,phase),{recursive:true});
 await mkdir(path.join(target,'test-results'),{recursive:true});
 const errors = [], external = [];
@@ -23,6 +23,7 @@ try {
     external.push(url.origin);return route.abort();
   });
   const input=page.locator('#aiChatInput'), click=selector=>page.locator(selector).click();
+  const settings=()=>click('#aiSettingsToggle');
   const idle=()=>page.waitForFunction(()=>!App.AI.agent.running);
   const draft=()=>input.inputValue();
   const run = async (id,fn)=>{
@@ -45,11 +46,13 @@ try {
     });
     await page.selectOption('#workspaceLanguageSelect', id%2 ? 'ja' : 'en');
     await click('#workspaceTabAI');
+    await settings();
     await page.selectOption('#aiProviderSelect','openai-compatible');
     await page.fill('#aiApiBaseUrl','http://127.0.0.1:9000/v1');
     await page.fill('#aiApiModel','local-A');
     await click('#aiConnectBtn');
     await page.waitForFunction(()=>App.AI.agent.provider?.status==='ready');
+    await settings();
     await click('#aiClearBtn');
     const t=performance.now();
     const result=await fn();
@@ -112,9 +115,12 @@ try {
       if(id===16){
         await click('#aiConnectBtn');
         await page.waitForFunction(()=>App.AI.agent.provider.modelId==='local-B');
+        await settings();
         await click('#aiSendBtn');await idle();
         assert.equal(await page.evaluate(()=>window.calls),1);
+        await settings();
         await page.fill('#aiApiBaseUrl','http://127.0.0.1:9001/v1');
+        await settings();
         await input.fill('Second request');await input.press('Enter');
         assert.equal(await page.evaluate(()=>window.calls),1);
         assert.equal(await draft(),'Second request');
@@ -129,16 +135,19 @@ try {
     return {calls,passed:calls===0 && await draft()==='設備を追加'};
   });
   await run(16,async()=>{
+    await settings();
     await page.fill('#aiApiModel','local-B');
+    await settings();
     await input.fill('Explain the model');
     await click('#aiSendBtn');await idle();
     const calls=await page.evaluate(()=>window.calls);
     return {calls,passed:calls===0 && await draft()==='Explain the model'};
   });
   await run(17,async()=>{
+    await settings();
     await click('#aiAdvancedSettings summary');
     await page.fill('#aiMaxToolIterations','-1');
-    await click('.aiSettings > summary');
+    await settings();
     await input.fill('モデルを確認');
     await click('#aiSendBtn');await idle();
     const focus=await page.evaluate(()=>document.activeElement.id);
@@ -154,8 +163,9 @@ try {
     return {state,count,passed:state==='error' && count===1};
   });
   await run(19,async()=>{
+    await settings();
     await page.selectOption('#aiConfirmationPolicy','allow-safe');
-    await click('.aiSettings > summary');
+    await settings();
     await page.evaluate(()=>{
       App.AI.agent.provider.chat=async(messages)=>{
         if(messages.at(-1).role==='user'){

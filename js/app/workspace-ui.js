@@ -30,6 +30,7 @@
     mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
     server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M11 7.5h5m-5 9h5"/><circle cx="7.5" cy="7.5" r="1"/><circle cx="7.5" cy="16.5" r="1"/>',
     settings: '<path d="M4 6h6m4 0h6m-8-2v4M4 12h10m4 0h2m-4-2v4M4 18h3m4 0h9M9 16v4"/>',
+    gear: '<path d="M10 3h4l.6 2.4 2 .9 2.2-.9 2 3.5-1.7 1.7v2.8l1.7 1.7-2 3.5-2.2-.9-2 .9L14 21h-4l-.6-2.4-2-.9-2.2.9-2-3.5 1.7-1.7v-2.8L3.2 8.9l2-3.5 2.2.9 2-.9z"/><circle cx="12" cy="12" r="3"/>',
     attach: '<path d="m8 13 6.5-6.5a2 2 0 0 1 2.8 2.8l-8 8a3.5 3.5 0 1 1-5-5l9-9a5 5 0 0 1 7 7l-8 8"/>',
     send: '<path d="m3 4 18 8-18 8 4-8zM7 12h14"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>'
@@ -62,18 +63,46 @@
     const sidebar = document.getElementById('sidebar');
     if(!sidebar) return;
     const tabs = Array.from(sidebar.querySelectorAll('#workspaceTabs [role="tab"]'));
+    const aiButton = document.getElementById('workspaceTabAI');
+    const aiPanel = document.getElementById('aiPanel');
+    const contextMode = document.getElementById('aiContextMode');
+    const contextTarget = document.getElementById('aiContextTarget');
+    let mode = 'graph';
+    const updateAiContext = ()=>{
+      if(aiPanel.hidden) return;
+      const nodes = Object.values(App.canvas?.selected_nodes || {});
+      const group = App.canvas?.selected_group;
+      const t = text => App.i18n?.t(text) || text;
+      const context = nodes.length === 1 ? (nodes[0].title || '#' + nodes[0].id)
+        : nodes.length > 1 ? t('{count} selected nodes').replace('{count}', nodes.length)
+        : group?.title || t('Entire model');
+      if(contextTarget.textContent !== context){
+        contextTarget.textContent = context;
+        contextTarget.title = context;
+      }
+    };
+    App.updateWorkspaceAiContext = updateAiContext;
+    window.addEventListener('factsim:languagechange', updateAiContext);
     App.selectWorkspaceTab = function(name){
-      const selected = tabs.find(tab => tab.dataset.workspaceTab === name);
-      if(!selected) return;
+      const showAi = name === 'ai';
+      if(!showAi && !tabs.some(tab => tab.dataset.workspaceTab === name)) return;
+      const previousMode = mode;
+      if(!showAi) mode = name;
+      aiButton.setAttribute('aria-pressed', String(showAi));
+      aiPanel.hidden = !showAi;
       for(const tab of tabs){
-        const active = tab === selected;
+        const active = tab.dataset.workspaceTab === mode;
         tab.setAttribute('aria-selected', String(active));
         tab.tabIndex = active ? 0 : -1;
-        document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = showAi || !active;
       }
-      if(name === 'ai') App.view3d?.editor?.setMode('view');
-      else App.view3d?.setView(name);
+      if(mode !== previousMode) App.view3d?.setView(mode);
+      if(showAi){
+        contextMode.textContent = mode === '3d' ? '3D View' : 'Model';
+        updateAiContext();
+      }
     };
+    aiButton.addEventListener('click', ()=>App.selectWorkspaceTab(aiPanel.hidden ? 'ai' : mode));
     tabs.forEach((tab, index) => {
       tab.addEventListener('click', () => App.selectWorkspaceTab(tab.dataset.workspaceTab));
       tab.addEventListener('keydown', event => {
@@ -180,7 +209,7 @@
       const summary = trigger.querySelector('.panelHeaderMeta')?.textContent?.trim();
       const description = trigger.classList.contains('is-cancel')
         ? 'Click to cancel placement, or press Esc.' : trigger.dataset.help;
-      const text = [description, source?.textContent?.trim(), summary].filter(Boolean).join('\n\n');
+      const text = [description && (App.i18n?.t(description) || description), source?.textContent?.trim(), summary].filter(Boolean).join('\n\n');
       if(!text) return;
       tooltip.textContent = text;
       tooltip.hidden = false;

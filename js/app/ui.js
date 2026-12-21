@@ -1724,6 +1724,7 @@ window.beginGroupPlacement = beginGroupPlacement;
   };
 
   function updateSimulationSummary(){
+    App.updateWorkspaceAiContext?.();
     const running = (typeof window.isSimRunning === 'function') ? !!window.isSimRunning() : false;
     App.syncStopGroupsManagerState?.();
     if(typeof App.updateAdaptiveRenderMode === 'function') App.updateAdaptiveRenderMode();

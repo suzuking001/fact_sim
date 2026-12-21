@@ -38,10 +38,21 @@
 }
 #workspaceTabs{
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:2px;
+  grid-template-columns:minmax(0,2fr) minmax(0,1fr);
   flex:none;
   border-bottom:1px solid var(--ui-border);
+}
+.workspaceModes{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  position:relative;
+}
+.workspaceModes::after{
+  content:"";
+  position:absolute;
+  inset-block:7px;
+  inset-inline-end:0;
+  border-inline-end:1px solid var(--ui-border);
 }
 #appRoot #sidebar #workspaceTabs button{
   display:flex;
@@ -61,6 +72,10 @@
 #appRoot #sidebar #workspaceTabs button:hover{ background:var(--ui-surface-hover) !important; }
 #appRoot #sidebar #workspaceTabs button[aria-selected="true"]{
   border-bottom-color:var(--ui-primary) !important;
+  color:var(--ui-text) !important;
+}
+#appRoot #sidebar #workspaceTabs button[aria-pressed="true"]{
+  background:var(--ui-surface-hover) !important;
   color:var(--ui-text) !important;
 }
 .workspaceTabPanel{

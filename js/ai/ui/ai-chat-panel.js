@@ -48,6 +48,21 @@
   }
   function init(){
     const panel=$('aiPanel');if(!panel || panel.dataset.ready)return;panel.dataset.ready='true';
+    const settings=$('aiSettings'),settingsToggle=$('aiSettingsToggle');
+    const chat=panel.querySelector('.aiChatSection');
+    function showSettings(open){
+      settings.hidden=!open;
+      chat.hidden=open;
+      settingsToggle.setAttribute('aria-expanded',String(open));
+    }
+    settingsToggle.addEventListener('click',()=>showSettings(settings.hidden));
+    panel.addEventListener('keydown',event=>{
+      if(event.key!=='Escape' || settings.hidden)return;
+      event.preventDefault();
+      event.stopPropagation();
+      showSettings(false);
+      settingsToggle.focus();
+    });
     let provider=null,streamBody=null,pendingImages=[],loadingImages=0,attachmentEpoch=0,ollamaModelsRequest=0;
     const saved=(()=>{try{const value=JSON.parse(localStorage.getItem('factsim-ai-settings') || '{}');return value && typeof value==='object' ? value : {};}catch(_e){return {};}})();
     let generationSettings=AI.GenerationSettings.normalize(saved.generation);
@@ -84,7 +99,7 @@
           status.dataset.state='error';
           input.parentElement.after(status);
           if(reveal){
-            panel.querySelector('.aiSettings').open=true;
+            showSettings(true);
             $('aiAdvancedSettings').open=true;
             input.focus();
             input.scrollIntoView({block:'center'});
@@ -179,14 +194,14 @@
     }
     async function send(){const input=$('aiChatInput'),text=input.value.trim();if((!text && !pendingImages.length) || agent.running || loadingImages)return;
       if($('aiConnectBtn').disabled)return;
-      if(provider?.status==='ready' && !connectionMatches()){
+      if(provider?.status!=='ready' || !connectionMatches()){
         showConnection();
-        panel.querySelector('.aiSettings').open=true;
+        showSettings(true);
         $('aiConnectBtn').focus();
         return;
       }
       if(!readGenerationSettings(true))return;
-      $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;input.focus();}}
+      $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;if(!panel.hidden && !chat.hidden && document.activeElement=== $('aiSendBtn'))input.focus();}}
     agent.addEventListener('user',e=>{
       const body=appendMessage('user',e.detail.content);for(const image of e.detail.images || [])body.append(imageElement(image));
       $('aiChatInput').value='';pendingImages=[];renderAttachments();
@@ -246,7 +261,7 @@
     const composer=$('aiChatInput').closest('.aiComposer');
     composer.addEventListener('dragover',event=>{if(Array.from(event.dataTransfer?.types || []).includes('Files'))event.preventDefault();});
     composer.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();addImages(event.dataTransfer.files);}});
-    syncProviderUi();const welcome=appendMessage('assistant','FactSim AI is off until you load or connect a provider. Existing simulation features remain independent.');welcome.setAttribute('data-i18n-ui','');
+    syncProviderUi();const welcome=appendMessage('assistant','Open AI settings to connect a provider and start chatting.');welcome.setAttribute('data-i18n-ui','');
   }
   AI.initUI=init;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(typeof window==='undefined' ? globalThis : window);

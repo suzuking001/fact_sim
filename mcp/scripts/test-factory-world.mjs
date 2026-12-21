@@ -258,10 +258,10 @@ try {
     await press('Control+d'); await press('Delete');
     assert.deepEqual(await read(),before);
     assert.equal(await page.locator('#workspace3DMenu [data-action="place"], [data-field="binding"], [data-route-form]').count(),0);
+    const editMode = await page.evaluate(()=>App.view3d.editor.mode);
     await page.locator('#workspaceTabAI').click();
-    assert.equal(await page.evaluate(()=>App.view3d.editor.mode),'view');
+    assert.equal(await page.evaluate(()=>App.view3d.editor.mode),editMode);
     await page.locator('#visualizationTab3D').click();
-    await page.locator('#view3dMove').click();
   });
   await check('legacy tilt, scaling and transfer height keep a single transfer point', async () => {
     await page.evaluate(id=>App.factoryLayout3D.update(id,{

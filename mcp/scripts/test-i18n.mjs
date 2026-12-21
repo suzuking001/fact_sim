@@ -170,7 +170,7 @@ try {
     await page.screenshot({ path:path.join(repoRoot,'tmp/i18n-workspace-ja.png') });
   });
   await check('Factory 3D editor labels switch without changing its control values', async ()=>{
-    assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'Graph');
+    assert.equal(await page.locator('#visualizationTabGraph').textContent(), 'モデル');
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(()=>App.view3d.viewer?.active);
     await page.locator('#view3dEquipment').selectOption({index:1});
@@ -183,7 +183,7 @@ try {
     assert.equal(await page.locator('#workspace3DMenu').evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1), true);
     assert.equal(await animation.locator('[value="robot"]').textContent(),'多関節ロボット');
     await page.selectOption('#workspaceLanguageSelect','en');
-    assert.equal(await page.locator('#visualizationTabGraph').textContent(),'Graph');
+    assert.equal(await page.locator('#visualizationTabGraph').textContent(),'Model');
     assert.equal(await summary.textContent(),'Position and angle');
     assert.equal(await animation.inputValue(),before);
     await page.selectOption('#workspaceLanguageSelect','ja');
