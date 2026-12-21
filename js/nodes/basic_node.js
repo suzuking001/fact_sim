@@ -119,7 +119,7 @@
     _drawSensorCharts(ctx,series,options={}){
       const layout=this._sensorChartLayout(series.length,options);this._drawSensorLegend(ctx,series,layout);
       const samples=series.flatMap(entry=>entry.summary.history || []),times=samples.map(sample=>Number(sample.time) || 0),minTime=times.length ? Math.min(...times) : 0,maxTime=times.length ? Math.max(...times) : 1,timeSpan=Math.max(1,maxTime-minTime),axisWidth=38*layout.fontScale,chartWidth=Math.max(80,layout.width-20-axisWidth),cycles=samples.map(sample=>Number(sample.cycleMs) || 0),tph=samples.map(sample=>Number(sample.throughputPerHour) || 0),common={minTime,timeSpan,series,fontScale:layout.fontScale};
-      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop,width:chartWidth,height:layout.chartHeight,label:t('Cycle Time'),maxValue:Math.max(1,...cycles),value:sample=>sample.cycleMs,format:value=>`${(value/1000).toFixed(1)}s`});
+      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop,width:chartWidth,height:layout.chartHeight,label:t('Cycle time'),maxValue:Math.max(1,...cycles),value:sample=>sample.cycleMs,format:value=>`${(value/1000).toFixed(1)}s`});
       this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop+layout.chartHeight+layout.gap,width:chartWidth,height:layout.chartHeight,label:t('Items per hour'),maxValue:Math.max(1,...tph),value:sample=>sample.throughputPerHour,format:formatTph});
       if(options.interactive){
         this.__sensorChartRect={x:10,y:layout.chartTop,width:layout.width-20,height:layout.chartHeight*2+layout.gap};

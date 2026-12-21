@@ -182,5 +182,6 @@ window.FactSimTranslations = [
   ["Duplicate node","ノードを複製"],
   ["Move nodes","複数のノードを移動"],
   ['Nothing to undo','元に戻せる操作がありません'],['Nothing to redo','やり直せる操作がありません'],
-  ['Start / Pause','開始・一時停止']
+  ['Start / Pause','開始・一時停止'],
+  ['Cycle time','サイクルタイム'],['Cycle time and items per hour','サイクルタイムと時間あたりの通過数']
 ];
