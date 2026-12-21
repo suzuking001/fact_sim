@@ -1,0 +1,115 @@
+{
+  "baseline": "445e161",
+  "selectionBefore": {
+    "chartSelection": 181,
+    "modelSelection": [],
+    "chartRows": 139,
+    "startsAt": 0,
+    "simulationTime": 60,
+    "toolbar": [
+      "行順をリセット",
+      "CSVを出力",
+      "追従: ON",
+      "別ウィンドウ"
+    ]
+  },
+  "portClickBefore": {
+    "connecting": false,
+    "toast": "異なるノードのポートを接続してください。"
+  },
+  "portClickAfter": {
+    "connecting": true,
+    "hint": "入力ポートを選択してください。空白を選ぶかEscでキャンセルできます。",
+    "toast": ""
+  },
+  "timelineComparison": {
+    "checks": [
+      "empty records and Escape",
+      "chart and model select the same equipment",
+      "recorded durations, utilization, and both sort orders",
+      "comparison is available in the popped out chart",
+      "mobile results take the user to the selected equipment"
+    ],
+    "errors": [],
+    "sampled": {
+      "start": 0,
+      "end": 60,
+      "rows": 139
+    }
+  },
+  "modelWorkflow": {
+    "checks": [
+      "new starter model",
+      "edit processing time inline",
+      "add equipment and cancel placement",
+      "connect, preview replacement, cancel, and undo redo",
+      "run, pause, observe results, reset and rerun",
+      "save and reopen compatible JSON",
+      "AI from Model and 3D keeps mode, selection and draft",
+      "mobile menu, AI chat and 3D",
+      "internal Flow commits and supports undo and redo from its window"
+    ],
+    "errors": [],
+    "mobileHud": {
+      "width": 374,
+      "scroll": 374,
+      "viewport": 390
+    }
+  },
+  "i18nChecks": 12,
+  "view3dChecks": 22,
+  "touchTest": "Two tap gestures select an output and input at 390 × 844.",
+  "engineTestQuick": {
+    "engines": [
+      "dt",
+      "event",
+      "event-fast"
+    ],
+    "examples": 8,
+    "cases": 24,
+    "strictFinalParityStatus": "FAIL",
+    "sameIssuesBeforeAndAfter": true,
+    "issues": [
+      {
+        "scenario": "branch",
+        "engine": "event",
+        "code": "FINAL_STATE_DELTA"
+      },
+      {
+        "scenario": "branch",
+        "engine": "event",
+        "code": "FINAL_ENTITY_SET_DELTA"
+      },
+      {
+        "scenario": "branch",
+        "engine": "event",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA"
+      },
+      {
+        "scenario": "branch",
+        "engine": "event-fast",
+        "code": "FINAL_STATE_DELTA"
+      },
+      {
+        "scenario": "branch",
+        "engine": "event-fast",
+        "code": "FINAL_ENTITY_SET_DELTA"
+      },
+      {
+        "scenario": "branch",
+        "engine": "event-fast",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA"
+      },
+      {
+        "scenario": "pallet_station_demo",
+        "engine": "event",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA"
+      },
+      {
+        "scenario": "pallet_station_demo",
+        "engine": "event-fast",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA"
+      }
+    ]
+  }
+}
