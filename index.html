@@ -477,13 +477,13 @@
         <option value="" disabled>Select equipment first</option>
         <option value="robot">Multi-joint robot</option>
         <option value="welding">Robot welding cell</option>
-        <option value="agv">AGV</option>
+        <option value="conveyor">Conveyor</option>
+        <option value="buffer">Queue buffer</option>
         <option value="direct">Work only</option>
         <option value="none">None</option>
       </select>
       <label for="view3dEquipmentColor">Model color</label>
       <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEquipmentColor" disabled></select></div>
-      <p class="factoryHint" id="view3dAgvHint" hidden>AGVs appear during transport and return trips.</p>
       <p class="factoryHint" id="view3dInputHint" hidden>Connect an upstream node in Model to show transport.</p>
       <button type="button" id="view3dMove" data-world-mode="edit" data-workspace-icon="layout" aria-controls="factory3dEditor" aria-expanded="false" disabled>
         <span>Move equipment</span><span hidden>Finish moving</span>
@@ -1041,25 +1041,26 @@ SOFTWARE.
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
-  <script src="js/view3d/FactoryLayout3D.js?v=20261220modelColors"></script>
+  <script src="js/view3d/FactoryLayout3D.js?v=20261221entityAGV"></script>
   <script src="js/visualization/VisualizationAdapter.js?v=20261221comparison"></script>
-  <script src="js/view3d/SpatialBinding.js?v=20261220torchLayout"></script>
+  <script src="js/view3d/SpatialBinding.js?v=20261221entityAGV"></script>
   <script src="js/view3d/ModelRegistry.js?v=20261220three"></script>
   <script src="js/view3d/ModelLoader.js?v=20261220three"></script>
   <script src="js/view3d/SceneManager.js?v=20261220gridSpacing"></script>
   <script src="js/view3d/CameraController.js?v=20261220three"></script>
-  <script src="js/view3d/LabelRenderer3D.js?v=20261221workspaceState"></script>
-  <script src="js/view3d/NodeRenderer3D.js?v=20261220torchLayout"></script>
+  <script src="js/view3d/LabelRenderer3D.js?v=20261221entityAGVWorkspace"></script>
+  <script src="js/view3d/NodeRenderer3D.js?v=20261221entityAGV"></script>
   <script src="js/view3d/ConnectionRenderer3D.js?v=20261220three"></script>
-  <script src="js/view3d/WorkRenderer3D.js?v=20261220weldingHandoff"></script>
+  <script src="js/view3d/WorkRenderer3D.js?v=20261221motion"></script>
   <script src="js/view3d/RobotAnimator.js?v=20261220torchLayout"></script>
   <script src="js/view3d/WeldingCellAnimator.js?v=20261220weldingArcClamp"></script>
-  <script src="js/view3d/AGVAnimator.js?v=20261220modelColors"></script>
-  <script src="js/view3d/WorkerAnimator.js?v=20261220modelColors"></script>
+  <script src="js/view3d/AGVAnimator.js?v=20261221entityAGV"></script>
+  <script src="js/view3d/ConveyorAnimator.js?v=20261221flow3d"></script>
+  <script src="js/view3d/WorkerAnimator.js?v=20261221motion"></script>
   <script src="js/view3d/WorkerCargo3D.js?v=20261220workerHeading"></script>
-  <script src="js/view3d/EquipmentAnimationController.js?v=20261220weldingHandoff"></script>
-  <script src="js/view3d/Viewer3D.js?v=20261220modelColors"></script>
-  <script src="js/view3d/FactoryEditorUI.js?v=20261220weldingCell"></script>
+  <script src="js/view3d/EquipmentAnimationController.js?v=20261221entityAGV"></script>
+  <script src="js/view3d/Viewer3D.js?v=20261221flow3d"></script>
+  <script src="js/view3d/FactoryEditorUI.js?v=20261221entityAGV"></script>
   <script src="js/view3d/FactoryEditor3D.js?v=20261220three"></script>
   <script src="js/view3d/View3DController.js?v=20261220gridSpacing"></script>
   <script src="js/ai/providers/ai-provider.js?v=20260927vision"></script>

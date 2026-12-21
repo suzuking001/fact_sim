@@ -2,10 +2,11 @@
   'use strict';
   const view3d = root.FactSim3D;
   const radians = Math.PI / 180;
-  const carrierStop = node => !view3d.isWeldingCell(node) && (view3d.isCarrier(node) || node.vehiclePickup) && !node.model && node.equipmentType !== 'conveyor';
+  const carrierStop = node => view3d.isCarrier(node) &&
+    !node.model && (node.equipmentType !== 'conveyor' || node.animation.type === 'conveyor');
   view3d.equipmentHeight = node => {
     const arm = node.animation.type === 'robot' || view3d.isWeldingCell(node) ? view3d.robotArmDimensions() : null;
-    return Math.max(node.dimensions.y,arm ? arm.shoulderY + arm.reach : 0,
+    return Math.max(view3d.isBuffer(node) ? view3d.bufferSurface(node) : node.dimensions.y,arm ? arm.shoulderY + arm.reach : 0,
       carrierStop(node) ? Math.max(1,view3d.transferHeight(node) + 0.25) : 0);
   };
   view3d.equipmentBounds = (node,equipmentHeight) => {
@@ -93,13 +94,13 @@
         const entry = this.entries.get(node.id) || this.create(node);
         const { parent,mesh,outline } = entry;
         const equipmentHeight = view3d.equipmentHeight(node);
-        const key = JSON.stringify([node.position,node.rotation,node.scale,node.dimensions,equipmentHeight,carrierStop(node),node.weldingYaw]);
+        const key = JSON.stringify([node.position,node.rotation,node.scale,node.dimensions,equipmentHeight,carrierStop(node),view3d.isBuffer(node),node.weldingYaw]);
         if(entry.spatialKey !== key){
           entry.spatialKey = key;
           parent.position.set(node.position.x,node.position.y,node.position.z);
           parent.rotation.set(node.rotation.x * radians,node.rotation.y * radians,node.rotation.z * radians,'YXZ');
           parent.scale.set(node.scale.x,node.scale.y,node.scale.z);
-          const height = carrierStop(node) ? Math.min(0.012,node.dimensions.y) : node.dimensions.y;
+          const height = carrierStop(node) ? Math.min(0.012,node.dimensions.y) : view3d.isBuffer(node) ? equipmentHeight : node.dimensions.y;
           mesh.position.y = height / 2;
           mesh.scale.set(node.dimensions.x,height,node.dimensions.z);
           entry.bounds = view3d.equipmentBounds(node,equipmentHeight);

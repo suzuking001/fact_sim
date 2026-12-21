@@ -29,16 +29,19 @@
       entry.node = node; entry.height = height;
       if(!this.enabled) return;
       if(!entry.mesh) this.createSprite(entry,'label:' + node.id);
-      entry.mesh.position.set(0,height + 0.6,0).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
+      const clearance = view3d.isBuffer(node) && node.queueHasMobile ? 1.5 / node.scale.y : 0.6;
+      entry.mesh.position.set(0,height + clearance,0).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
       entry.mesh.position.z = -entry.mesh.position.z;
       if(entry.scaleX !== node.scale.x || entry.scaleY !== node.scale.y){
         entry.scaleX = node.scale.x; entry.scaleY = node.scale.y;
         this.scale = null;
       }
-      const label = node.kind.charAt(0).toUpperCase() + node.kind.slice(1);
+      const animation = node.animation?.type;
+      const label = view3d.isBuffer(node) ? 'Buffer' : animation === 'conveyor' ? 'Conveyor' :
+        animation === 'direct' ? 'Work only' : node.kind.charAt(0).toUpperCase() + node.kind.slice(1);
       const kind = root.App.i18n?.t(label) ?? label;
       const state = root.App.equipmentStateLabel?.(node.state) || node.state;
-      const status = kind + ' · ' + state;
+      const status = kind + ' · ' + state + (view3d.isBuffer(node) ? ' · ×' + (node.queueCount ?? 0) : '');
       const text = node.name + '\n' + status;
       if(entry.text === text) return;
       entry.text = text;
@@ -99,13 +102,15 @@
           if(mesh) mesh.scale.set(2.8 * scale * scaleX,0.7 * scale * scaleY,1);
         }
       }
-      for(const {parent,mesh,aspect,height:offset} of this.workLabels.values()){
-        // Read the final world position after the robot or AGV has placed the work for this frame.
+      for(const {parent,mesh,aspect,height:offset,work} of this.workLabels.values()){
+        // Read the final world position after this frame's handoff has placed the work.
         parent.getWorldPosition(mesh.position);
         mesh.position.y += offset;
         const depth = -this.cameraPosition.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse).z;
         const height = Math.min(0.62,30 * depth * pixelScale);
-        mesh.visible = parent.visible && depth > camera.near;
+        const queueGap = view3d.isMobileWork(work) ? 0.95 : 0.34;
+        const clearLabel = work.queueSlot == null || height * aspect * 1.12 <= queueGap;
+        mesh.visible = parent.visible && depth > camera.near && clearLabel;
         if(mesh.visible) mesh.scale.set(height * aspect,height,1);
       }
     }

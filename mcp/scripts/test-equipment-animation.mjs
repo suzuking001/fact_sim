@@ -21,20 +21,26 @@ try{
   await runtime.reloadPage();await runtime.loadExample('simple');await runtime.stopSimulation();await page.setViewportSize({width:1440,height:1000});
   await page.evaluate(()=>{ App.setSidebarHidden(false, { persist:false }); document.body.classList.add('landing-hidden','timeline-hidden'); });
   await page.locator('#visualizationTab3D').click();await page.waitForFunction(()=>App.view3d.viewer?.active);
-  await check('default robot / AGV migration, explicit overrides and six articulated joints',async()=>{
+  await check('legacy equipment AGVs migrate to work-only transport and entity AGVs stay available',async()=>{
+    assert.equal(await page.locator('#view3dAnimation option[value="agv"]').count(),0);
+    assert.equal(await page.locator('#view3dEntityAnimation option[value="agv"]').count(),1);
     const result=await page.evaluate(()=>{
       const store=App.factoryLayout3D, data=store.getData(),viewer=App.view3d.viewer;
       const machine=store.objectForNode(App.graph._nodes[1].id), source=store.objectForNode(App.graph._nodes[0].id);
       const imported=App.serializeGraphDataForSave();
-      imported.extra.factory3d.objects.forEach(object=>object.animation={});imported.extra.factory3d.routes.forEach(route=>delete route.transport);
+      imported.extra.factory3d.objects.forEach(object=>object.animation={});
+      imported.extra.factory3d.routes[0].transport='agv';
       App.applyGraphData(imported,{source:'file'});const migrated=store.ensure();viewer.update(App.getVisualizationState());
       return {machine:machine.animation.type,source:source.animation.type,robots:viewer.animations.robots.size,
-        joints:viewer.animations.robots.get(machine.id).joints.length,allRoutesAGV:migrated.routes.every(route=>route.transport==='agv'),
+        joints:viewer.animations.robots.get(machine.id).joints.length,allRoutesDirect:migrated.routes.every(route=>route.transport==='direct'),
         allMachinesRobot:migrated.objects.filter(object=>object.equipmentType==='machine').every(object=>object.animation.type==='robot'),
-        vehicles:viewer.animations.vehicles.size,overrides:store.normalize({...machine,animation:{type:'none'}}).animation.type};
+        explicit:store.normalize({...machine,animation:{type:'agv'}}).animation.type,
+        legacy:store.normalize({...machine,equipmentType:'agv',animation:{type:'none'}}).animation.type,
+        overrides:store.normalize({...machine,animation:{type:'none'}}).animation.type};
     });
     assert.equal(result.machine,'robot');assert.equal(result.source,'none');assert.equal(result.robots,2);assert.equal(result.joints,6);
-    assert.equal(result.allRoutesAGV,true);assert.equal(result.allMachinesRobot,true);assert.equal(result.vehicles,0);assert.equal(result.overrides,'none');return result;
+    assert.equal(result.allRoutesDirect,true);assert.equal(result.allMachinesRobot,true);
+    assert.equal(result.explicit,'direct');assert.equal(result.legacy,'direct');assert.equal(result.overrides,'none');return result;
   });
   await check('robot castings share geometry and use lighter meshes in the overview', async () => {
     const result = await page.evaluate(() => {
@@ -229,6 +235,60 @@ try{
     assert.ok(Object.values(checks).every(Boolean),JSON.stringify(result));
     return result;
   });
+  await check('robot handoff without a recovery timer starts at the visible work position',async()=>{
+    const result=await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, world=FactSim3D, T=world.THREE;
+      const [,source,receiver]=animationLogical.nodes;
+      const incoming=animationLogical.connections.find(link=>link.to===source.id);
+      const outgoing=animationLogical.connections.find(link=>link.from===source.id && link.to===receiver.id);
+      const id='immediate-handoff', now=performance.now();
+      const work={id,nodeId:source.id,stationary:true,waitingOutput:true,incomingLink:incoming.id,progress:1,operationProgress:1};
+      const send=(data,time,frame)=>{
+        viewer.update(App.spatialBinding.bind({...animationLogical,works:[data],running:true,time:time/1000}),time);
+        viewer.works.render(time+frame); viewer.animations.render();
+        return viewer.works.entries.get(id);
+      };
+      const initial=send(work,now,100);
+      const mesh=initial.mesh, before=mesh.getWorldPosition(new T.Vector3());
+      const next={...work,nodeId:receiver.id,stationary:false,waitingOutput:false,connectionId:outgoing.id,
+        from:source.id,to:receiver.id,processing:true,operation:'process',operationId:'new-process',operationProgress:0.1};
+      const transition=send(next,now+50,0).mesh.getWorldPosition(new T.Vector3());
+      viewer.works.render(now+150); viewer.animations.render();
+      const midpoint=mesh.getWorldPosition(new T.Vector3());
+      const end=send({...next,operationProgress:world.robotPickupEnd},now+100,100);
+      const final=mesh.getWorldPosition(new T.Vector3());
+      viewer.update(animationState);
+      return {firstStep:before.distanceTo(transition),distance:before.distanceTo(final),
+        midpoint:midpoint.distanceTo(before.clone().lerp(final,0.5)),sameWork:mesh===end.mesh};
+    });
+    assert.ok(result.sameWork && result.distance>0.1 && result.firstStep<1e-6 && result.midpoint<0.025,JSON.stringify(result));
+    return result;
+  });
+  await check('a work first seen waiting after a zero-time process still reaches the gripper continuously',async()=>{
+    const result=await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, world=FactSim3D, T=world.THREE;
+      const [source,destination]=animationLogical.nodes;
+      const link=animationLogical.connections.find(connection=>connection.from===source.id && connection.to===destination.id);
+      const id='zero-time-arrival', start=performance.now();
+      const work={id,nodeId:source.id,stationary:true,waitingOutput:true,progress:1,operationProgress:1};
+      const snapshot=(row,offset)=>viewer.update(App.spatialBinding.bind({...animationLogical,running:true,time:20+offset/1000,works:[row]}),start+offset);
+      const frame=offset=>{viewer.works.render(start+offset); viewer.animations.render();};
+      snapshot(work,0); frame(40);
+      const mesh=viewer.works.entries.get(id).mesh, first=mesh.getWorldPosition(new T.Vector3());
+      const held={...work,nodeId:destination.id,incomingLink:link.id};
+      snapshot(held,50); frame(50);
+      const continuity=mesh.getWorldPosition(new T.Vector3()).distanceTo(first);
+      const onApproach=mesh.parent===viewer.world;
+      for(const offset of [100,150,200,250,300,350,400,450]){ snapshot(held,offset); frame(offset); }
+      const robot=viewer.animations.robots.get(animationObject.id);
+      const end=mesh.getWorldPosition(new T.Vector3());
+      const onGripper=mesh.parent===robot.tool && end.distanceTo(robot.tool.getWorldPosition(new T.Vector3()))<0.004;
+      viewer.update(animationState);
+      return {continuity,onApproach,onGripper,travel:first.distanceTo(end)};
+    });
+    assert.ok(result.continuity<1e-6 && result.onApproach && result.onGripper && result.travel>1,JSON.stringify(result));
+    return result;
+  });
   await check('the robot uses the reachable quarter positions through pickup, wait, placement and return',async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, world = FactSim3D, T = world.THREE;
@@ -362,88 +422,92 @@ try{
     }
     return result;
   });
-  await check('AGV follows a dogleg, carries Work on its loadAnchor and updates heading',async()=>{
+  await check('an AGV entity follows a dogleg and faces its actual displacement',async()=>{
     const result=await page.evaluate(()=>{
       const viewer=App.view3d.viewer,connection=animationState.connections[0];
-      window.agvConnection=connection.id;window.agvWork={id:'agv-probe',nodeId:connection.to,from:connection.from,to:connection.to,
+      window.probeConnection=connection.id;window.routeWork={id:'route-probe',nodeId:connection.to,from:connection.from,to:connection.to,
         connectionId:connection.id,stationary:false,processing:false,signal:false,operation:'transport',operationId:'trip',operationProgress:0.25,progress:0.25};
-      showAnimationState([agvWork]);
-      const route=animationState.connections.find(row=>row.id===agvConnection);route.points=[{x:0,y:1.22,z:0},{x:4,y:1.22,z:0},{x:4,y:1.22,z:4}];
+      showAnimationState([{...routeWork,animation3d:'agv'}]);
+      const route=animationState.connections.find(row=>row.id===probeConnection);route.points=[{x:0,y:1.22,z:0},{x:4,y:1.22,z:0},{x:4,y:1.22,z:4}];
       const rows=[];
-      for(const progress of [0.25,0.75]){
+      for(const progress of [0.25,0.49,0.51,0.75]){
         const work=animationState.works[0];work.progress=progress;work.position=FactSim3D.pointOnRoute(route.points,progress);work.routeSignature=JSON.stringify(route.points);
         viewer.update(animationState);viewer.works.render(performance.now()+100);viewer.animations.render();
-        const vehicle=viewer.animations.vehicles.get('work:agv-probe'),entry=viewer.works.entries.get('agv-probe');
+        const entry=viewer.works.entries.get('route-probe');
         const displayed=entry.mesh.getWorldPosition(new FactSim3D.THREE.Vector3());
-        rows.push({id:vehicle.workId,state:vehicle.state,parent:entry.mesh.parent===vehicle.loadAnchor,position:[displayed.x,displayed.y,-displayed.z],
-          heading:vehicle.root.rotation.y,floor:vehicle.root.position.y,distance:entry.mesh.getWorldPosition(new FactSim3D.THREE.Vector3()).distanceTo(vehicle.loadAnchor.getWorldPosition(new FactSim3D.THREE.Vector3()))});
+        rows.push({parent:entry.mesh.parent===viewer.world,position:[displayed.x,displayed.y,-displayed.z],
+          heading:entry.animator.root.rotation.y});
       }
       return rows;
     });
-    for(const row of result){assert.equal(row.id,'agv-probe');assert.equal(row.parent,true);assert.equal(row.state,'TRANSPORT');assert.equal(row.floor,0);assert.ok(row.distance<1e-5);}
-    assert.ok(Math.abs(result[0].position[0]-2)<1e-6);assert.ok(Math.abs(result[1].position[2]-2)<1e-6);
-    assert.ok(Math.abs(result[0].heading-result[1].heading)>1);return result;
+    for(const row of result){assert.equal(row.parent,true);assert.equal(row.position[1],0);}
+    assert.ok(Math.abs(result[0].position[0]-2)<1e-6);assert.ok(Math.abs(result.at(-1).position[2]-2)<1e-6);
+    for(let i=1;i<result.length;i++){
+      const {position,heading}=result[i], previous=result[i-1].position;
+      const dx=position[0]-previous[0], dz=position[2]-previous[2];
+      assert.ok((dx*Math.sin(heading)+dz*Math.cos(heading))/Math.hypot(dx,dz)>0.999);
+    }
+    return result;
   });
-  await check('a Work keeps one mesh and label from AGV delivery through robot processing and departure',async()=>{
+  await check('a Work keeps one mesh and label through direct transfer, robot processing and departure',async()=>{
     const result=await page.evaluate(()=>{
       const viewer=App.view3d.viewer,object=animationObject,robot=viewer.animations.robots.get(object.id);
       const incoming=animationState.connections.find(row=>row.to===object.nodeId),outgoing=animationState.connections.find(row=>row.from===object.nodeId);
-      const onRoute=(connection,progress)=>({...agvWork,connectionId:connection.id,from:connection.from,to:connection.to,nodeId:connection.to,progress});
+      const onRoute=(connection,progress)=>({...routeWork,connectionId:connection.id,from:connection.from,to:connection.to,nodeId:connection.to,progress});
       showAnimationState([onRoute(incoming,0.98)]);
-      const vehicle=viewer.animations.vehicles.get('work:agv-probe'),mesh=viewer.works.entries.get('agv-probe').mesh;
-      const label=viewer.labels.workLabels.get('agv-probe');
+      const mesh=viewer.works.entries.get('route-probe').mesh;
+      const label=viewer.labels.workLabels.get('route-probe');
       const T=FactSim3D.THREE;
       const labelFollowsWork=()=>{
         viewer.labels.prepare(viewer.camera.camera,viewer.camera.radius,viewer.canvas.clientHeight);
-        const current=viewer.labels.workLabels.get('agv-probe');
+        const current=viewer.labels.workLabels.get('route-probe');
         const position=mesh.getWorldPosition(new T.Vector3());
         return current===label && current.mesh.position.distanceTo(position.add(new T.Vector3(0,0.21,0)))<1e-6;
       };
-      const followsAGV=labelFollowsWork();
-      const beforeHandoff={robot:robot.state,workId:robot.workId,vehicle:vehicle.state,attached:mesh.parent===vehicle.loadAnchor,vehicles:viewer.animations.vehicles.size};
-      showAnimationState([{...agvWork,connectionId:null,nodeId:object.nodeId,from:object.nodeId,to:object.nodeId,
+      const followsTransfer=labelFollowsWork();
+      const beforeHandoff={robot:robot.state,workId:robot.workId,free:mesh.parent===viewer.world};
+      showAnimationState([{...routeWork,connectionId:null,nodeId:object.nodeId,from:object.nodeId,to:object.nodeId,
         stationary:true,processing:true,operation:'process',operationId:'handoff-process',operationProgress:0.42,progress:1},
         {...onRoute(outgoing,0.4),id:'recovery-probe',operation:'recovery',signal:true}]);
       const afterHandoff={robot:robot.state,workId:robot.workId,attached:mesh.parent===robot.tool,
-        sameMesh:viewer.works.entries.get('agv-probe').mesh===mesh,vehicles:viewer.animations.vehicles.size,works:viewer.works.entries.size};
+        sameMesh:viewer.works.entries.get('route-probe').mesh===mesh,works:viewer.works.entries.size};
       const followsRobot=labelFollowsWork();
       animationState.running=false;viewer.update(animationState);viewer.works.render(performance.now()+100);viewer.animations.render();
       const before=robot.joints.map(joint=>joint.rotation.toArray().slice(0,3));
       for(let i=0;i<4;i++){viewer.works.render(performance.now()+1000+i*100);viewer.animations.render();}
       const frozen=JSON.stringify(before)===JSON.stringify(robot.joints.map(joint=>joint.rotation.toArray().slice(0,3)));
       showAnimationState([onRoute(outgoing,0.05)]);
-      const leaving=viewer.animations.vehicles.get('work:agv-probe');
-      const afterDeparture={robot:robot.state,workId:robot.workId,attached:mesh.parent===leaving.loadAnchor,
-        sameMesh:viewer.works.entries.get('agv-probe').mesh===mesh,vehicles:viewer.animations.vehicles.size};
+      const afterDeparture={robot:robot.state,workId:robot.workId,free:mesh.parent===viewer.world,
+        sameMesh:viewer.works.entries.get('route-probe').mesh===mesh};
       const followsDeparture=labelFollowsWork();
       let textureDisposed=false,materialDisposed=false;
       label.texture.addEventListener('dispose',()=>{textureDisposed=true;});
       label.mesh.material.addEventListener('dispose',()=>{materialDisposed=true;});
       showAnimationState([]);const idle=robot.state,rest=robot.joints.map(joint=>joint.rotation.toArray().slice(0,3));animationState.time+=50;viewer.update(animationState);viewer.animations.render();
       return {beforeHandoff,afterHandoff,afterDeparture,frozen,idle,idleFrozen:JSON.stringify(rest)===JSON.stringify(robot.joints.map(joint=>joint.rotation.toArray().slice(0,3))),
-        followsAGV,followsRobot,followsDeparture,labelRemoved:!viewer.labels.workLabels.has('agv-probe') && !label.mesh.parent && textureDisposed && materialDisposed,
-        workRemoved:!viewer.works.entries.has('agv-probe'),vehicles:viewer.animations.vehicles.size,coreUnchanged:JSON.stringify(App.serializeGraphDataForSave())===animationBaseline};
+        followsTransfer,followsRobot,followsDeparture,labelRemoved:!viewer.labels.workLabels.has('route-probe') && !label.mesh.parent && textureDisposed && materialDisposed,
+        workRemoved:!viewer.works.entries.has('route-probe'),coreUnchanged:JSON.stringify(App.serializeGraphDataForSave())===animationBaseline};
     });
-    assert.deepEqual(result.beforeHandoff,{robot:'IDLE',workId:null,vehicle:'DROP',attached:true,vehicles:1});
-    assert.deepEqual(result.afterHandoff,{robot:'PROCESS',workId:'agv-probe',attached:true,sameMesh:true,vehicles:0,works:1});
-    assert.deepEqual(result.afterDeparture,{robot:'IDLE',workId:null,attached:true,sameMesh:true,vehicles:1});
-    assert.ok(result.followsAGV && result.followsRobot && result.followsDeparture && result.labelRemoved);
+    assert.deepEqual(result.beforeHandoff,{robot:'IDLE',workId:null,free:true});
+    assert.deepEqual(result.afterHandoff,{robot:'PROCESS',workId:'route-probe',attached:true,sameMesh:true,works:1});
+    assert.deepEqual(result.afterDeparture,{robot:'IDLE',workId:null,free:true,sameMesh:true});
+    assert.ok(result.followsTransfer && result.followsRobot && result.followsDeparture && result.labelRemoved);
     assert.equal(result.frozen,true);assert.equal(result.idle,'IDLE');assert.equal(result.idleFrozen,true);
-    assert.equal(result.workRemoved,true);assert.equal(result.vehicles,0);assert.equal(result.coreUnchanged,true);return result;
+    assert.equal(result.workRemoved,true);assert.equal(result.coreUnchanged,true);return result;
   });
   await check('AGV and walking entity types drive their own floor motion and labels', async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, T = FactSim3D.THREE;
       const connection = animationState.connections.find(link => link.to === animationObject.nodeId);
       const mobile = (id,animation3d,progress) => ({
-        ...agvWork,id,animation3d,from:connection.from,to:connection.to,nodeId:connection.to,
+        ...routeWork,id,animation3d,from:connection.from,to:connection.to,nodeId:connection.to,
         connectionId:connection.id,progress
       });
       showAnimationState([mobile('vehicle','agv',0.12),mobile('worker','worker',0.23)]);
       const agv = viewer.works.entries.get('vehicle'), worker = viewer.works.entries.get('worker');
       const wheel = agv.animator.wheels[0].rotation.x;
       showAnimationState([mobile('vehicle','agv',0.17),mobile('worker','worker',0.33)]);
-      const unassisted = viewer.animations.vehicles.size === 0 && agv.mesh.parent === viewer.world && worker.mesh.parent === viewer.world;
+      const unassisted = agv.mesh.parent === viewer.world && worker.mesh.parent === viewer.world;
       const agvDrove = agv.animator.wheels[0].rotation.x > wheel;
       const walked = worker.animator.legs.some(({hip}) => Math.abs(hip.rotation.x) > 0.01);
       const onFloor = Math.abs(worker.mesh.position.y - FactSim3D.routeFloorHeight(connection,0.33)) < 1e-6;
@@ -463,7 +527,7 @@ try{
     assert.ok(Math.abs(height - 1.70) < 0.01,JSON.stringify(result));
     return result;
   });
-  await check('worker faces its actual displacement through a right-angle turn', async()=>{
+  await check('worker faces its displacement through a turn and settles its feet before stopping', async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, T = FactSim3D.THREE;
       const route = {id:'worker-turn',floorFrom:0,floorTo:0,points:[
@@ -473,7 +537,7 @@ try{
       const start = performance.now();
       const rows = [];
       let previous;
-      for(const [index,progress] of [0.37,0.48,0.505,0.56,0.7].entries()){
+      for(const [index,progress] of [0.37,0.48,0.505,0.56,0.7,0.9,0.997,1].entries()){
         const now = start + 50 * index;
         const position = FactSim3D.pointOnRoute(route.points,progress);
         const work = {id:'worker-turn',animation3d:'worker',stationary:false,progress,operationProgress:progress,
@@ -492,7 +556,8 @@ try{
           entry.animator.root.traverse(part => {
             if(part.name === 'worker-sole') soles.push(new T.Box3().setFromObject(part).min.y);
           });
-          rows.push({alignment:forward.dot(displacement),footHeight:Math.min(...soles)});
+          const lift=Math.max(...entry.animator.legs.map(leg=>leg.lift));
+          rows.push({alignment:forward.dot(displacement),footHeight:Math.min(...soles),lift});
         }
         previous = current;
       }
@@ -500,6 +565,7 @@ try{
       return rows;
     });
     assert.ok(result.every(row => row.alignment > 0.999 && Math.abs(row.footHeight) < 0.015),JSON.stringify(result));
+    assert.ok(result.some(row=>row.lift>0.02) && result.at(-2).lift<0.004 && result.at(-1).lift===0,JSON.stringify(result));
     return result;
   });
   await check('worker faces the last approach step before turning to receive a parcel', async()=>{
@@ -548,18 +614,14 @@ try{
     assert.ok(Object.values(result).every(value => value > 0.999),JSON.stringify(result));
     return result;
   });
-  await check('entity and equipment colors reach the painted surfaces', async()=>{
+  await check('entity colors reach the painted surfaces', async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, base = animationState;
-      const connection = {...base.connections[0],transport:'agv'};
       const worker = {id:'color-worker',animation3d:'worker',modelColor:'#558c5c',contents:['cargo'],
         contentColors:{cargo:'#c95852'},position:{x:0,y:0,z:0},stationary:true,progress:1,operationProgress:1};
       const entityAGV = {...worker,id:'color-agv',animation3d:'agv',contents:[],modelColor:'#8c6aad'};
       const box = {...worker,id:'color-box',animation3d:'box',contents:[],modelColor:'#dc844c'};
-      const carried = {id:'color-transport',nodeId:connection.to,connectionId:connection.id,
-        progress:0.55,operationProgress:0.55,position:FactSim3D.pointOnRoute(connection.points,0.55)};
-      const state = {...base,running:false,works:[worker,entityAGV,box,carried],connections:[connection],
-        nodes:base.nodes.map(node => node.nodeId === connection.to ? {...node,animation:{type:'agv',color:'#29958e'}} : node)};
+      const state = {...base,running:false,works:[worker,entityAGV,box]};
       viewer.update(state);
       viewer.works.renderCargo(performance.now());
       const entry = viewer.works.entries.get(worker.id);
@@ -567,15 +629,14 @@ try{
         vest:entry.animator.vest.material.color.getHexString(),
         cargo:viewer.works.cargo.parcels.get('cargo').box.material.color.getHexString(),
         entityAGV:viewer.works.entries.get(entityAGV.id).animator.chassis.material.color.getHexString(),
-        equipmentAGV:viewer.animations.vehicles.get('work:' + carried.id).chassis.material.color.getHexString(),
         box:viewer.works.entries.get(box.id).mesh.children[0].material.color.getHexString()
       };
-      viewer.update({...state,works:[{...worker,modelColor:undefined},entityAGV,box,carried]});
+      viewer.update({...state,works:[{...worker,modelColor:undefined},entityAGV,box]});
       colors.reset = entry.animator.vest.material === viewer.works.workerAssets.materials.vest && entry === viewer.works.entries.get(worker.id);
       viewer.update(base);
       return colors;
     });
-    assert.deepEqual(result,{vest:'558c5c',cargo:'c95852',entityAGV:'8c6aad',equipmentAGV:'29958e',box:'dc844c',reset:true});
+    assert.deepEqual(result,{vest:'558c5c',cargo:'c95852',entityAGV:'8c6aad',box:'dc844c',reset:true});
     return result;
   });
   await check('worker receives, carries, passes and releases the same parcel with an exact count', async()=>{
@@ -650,7 +711,7 @@ try{
       const before=JSON.stringify(store.getData());
       const layout=structuredClone(store.getData());
       for(const object of layout.objects){
-        object.equipmentType='agv'; object.animation.type='none';
+        object.animation.type='direct';
         object.ports.input={x:-6,y:2,z:1}; object.ports.output={x:4,y:1,z:-2};
       }
       const binding=new FactSim3D.SpatialBinding({ensure:()=>layout});
@@ -663,8 +724,7 @@ try{
       };
       const render=ms=>{
         viewer.works.render(ms);viewer.animations.render();
-        const vehicle=viewer.animations.vehicles.get('work:cycle');
-        return vehicle.root.position.toArray();
+        return viewer.works.entries.get('cycle').mesh.position.toArray();
       };
       const start=frame(leg(first,0.98),1);
       render(1000);
@@ -689,8 +749,8 @@ try{
     await page.waitForFunction(()=>[...App.view3d.viewer.animations.robots.values()].some(robot=>robot.state==='PROCESS'&&robot.workId&&App.view3d.viewer.works.entries.get(robot.workId)?.mesh.parent===robot.tool));
     const before=await page.evaluate(()=>{const viewer=App.view3d.viewer,robot=[...viewer.animations.robots.values()].find(robot=>robot.state==='PROCESS');return {id:robot.workId,progress:viewer.works.entries.get(robot.workId).work.operationProgress,pose:robot.joints.map(joint=>joint.rotation.toArray().slice(0,3))};});
     await page.waitForTimeout(140);
-    const after=await page.evaluate(id=>{const viewer=App.view3d.viewer;return {progress:viewer.works.entries.get(id)?.work.operationProgress,vehicles:viewer.animations.vehicles.size};},before.id);
-    assert.ok(after.progress>before.progress);assert.equal(after.vehicles,0);
+    const after=await page.evaluate(id=>App.view3d.viewer.works.entries.get(id)?.work.operationProgress,before.id);
+    assert.ok(after>before.progress);
     await page.waitForFunction(id=>{
       const viewer=App.view3d.viewer, robot=[...viewer.animations.robots.values()][0];
       const entry=viewer.works.entries.get(id);
@@ -699,31 +759,41 @@ try{
     },before.id,{timeout:6000});
     await runtime.stopSimulation();await page.waitForFunction(()=>!App.view3d.viewer.state.running);
     await page.evaluate(() => App.view3d.fit());
-    await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot-agv.png')});return {before:before.progress,after:after.progress,vehicles:after.vehicles};
+    await page.waitForTimeout(220);await page.screenshot({path:path.join(repoRoot,'tmp/default-robot.png')});return {before:before.progress,after};
   });
-  await check('real timed carrier mission moves AGV on the independent route',async()=>{
-    await page.evaluate(()=>{
-      App.restoreInitialGraphState();const store=App.factoryLayout3D;store.update(store.objectForNode(App.graph._nodes[1].id).id,{equipmentType:'agv'});
+  await check('only the AGV entity moves through a live route loaded from an older project',async()=>{
+    const setup=await page.evaluate(()=>{
+      App.restoreInitialGraphState();
+      const store=App.factoryLayout3D, machine=store.objectForNode(App.graph._nodes[1].id);
       const connection=App.getVisualizationState().connections[0],a=connection.points[0],b=connection.points.at(-1);
-      store.setRoute(connection.id,[{x:a.x,y:a.y,z:a.z+2},{x:b.x,y:b.y,z:a.z+2}]);
+      const points=[{x:a.x,y:a.y,z:a.z+2},{x:b.x,y:b.y,z:a.z+2}];
+      const oldProject=App.serializeGraphDataForSave();
+      oldProject.extra.factory3d.objects.find(object=>object.id===machine.id).animation={type:'agv'};
+      Object.assign(oldProject.extra.factory3d.routes.find(route=>route.connectionId===connection.id),{points,transport:'agv'});
+      App.applyGraphData(oldProject,{source:'file'});
+      const migrated=App.getVisualizationState().connections.find(route=>route.id===connection.id);
+      return {id:machine.id,transport:migrated.transport,points:migrated.points.slice(1,-1),typeId:App.entityModelForGraph(App.graph).list()[0].typeId};
     });
-    await runtime.startSimulation();await page.waitForFunction(()=>[...App.view3d.viewer.animations.vehicles.values()].some(vehicle=>vehicle.state==='TRANSPORT'&&vehicle.workId&&!App.view3d.viewer.works.entries.get(vehicle.workId).work.signal));
-    const before=await page.evaluate(()=>{const vehicle=[...App.view3d.viewer.animations.vehicles.values()].find(vehicle=>vehicle.state==='TRANSPORT');return {id:vehicle.workId,position:vehicle.root.position.toArray()};});
-    await page.waitForTimeout(150);const after=await page.evaluate(id=>App.view3d.viewer.animations.vehicles.get('work:'+id)?.root.position.toArray(),before.id);
-    assert.ok(after);assert.ok(Math.hypot(...after.map((value,index)=>value-before.position[index]))>0.1);
-    await page.waitForFunction(()=>[...App.view3d.viewer.animations.vehicles.values()].some(vehicle=>
-      vehicle.state==='RECOVERY' && vehicle.assignment.motion.current>0.2),null,{timeout:6000});
-    await runtime.stopSimulation();
-    const recovery=await page.evaluate(id=>{
+    assert.equal(setup.transport,'direct');assert.equal(setup.points.length,2);
+    await page.locator('#view3dEquipment').selectOption(setup.id);
+    assert.equal(await page.locator('#view3dAnimation').inputValue(),'direct');
+    await page.locator('#view3dEntityType').selectOption(setup.typeId);
+    await page.locator('#view3dEntityAnimation').selectOption('agv');
+    await runtime.startSimulation();
+    const frame=await page.waitForFunction(()=>{
       const viewer=App.view3d.viewer;
-      const vehicle=[...viewer.animations.vehicles.values()].find(vehicle=>vehicle.state==='RECOVERY');
-      const {motion,connection}=vehicle.assignment;
-      const expected=FactSim3D.pointOnRoute(connection.points,1-FactSim3D.easeMotion(motion.progress));
-      return {route:connection.id,progress:motion.progress,workId:vehicle.workId,duplicate:viewer.state.works.filter(work=>work.id===id).length,
-        offset:Math.hypot(expected.x-vehicle.root.position.x,expected.z-vehicle.root.position.z)};
-    },before.id);
-    assert.equal(recovery.workId,null);assert.equal(recovery.duplicate,1);assert.ok(recovery.offset<1e-5);
-    return {before:before.position,after,recovery};
+      const entry=[...viewer.works.entries.values()].find(item=>item.appearance==='agv' && item.displayProgress>0.35 && item.displayProgress<0.85);
+      if(!entry || Math.abs(entry.animator.wheels[0].rotation.x)<0.1) return false;
+      let allAGVsAreEntities=true;
+      viewer.world.traverse(object=>{
+        if(object.name.startsWith('agv:') && !object.parent.name.startsWith('work:')) allAGVsAreEntities=false;
+      });
+      return {allAGVsAreEntities,position:entry.mesh.position.toArray(),route:entry.displayConnectionId};
+    },null,{timeout:8000});
+    const result=await frame.jsonValue();
+    await runtime.stopSimulation();
+    assert.ok(result.allAGVsAreEntities && result.route != null && result.position[1]===0,JSON.stringify(result));
+    return result;
   });
   await check('animation / transport controls persist and support undo / redo',async()=>{
     await page.waitForFunction(()=>App.view3d.viewer.frameId === null || App.view3d.viewer.frames > 0);
@@ -737,7 +807,7 @@ try{
     assert.equal(await animation.inputValue(),'robot');
     await page.locator('[data-action="redo"]').click();
     assert.equal(await animation.inputValue(),'none');
-    for(const type of ['agv','direct']){
+    for(const type of ['conveyor','direct']){
       await animation.selectOption(type);
       const transport=await page.evaluate(id=>{
         const object=App.factoryLayout3D.object(id);
@@ -756,7 +826,6 @@ try{
     const before=await page.evaluate(()=>App.view3d.viewer.frames);await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>App.view3d.viewer.frames),before);
     await runtime.stopSimulation();await page.waitForFunction(()=>App.view3d.viewer.active&&App.view3d.viewer.state.time===simNow()/1000);
     await page.evaluate(()=>App.restoreInitialGraphState());await page.waitForFunction(()=>App.view3d.viewer.works.entries.size===0);
-    assert.equal(await page.evaluate(()=>App.view3d.viewer.animations.vehicles.size),0);
   });
   await check('live welding robots move and strike an arc after an upstream robot hands over the work',async()=>{
     await runtime.loadExample('simple');
@@ -781,6 +850,58 @@ try{
     assert.ok(result.onFixture && result.moved && result.progress<0.8,JSON.stringify(result));
     await runtime.stopSimulation();
     return result;
+  });
+  await check('conveyor and buffer show live transport and inventory through the existing controls',async()=>{
+    await runtime.loadExample('simple');
+    const setup=await page.evaluate(()=>{
+      const graph=App.graph, store=App.factoryLayout3D, [source,conveyor,buffer]=store.ensure().objects;
+      buffer.dimensions={x:1.2,y:0.6,z:0.8};
+      const node=graph.getNodeById(buffer.nodeId), typeId=App.entityModelForGraph(graph).list()[0].typeId;
+      node.properties.initialContents=[{typeId,quantity:10,load:'empty',children:[]}];
+      graph.getNodeById(conveyor.nodeId).properties.flow.nodes.find(step=>step.kind==='process').config.seconds=2.5;
+      const route=App.getVisualizationState().connections.find(connection=>connection.from===source.nodeId && connection.to===conveyor.nodeId);
+      store.setRoute(route.id,[{...route.points[0],z:route.points[0].z+1.5}]);
+      return {belt:conveyor.id,buffer:buffer.id,route:String(route.id)};
+    });
+    for(const [id,type] of [[setup.belt,'conveyor'],[setup.buffer,'buffer']]){
+      await page.locator('#view3dEquipment').selectOption(id);
+      await page.locator('#view3dAnimation').selectOption(type);
+    }
+    const saved=await page.evaluate(()=>App.serializeGraphDataForSave());
+    await page.evaluate(saved=>App.applyGraphData(saved,{source:'file'}),saved);
+    await page.waitForFunction(({belt,buffer,route})=>{
+      const viewer=App.view3d.viewer;
+      return viewer.animations.conveyors.get(route)?.root.userData.objectId===belt &&
+        viewer.state.nodes.find(node=>node.id===buffer)?.queueCount===10;
+    },setup);
+    const initial=await page.evaluate(({buffer,route})=>{
+      const viewer=App.view3d.viewer;
+      const node=viewer.state.nodes.find(node=>node.id===buffer);
+      const entries=[...viewer.works.entries.values()].filter(entry=>entry.work.nodeId===node.nodeId && entry.mesh.visible);
+      const logical=App.visualization.getLogicalState();
+      const inbound=logical.connections.find(connection=>String(connection.id)===route);
+      const signal={...inbound,id:'control-signal',kind:'string'};
+      const signalTransport=App.spatialBinding.bind({...logical,connections:[...logical.connections,signal]})
+        .connections.find(connection=>connection.id===signal.id).transport;
+      return {visible:entries.length,slots:new Set(entries.map(entry=>JSON.stringify(entry.work.position))).size,
+        count:node.queueCount,label:viewer.labels.labels.get(node.id).text,segments:viewer.animations.conveyors.get(route).segments.length,signalTransport};
+    },setup);
+    assert.equal(initial.count,10); assert.equal(initial.visible,6); assert.equal(initial.slots,6);
+    assert.match(initial.label,/×10/); assert.equal(initial.segments,2);
+    assert.equal(initial.signalTransport,'direct');
+    await runtime.setPlaybackSpeed(0.8,false); await runtime.startSimulation();
+    const frame=await page.waitForFunction(({route})=>{
+      const viewer=App.view3d.viewer, belt=viewer.animations.conveyors.get(route);
+      const entry=viewer.works.entries.get(belt?.workId);
+      if(!entry || belt.distance<0.35 || entry.displayProgress<0.45 || entry.displayProgress>0.85) return false;
+      const expected=FactSim3D.pointOnRoute(viewer.animations.connections.get(route).points,entry.displayProgress);
+      return {distance:belt.distance,free:entry.mesh.parent===viewer.world,
+        offset:entry.mesh.position.distanceTo(FactSim3D.vector(expected))};
+    },setup,{timeout:8000});
+    const moving=await frame.jsonValue();
+    assert.ok(moving.free && moving.offset<1e-6,JSON.stringify(moving));
+    await runtime.stopSimulation();
+    return {initial,moving};
   });
   await check('browser console cleanliness',async()=>{assert.deepEqual(report.pageErrors,[]);assert.deepEqual(report.consoleErrors,[]);});
   report.status='PASS';

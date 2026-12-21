@@ -4,7 +4,7 @@
     "Switching preserves graph, names, input and option values",
     "New dialogs, status updates, raw data and reversible translations",
     "English preference persists after runtime reload",
-    "Flow details and authored Entity names",
+    "Sidebar opens the node list separately and its rows open Flow details",
     "Details popout responds to language changes",
     "Switch while running preserves simulation state",
     "Native confirmation uses current language and keeps its return value",

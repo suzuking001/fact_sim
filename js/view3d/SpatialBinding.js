@@ -17,22 +17,26 @@
   // share the equipment origin in plan view and a single transfer height.
   world.transferHeight = object => object.transferHeight ?? object.ports?.output?.y ?? object.ports?.input?.y ?? object.dimensions.y + 0.22;
   world.isWeldingCell = object => object?.animation?.type === 'welding';
+  world.isBuffer = object => object?.animation?.type === 'buffer';
+  world.bufferSurface = object => object.transferHeight == null ? 0.035 / object.scale.y :
+    Math.max(0.035 / object.scale.y,object.transferHeight - 0.12 / object.scale.y);
   world.weldingWorkHeight = object => Math.max(0.68,world.transferHeight(object));
   world.weldingIntakeEnd = 0.18;
-  world.portPosition = object => world.isWeldingCell(object)
-    ? world.transformLocalPoint({x:0,y:world.weldingWorkHeight(object),z:0},object) : ({
-    x:object.position.x, z:object.position.z, y:object.position.y + world.transferHeight(object) * object.scale.y
-  });
-  world.isLegacyCarrier = object => ['agv','carrier','conveyor'].includes(object.equipmentType);
-  world.isCarrier = object => ['agv','direct'].includes(object.animation.type) ||
-    (object.animation.type === 'none' && world.isLegacyCarrier(object));
+  world.portPosition = object => {
+    if(world.isWeldingCell(object)) return world.transformLocalPoint({y:world.weldingWorkHeight(object)},object);
+    if(world.isBuffer(object)) return world.transformLocalPoint({y:world.bufferSurface(object) + 0.12 / object.scale.y},object);
+    return { x:object.position.x,z:object.position.z,y:object.position.y + world.transferHeight(object) * object.scale.y };
+  };
+  const carrierAnimations = new Set(['direct','conveyor']);
+  world.isCarrier = object => carrierAnimations.has(object.animation.type);
   world.isMobileWork = work => work.animation3d === 'agv' || work.animation3d === 'worker';
   world.routeFloorHeight = (route,progress) => {
     const from = route.floorFrom ?? 0, to = route.floorTo ?? 0;
     return from + (to - from) * progress;
   };
-  world.animationChoice = (object, inbound) => {
-    if(world.isCarrier(object)) return inbound?.transport || (object.animation.type === 'direct' ? 'direct' : 'agv');
+  world.animationChoice = object => {
+    if(carrierAnimations.has(object.animation.type)) return object.animation.type;
+    if(world.isBuffer(object)) return 'buffer';
     if(world.isWeldingCell(object)) return 'welding';
     return object.animation.type === 'robot' ? 'robot' : 'none';
   };
@@ -81,6 +85,23 @@
     const sideZ = (-xz * dz - xx * dx) / determinant;
     return Math.atan2(-sideZ,sideX);
   }
+  function arrangeBuffer(object,works){
+    object.queueCount = works.length;
+    object.queueHasMobile = works.some(world.isMobileWork);
+    const gap = object.queueHasMobile ? 0.95 : 0.34;
+    const columns = Math.max(1,Math.min(6,Math.floor(object.dimensions.x * object.scale.x / gap)));
+    const rows = Math.max(1,Math.min(4,Math.floor(object.dimensions.z * object.scale.z / gap)));
+    for(const [index,work] of works.entries()){
+      const x = ((index % columns) - (columns - 1) / 2) * gap / object.scale.x;
+      const z = (Math.floor(index / columns) - (rows - 1) / 2) * gap / object.scale.z;
+      work.queueSlot = index;
+      work.queueHidden = index >= columns * rows;
+      if(!work.queueHidden){
+        const y = world.bufferSurface(object) + (world.isMobileWork(work) ? 0 : 0.12 / object.scale.y);
+        work.position = world.transformLocalPoint({x,y,z},object);
+      }
+    }
+  }
   class SpatialBinding {
     constructor(store){ this.store = store; }
     bind(logical){
@@ -98,8 +119,9 @@
       const connections = logical.connections.flatMap(link => {
         const from = bindings.get(String(link.from)), to = bindings.get(String(link.to)); if(!from || !to) return [];
         const route = routeByConnection.get(String(link.id));
-        const transport = ['agv','direct'].includes(to.animation.type) ? to.animation.type : route?.transport || 'agv';
-        if(world.isCarrier(to) && transport === 'agv') from.vehiclePickup = true;
+        const type = to.animation.type;
+        const conveyor = type === 'conveyor' || !carrierAnimations.has(type) && route?.transport === 'conveyor';
+        const transport = conveyor && (!link.kind || link.kind === 'entity') ? 'conveyor' : 'direct';
         return [{ ...link, transport, floorFrom:from.position.y, floorTo:to.position.y,
           points:[world.portPosition(from), ...(route?.points || []), world.portPosition(to)] }];
       });
@@ -142,11 +164,13 @@
         }
         return [result];
       });
+      const queues = new Map();
       const works = logical.works.flatMap(work => {
         if(work.signal) return [];
         const key = String(work.nodeId), object = bindings.get(key), route = routes.get(String(work.connectionId));
         if(!object) return [];
         const mobile = world.isMobileWork(work);
+        const buffer = world.isBuffer(object);
         const processing = !mobile && work.processing && !world.isCarrier(object) && work.operation !== 'recovery';
         const welding = !mobile && world.isWeldingCell(object);
         const robot = !mobile && object.animation.type === 'robot';
@@ -157,7 +181,7 @@
         const robotWaiting = robot && work.waitingOutput;
         const robotRangeForWork = robot && (processing || robotWaiting || work.operation === 'recovery')
           ? robotRange(object,route || routes.get(String(work.incomingLink)),outputBySlot.get(key + ':' + work.slot)) : null;
-        const stationary = welding || work.stationary || !route || work.operation === 'recovery';
+        const stationary = buffer || welding || work.stationary || !route || work.operation === 'recovery';
         const progress = work.processing ? world.easeMotion(work.operationProgress ?? work.progress) : work.progress;
         let position;
         if(robotRangeForWork && processing){
@@ -172,9 +196,15 @@
         }
         const jig = welding ? { intake:processing ? intake : null,position,
           upstreamRange:processing && source?.animation.type === 'robot' ? robotRange(source,null,intake) : null } : null;
-        return [{ ...work, processing, stationary, progress, position, robotRange:robotRangeForWork,jig,weldingSource,
-          connectionId:stationary ? null : route.id, routeSignature:stationary ? 'held:' + object.id : JSON.stringify(route.points) }];
+        const bound = { ...work, processing, stationary, progress, position, robotRange:robotRangeForWork,jig,weldingSource,
+          connectionId:stationary ? null : route.id, routeSignature:stationary ? 'held:' + object.id : JSON.stringify(route.points) };
+        if(buffer){
+          if(!queues.has(object)) queues.set(object,[]);
+          queues.get(object).push(bound);
+        }
+        return [bound];
       });
+      for(const [object,queue] of queues) arrangeBuffer(object,queue);
       return { ...logical, schemaVersion:2, nodes:objects, logicalNodes:logical.nodes, connections, works, recoveries };
     }
   }

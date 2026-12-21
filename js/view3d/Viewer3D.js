@@ -90,6 +90,7 @@
       this.ray(event);
       this.scene.updateMatrixWorld();
       const roots = Array.from(this.nodes.entries.values(),entry => entry.parent);
+      for(const belt of this.animations.conveyors.values()) roots.push(belt.root);
       for(const {object} of this.raycaster.intersectObjects(roots,true)){
         if(!object.isMesh) continue;
         for(let ancestor = object; ancestor; ancestor = ancestor.parent){

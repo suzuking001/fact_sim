@@ -1,12 +1,12 @@
 ﻿# FactSim 3D Factory World
 
-左メニューの **Graph** と **3D** タブでキャンバスを切り替えます。スマートフォンでは下部の **メニュー** からタブを選び、**キャンバス** で表示に戻ります。Simulation Coreの状態・Entity ID・進捗を読み取り、独立した工場配置と搬送経路に表示します。Equipmentは多関節ロボット、Transport RouteはAGVを既定のアニメーションにします。GLB内のアニメーションクリップの制御やConveyor / Machine専用アニメーションは今後の拡張対象です。
+左メニューの **Graph** と **3D** タブでキャンバスを切り替えます。スマートフォンでは下部の **メニュー** からタブを選び、**キャンバス** で表示に戻ります。Simulation Coreの状態・Entity ID・進捗を読み取り、独立した工場配置と搬送経路に表示します。Equipmentは多関節ロボット、Transport Routeはワークのみ、Conveyorはコンベヤ、Bufferは待ち行列を既定のアニメーションにします。
 
 ## 操作
 
 1. **Graph** でノードを追加して接続します。配置を確定する前に3Dへ切り替えると、追加はキャンセルされます。
 2. **3D** で設備をクリックするか、左メニューの **設備** から名前とノード番号で選びます。選択はGraphと同期します。
-3. **アニメーション** から **多関節ロボット**、**ロボットによるワーク加工工程**、**AGV**、**ワークのみ**、**なし** を選ぶと、表示にすぐ反映されます。ロボットとAGVの主色は設備ごとに **モデル色** で選べます。搬送は選んだ設備の前工程から始まります。
+3. **アニメーション** で設備の動きを選びます。ロボットとコンベヤの主色は設備ごとに **モデル色** で選べます。搬送は選んだ設備の前工程から始まります。
 4. **設備を移動** を押して設備を左ドラッグします。回転ボタンで向きを変え、**位置と角度** で水平位置（X・Z）、高さ、角度を指定できます。**移動を終了** で通常のカメラ操作に戻ります。
 5. **表示設定** でラベルと接続線の表示を切り替えます。**ラベル** は設備名と、ワークのID・タイプ名を表示します。
 6. **床グリッド間隔（m）** で1マスの大きさを変更します。初期値は1 mで、小数も入力できます。設定値は同じブラウザで保持されます。
@@ -36,9 +36,11 @@ Machine / Equipment / Generic / Robot / Robot Cell / Welding / Inspection / Pres
 
 Workの受け渡しはシミュレーションの工程遷移に同期し、3D表示では同じWorkを後工程へ引き継ぎます。
 
-AGV / Carrier / ConveyorのProcessでは、経路の長さに沿ってWorkを運び、発車時に加速して到着時に減速します。搬送方法がAGVなら、車体は床面を移動し、荷台がWorkの高さに追従します。Recoveryでは同じ経路を空荷で戻ります。AGVとCarrierの停車位置は床面の色で表示します。
+**コンベヤ** は、前工程から設備までの経路にベルトを表示し、`Process` の進捗に合わせてWorkを運びます。直線や折れ曲がった経路に使えます。搬送時間はGraph側で設定します。
 
-**ワークのみ** では車両を表示せずにワークを搬送します。設備ごとの選択は`objects.animation.type`に保存します。旧形式のAGV等では`none`がロボットなしの搬送を表すため、その場合は従来の`routes.transport`を参照し、明示的な **なし** は`static`として保存します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。
+**バッファ（待ち行列）** は、設備にあるWorkを枠内に並べ、設備ラベルに総数を表示します。枠が埋まっても総数に含めます。拡大すると、各ワークのIDとタイプを確認できます。受入条件や処理順はGraph側の設定に従います。
+
+**ワークのみ** は、`Process` の進捗に合わせてワークを搬送経路に沿って移動させます。旧プロジェクトの設備AGVとAGV搬送経路は、経由点を引き継いで **ワークのみ** に移行します。設備ごとの選択は`objects.animation.type`に保存します。FASTESTでは描画を停止し、再開時に最新状態へ同期します。
 
 ## エンティティのアニメーション
 
@@ -46,7 +48,7 @@ AGV / Carrier / ConveyorのProcessでは、経路の長さに沿ってWorkを運
 
 設備とエンティティには **標準色** と10色のプリセットがあります。エンティティは箱、AGVの車体、作業者のベストに選択色を反映します。作業者が持つ箱にも、中に入っているエンティティタイプの色を使います。
 
-- **ボックス** は標準表示です。設備のロボットやAGVが箱を搬送します。
+- **ボックス** はワークの標準表示です。ロボットやコンベヤの搬送に使えます。
 - **AGV** はエンティティ自体が車両として床面の経路を走ります。
 - **歩行する作業者** はヘルメット込みで約1.70 mです。移動方向に身体を向け、腕と脚を動かして床面を歩きます。
 
@@ -114,7 +116,7 @@ App.factoryLayout3D.update('node:42', {model:'robot'});
 - FactoryLayout3Dは設備配置、Binding、Port / Route、独立したUndo / Redoを管理します。
 - VisualizationAdapter：Logical ID・状態・共有パレット・既存Work進捗を読みます。Graph座標はLogical Snapshotに含めません。
 - SpatialBinding：設備TransformとLocal Portからworld位置を求め、Logical進捗をPhysical Routeに関連付けます。
-- EquipmentAnimationController / RobotAnimator / AGVAnimator：モデル、関節、loadAnchor、WorkのAttach / Detachを管理します。NodeRenderer3Dは設備Transformと表示を担当します。
+- EquipmentAnimationController / RobotAnimator / ConveyorAnimatorは設備の動きとWorkの受け渡しを管理します。AGVAnimatorはAGVエンティティを描画します。NodeRenderer3Dは設備Transformと表示を担当します。
 - FactoryEditor3D / FactoryEditorUI：設備選択、移動・回転、アニメーション設定。編集時にCoreへ変更を加えません。
 - Viewer3D：Scene / Camera / Node / Connection / Work / Label / Modelの責務を分離。描画snapshotは最大20回/秒。schemaVersion 2の`nodes`は設備、`logicalNodes`はLogical Node、`works`はworld `position`とLogical進捗です。
 

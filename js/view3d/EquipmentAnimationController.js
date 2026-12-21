@@ -4,18 +4,15 @@
   const world = root.FactSim3D;
   class EquipmentAnimationController {
     constructor(scene, nodes, works, colors){
-      this.scene = scene; this.nodes = nodes; this.works = works; this.robots = new Map(); this.vehicles = new Map();
+      this.scene = scene; this.nodes = nodes; this.works = works; this.robots = new Map();
       this.colors = colors;
       this.robotParts = new Map();
       this.weldingCells = new Map();
+      this.conveyors = new Map();
       this.stationaryWorks = new Map();
       this.returns = new Map();
       const T = world.THREE;
-      this.materials = {
-        robot:new T.MeshLambertMaterial({ vertexColors:true,emissive:'#211b0a' }),
-        ...world.AGVAnimator.makeMaterials()
-      };
-      this.vehicleGeometry = world.AGVAnimator.makeGeometry();
+      this.materials = {robot:new T.MeshLambertMaterial({vertexColors:true,emissive:'#211b0a'})};
       this.cameraPosition = new T.Vector3();
     }
     prepare(camera,canvasHeight){
@@ -31,11 +28,12 @@
     }
     update(state){
       const robotIds = new Set(), weldingIds = new Set();
+      const conveyorReceivers = new Set(state.connections.filter(connection => connection.transport === 'conveyor').map(connection => String(connection.to)));
       for(const object of state.nodes){
         const entry = this.nodes.entries.get(object.id); if(!entry) continue;
         const enabled = object.animation.type === 'robot' && !entry.model;
         const welding = world.isWeldingCell(object);
-        entry.mesh.visible = !enabled && !welding;
+        entry.mesh.visible = !enabled && !welding && !conveyorReceivers.has(String(object.nodeId));
         if(entry.model) entry.model.visible = !welding;
         if(welding){
           weldingIds.add(object.id);
@@ -64,72 +62,61 @@
       for(const [id,cell] of this.weldingCells) if(!weldingIds.has(id)){ cell.dispose(); this.weldingCells.delete(id); }
       this.connections = new Map(state.connections.map(connection => [String(connection.id),connection]));
       const objects = new Map(state.nodes.map(object => [String(object.nodeId),object]));
-      const vehicles = new Map();
+      this.updateConveyors(objects);
       this.weldingDeliveries = new Map();
       this.weldingDepartures = new Map();
       this.stationaryWorks.clear();
       for(const work of state.works){
         if(world.isMobileWork(work)) continue;
-        const nodeId = String(work.nodeId), object = objects.get(nodeId);
+        const nodeId = String(work.nodeId);
         if(work.weldingSource) this.weldingDepartures.set(String(work.weldingSource.nodeId),work);
-        if(work.jig?.intake){
-          const {intake,upstreamRange} = work.jig;
-          if(upstreamRange) this.weldingDeliveries.set(String(intake.from),work);
-          else if(intake.transport === 'agv' && Math.min(work.operationProgress,
-            this.works.entries.get(work.id)?.currentOperationProgress ?? 1) < world.weldingIntakeEnd){
-            vehicles.set('work:' + work.id,{work,connection:intake,intake:true});
-          }
-        }
+        if(work.jig?.intake && work.jig.upstreamRange) this.weldingDeliveries.set(String(work.jig.intake.from),work);
         if(work.stationary || work.processing){
           const current = this.stationaryWorks.get(nodeId);
           if(!current || !current.processing && (work.processing || work.waitingOutput && !current.waitingOutput)){
             this.stationaryWorks.set(nodeId,work);
           }
-          if(!object || !world.isCarrier(object)) continue;
-        }
-        const connection = this.connections.get(String(work.connectionId ?? work.incomingLink));
-        if(connection?.transport === 'agv'){
-          const receiver = objects.get(String(connection.to));
-          const color = receiver && world.animationChoice(receiver,connection) === 'agv' ? receiver.animation.color : undefined;
-          vehicles.set('work:' + work.id,{ work,connection,color });
         }
       }
       const returns = new Map();
       for(const timer of state.recoveries || []){
         const nodeId = String(timer.nodeId), object = objects.get(nodeId);
-        if(!object || this.stationaryWorks.get(nodeId)?.processing) continue;
-        const connection = this.connections.get(String(timer.connectionId));
+        if(!object || !this.robots.has(object.id) || this.stationaryWorks.get(nodeId)?.processing) continue;
         const last = this.returns.get(nodeId);
         const previous = state.running && last?.id === timer.id && last.progress <= timer.progress ? last.current : timer.progress;
         const visualFloor = last?.id === timer.id && last.progress <= timer.progress ? last.visualFloor : 0;
-        const motion = { ...timer, connection, previous, current:previous, visualFloor };
-        returns.set(nodeId,motion);
-        if(world.isCarrier(object) && connection?.transport === 'agv'){
-          vehicles.set('return:' + timer.id,{ motion,connection,color:object.animation.color });
-        }
+        returns.set(nodeId,{ ...timer, previous, current:previous, visualFloor });
       }
       this.returns = returns;
-      for(const [id,vehicle] of this.vehicles) if(!vehicles.has(id)){ vehicle.dispose(); this.vehicles.delete(id); }
-      for(const [id,assignment] of vehicles){
-        if(!this.vehicles.has(id)) this.vehicles.set(id,new world.AGVAnimator(this.scene,id,this.materials,this.vehicleGeometry));
-        const vehicle = this.vehicles.get(id);
-        vehicle.assignment = assignment;
-        vehicle.chassis.material = this.colors.material(this.materials.agv,assignment.color);
-      }
       for(const robot of this.robots.values()) robot.returnMotion = returns.get(String(robot.object.nodeId));
       this.render();
+    }
+    updateConveyors(objects){
+      for(const [id,belt] of this.conveyors){
+        if(this.connections.get(id)?.transport === 'conveyor') continue;
+        belt.dispose(); this.conveyors.delete(id);
+      }
+      for(const [id,connection] of this.connections){
+        if(connection.transport !== 'conveyor') continue;
+        const receiver = objects.get(String(connection.to));
+        const signature = JSON.stringify([connection.points,connection.floorFrom,connection.floorTo,receiver.id,receiver.animation.color]);
+        const belt = this.conveyors.get(id);
+        if(belt?.signature === signature) continue;
+        belt?.dispose();
+        this.conveyorAssets ||= world.ConveyorAnimator.makeAssets();
+        const next = new world.ConveyorAnimator(this.scene,connection,receiver,this.conveyorAssets,this.colors);
+        next.signature = signature;
+        this.conveyors.set(id,next);
+      }
     }
     render(){
       for(const motion of this.returns.values()){
         motion.current = motion.previous + (motion.progress - motion.previous) * (this.works.frameProgress ?? 1);
-        if(!motion.robotRange){
-          motion.routeProgress = 1 - world.easeMotion(motion.current);
-          motion.position = world.pointOnRoute(motion.connection?.points,motion.routeProgress);
-        }
       }
       const handoffs = new Map();
       for(const robot of this.robots.values()){
         const object = robot.object, work = this.stationaryWorks.get(String(object.nodeId));
+        const entry = work && this.works.entries.get(work.id);
         const motion = robot.returnMotion;
         const delivery = this.weldingDeliveries.get(String(object.nodeId));
         if(delivery && motion?.workId === delivery.id && !motion.ready){
@@ -152,9 +139,9 @@
           if(motion.workId && !motion.ready && progress < world.robotHandoffEnd){
             handoffs.set(motion.workId,{robot,progress,position,placement:range.placement});
           }
-        }else if(work?.processing && work.robotRange){
-          const entry = this.works.entries.get(work.id);
-          const pose = world.robotProcessPose(work.robotRange,entry?.currentOperationProgress ?? work.operationProgress);
+        }else if(work?.robotRange && (work.processing || entry?.outputArrival)){
+          const progress = entry?.outputArrival?.progress ?? entry?.currentOperationProgress ?? work.operationProgress;
+          const pose = world.robotProcessPose(work.robotRange,progress);
           const holding = robot.aim(pose.position,pose.state,work.id,pose.yaw) && pose.holding;
           this.works.attach(work.id,holding ? robot.tool : null,holding ? pose.position : undefined);
         }else if(work?.waitingOutput && work.robotRange){
@@ -163,20 +150,6 @@
         }else if(!delivery || !this.deliverToJig(robot,delivery)){
           robot.aim(object.robotRange.waitInput,'IDLE',null,object.robotRange.inputYaw);
         }
-      }
-      for(const vehicle of this.vehicles.values()){
-        const {work,connection,motion,intake} = vehicle.assignment;
-        if(motion){
-          vehicle.update(motion.position,connection,motion.routeProgress,null);
-          if(motion.ready) vehicle.state = 'IDLE';
-          continue;
-        }
-        const entry = this.works.entries.get(work.id);
-        vehicle.root.visible = !intake || (entry?.currentOperationProgress ?? work.operationProgress) < world.weldingIntakeEnd;
-        if(!vehicle.root.visible) continue;
-        const route = this.connections.get(String(entry?.displayConnectionId)) || connection;
-        vehicle.update(entry?.displayPosition || work.position,route,entry?.displayProgress ?? work.progress,work.id);
-        this.works.attach(work.id,vehicle.loadAnchor);
       }
       // The receiver already owns this Work in the simulation. Transfer the same
       // mesh from the outgoing gripper to the receiver's visual path after release.
@@ -204,6 +177,15 @@
         const outgoing = departing && this.works.entries.get(departing.id);
         cell.pose(work,placed,!!outgoing && this.workAtJig(outgoing,departing.weldingSource.position),progress);
       }
+      if(this.conveyors.size){
+        const loads = new Map();
+        for(const entry of this.works.entries.values()){
+          const route = String(entry.displayConnectionId);
+          if(entry.animator || !this.conveyors.has(route)) continue;
+          if(!loads.has(route) || entry.displayProgress > loads.get(route).displayProgress) loads.set(route,entry);
+        }
+        for(const [route,belt] of this.conveyors) belt.render(loads.get(route));
+      }
     }
     deliverToJig(robot,work){
       const entry = this.works.entries.get(work.id);
@@ -230,15 +212,17 @@
     }
     dispose(){
       this.works.detachAll();
-      for(const robot of this.robots.values()) robot.dispose(); for(const vehicle of this.vehicles.values()) vehicle.dispose();
+      for(const robot of this.robots.values()) robot.dispose();
       for(const cell of this.weldingCells.values()) cell.dispose();
       this.weldingCells.clear();
+      for(const belt of this.conveyors.values()) belt.dispose();
+      this.conveyors.clear();
+      if(this.conveyorAssets) Object.values(this.conveyorAssets).forEach(asset => asset.dispose());
       if(this.weldingAssets){
         this.weldingAssets.box.dispose(); this.weldingAssets.sparks.dispose(); this.weldingAssets.sparkMaterial.dispose();
         Object.values(this.weldingAssets.materials).forEach(material => material.dispose());
       }
-      this.robots.clear(); this.vehicles.clear(); this.stationaryWorks.clear(); this.returns.clear(); Object.values(this.materials).forEach(material => material.dispose());
-      Object.values(this.vehicleGeometry).forEach(geometry => geometry.dispose());
+      this.robots.clear(); this.stationaryWorks.clear(); this.returns.clear(); this.materials.robot.dispose();
     }
   }
   world.EquipmentAnimationController = EquipmentAnimationController;

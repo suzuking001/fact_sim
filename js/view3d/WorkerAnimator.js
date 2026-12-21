@@ -133,10 +133,10 @@
       knee.rotation.x = bend;
       ankle.rotation.x = -hip.rotation.x - bend;
     }
-    walk(distance,moving){
+    walk(distance,moving,remaining = Infinity){
       this.travel = moving ? this.travel + distance : 0;
       const cycle = this.travel / stride % 1;
-      const blend = Math.min(1,this.travel / 0.22);
+      const blend = world.easeMotion(Math.min(this.travel,remaining) / 0.32);
       const extension = thighLength + shinLength - 0.004 * blend;
       let drop = 0;
       for(const [index,leg] of this.legs.entries()){

@@ -11,7 +11,13 @@
     robotCell:[3,1.8,2], welding:[2.8,1.5,2], inspection:[2,1.2,1.4], press:[2,2,1.5],
     wall:[4,2.5,0.2], fence:[3,1.5,0.1], table:[2,0.8,1], column:[0.4,3,0.4]
   };
-  world.defaultEquipmentAnimation = type => ['machine','equipment','generic','robot','robotCell','welding','inspection','press'].includes(type) ? 'robot' : 'none';
+  const routeTransport = value => value === 'conveyor' ? 'conveyor' : 'direct';
+  world.isLegacyCarrier = object => ['agv','carrier','conveyor'].includes(object.equipmentType);
+  world.defaultEquipmentAnimation = type => {
+    if(type === 'buffer' || type === 'conveyor') return type;
+    if(type === 'agv' || type === 'carrier') return 'direct';
+    return ['machine','equipment','generic','robot','robotCell','welding','inspection','press'].includes(type) ? 'robot' : 'none';
+  };
   function equipmentTypeForNode(node){
     const legacy = node.view3d || node.properties?.view3d || {}, role = node.properties?.role;
     if(legacy.equipmentType || legacy.kind) return legacy.equipmentType || legacy.kind;
@@ -33,7 +39,7 @@
         if(existing && existing.schemaVersion !== 1) throw new Error('Unsupported factory3d schemaVersion: ' + existing.schemaVersion);
         this.data = existing || { schemaVersion:1, objects:[], routes:[], settings:{ snap:0.25, rotationSnap:15 }, suppressedNodeIds:[], nextId:1 };
         this.data.objects = (this.data.objects || []).map(object => this.normalize({ nodeId:null, ...object }));
-        this.data.routes = (this.data.routes || []).map(route => ({ ...route, transport:route.transport || 'agv' }));
+        this.data.routes = (this.data.routes || []).map(route => ({ ...route, transport:routeTransport(route.transport) }));
         this.data.settings ||= {}; this.data.suppressedNodeIds ||= [];
         this.data.nextId ||= 1;
         graph.extra.factory3d = this.data;
@@ -57,6 +63,9 @@
       result.ports.input ||= { x:0, y:result.dimensions.y + 0.22, z:0 };
       result.ports.output ||= { x:0, y:result.ports.input.y ?? result.dimensions.y + 0.22, z:0 };
       result.animation.type ||= world.defaultEquipmentAnimation(type);
+      if(result.animation.type === 'agv' || result.animation.type === 'none' && world.isLegacyCarrier(result)){
+        result.animation.type = 'direct';
+      }
       const animationColor = world.normalizeModelColor(result.animation.color);
       if(animationColor) result.animation.color = animationColor;
       else delete result.animation.color;
@@ -80,7 +89,7 @@
       for(const link of Object.values(graph?.links || {}).filter(Boolean)){
         const id = String(link.id);
         if(routed.has(id)) continue;
-        data.routes.push({ connectionId:link.id, points:[], transport:'agv' });
+        data.routes.push({ connectionId:link.id, points:[], transport:'direct' });
         routed.add(id);
       }
       return data;
@@ -134,17 +143,18 @@
         const normalized = points.map(point => vector(Array.isArray(point) ? { x:point[0], y:point[1], z:point[2] } : point, { x:0, y:0, z:0 }));
         const route = data.routes.find(route => String(route.connectionId) === String(connectionId));
         if(route) route.points = normalized;
-        else data.routes.push({ connectionId, points:normalized, transport:'agv' });
+        else data.routes.push({ connectionId, points:normalized, transport:'direct' });
       };
       if(preview){ if(!this.transaction) return false; mutate(this.data); this.changed(); return true; }
       return this.change(mutate);
     }
     setTransport(connectionId, transport){
+      const mode = routeTransport(transport);
       return this.change(data => {
         if(!App.graph?.links?.[connectionId]) throw new Error('Connection does not exist.');
         const route = data.routes.find(route => String(route.connectionId) === String(connectionId));
-        if(route) route.transport = transport === 'direct' ? 'direct' : 'agv';
-        else data.routes.push({ connectionId, points:[], transport:transport === 'direct' ? 'direct' : 'agv' });
+        if(route) route.transport = mode;
+        else data.routes.push({ connectionId, points:[], transport:mode });
       });
     }
     snap(position){

@@ -14,7 +14,6 @@
       for(const control of [this.equipmentColor,this.entityColor]){
         control.replaceChildren(...world.modelColors.map(([value,label]) => new Option(label,value)));
       }
-      this.agvHint = host.querySelector('#view3dAgvHint');
       this.inputHint = host.querySelector('#view3dInputHint');
       this.move = host.querySelector('#view3dMove');
       this.panel = host.querySelector('#factory3dEditor');
@@ -32,7 +31,7 @@
       this.animation.addEventListener('change', () => {
         const object = selected();
         if(!object || !editor.store.canEdit()) return;
-        // Legacy carriers used "none" for the arm while still drawing an AGV.
+        // In older projects, "none" on a carrier meant work-only transport.
         const type = this.animation.value === 'none' && world.isLegacyCarrier(object) ? 'static' : this.animation.value;
         editor.store.update(object.id, { animation:{ ...object.animation, type } });
       }, options);
@@ -135,14 +134,13 @@
       this.equipment.disabled = !nodes.length;
       this.equipment.value = object?.id || '';
       this.animation.disabled = locked || !object;
-      const inbound = object && viewer.state.connections.find(link => String(link.to) === String(object.nodeId));
-      this.animation.value = object ? world.animationChoice(object,inbound) : '';
+      const inbound = object && viewer.state.connections.find(link => String(link.to) === String(object.nodeId) && (!link.kind || link.kind === 'entity'));
+      this.animation.value = object ? world.animationChoice(object) : '';
       const animation = this.animation.value;
       const importedModel = viewer.nodes.entries.get(object?.id)?.model;
       this.showColor(this.equipmentColor,object?.animation.color,
-        locked || !(animation === 'agv' || animation === 'welding' || animation === 'robot' && !importedModel));
+        locked || !(animation === 'conveyor' || animation === 'welding' || animation === 'robot' && !importedModel));
       this.inputHint.hidden = !!inbound || !object || !world.isCarrier(object);
-      this.agvHint.hidden = !inbound || this.animation.value !== 'agv';
       this.move.disabled = locked || !nodes.length;
       this.move.setAttribute('aria-expanded',String(editing));
       this.move.firstElementChild.hidden = editing;
