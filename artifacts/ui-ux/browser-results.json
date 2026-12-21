@@ -1,0 +1,31 @@
+{
+  "checks": [
+    "new starter model",
+    "edit processing time inline",
+    "add equipment and cancel placement",
+    "connect, preview replacement, cancel, and undo redo",
+    "run, pause, observe results, reset and rerun",
+    "save and reopen compatible JSON",
+    "AI from Model and 3D keeps mode, selection and draft",
+    "mobile menu, AI chat and 3D",
+    "internal Flow commits and supports undo and redo from its window"
+  ],
+  "errors": [],
+  "actions": {
+    "new starter model": 1,
+    "edit processing time inline": 2,
+    "add equipment and cancel placement": 5,
+    "connect, preview replacement, cancel, and undo redo": 3,
+    "run, pause, observe results, reset and rerun": 6,
+    "save and reopen compatible JSON": 2,
+    "AI from Model and 3D keeps mode, selection and draft": 6,
+    "mobile menu, AI chat and 3D": 3,
+    "internal Flow commits and supports undo and redo from its window": 4
+  },
+  "chatHeight": 506.453125,
+  "mobileHud": {
+    "width": 374,
+    "scroll": 374,
+    "viewport": 390
+  }
+}

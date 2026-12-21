@@ -1,0 +1,167 @@
+{
+  "operations": {
+    "before": {
+      "createClicks": 1,
+      "conditionClicks": 2,
+      "conditionNewWindows": 1,
+      "openAiSettingsClicks": 1,
+      "providerControlsInitiallyDisplayed": true,
+      "chatHeight": 214.109375,
+      "addClicks": 5,
+      "runClicks": 1,
+      "pauseClicks": 1,
+      "saveClicks": 2,
+      "header": [
+        "時刻:",
+        "0.0 s",
+        "開始",
+        "リセット",
+        "速度",
+        "1x",
+        "実時間倍率 -- · event（heap）· 推奨"
+      ]
+    },
+    "after": {
+      "createClicks": 1,
+      "conditionClicks": 2,
+      "conditionNewWindows": 0,
+      "openAiSettingsClicks": 2,
+      "providerControlsInitiallyDisplayed": false,
+      "chatHeight": 506.453125,
+      "addClicks": 5,
+      "runClicks": 1,
+      "pauseClicks": 1,
+      "saveClicks": 2,
+      "header": [
+        "シミュレーション時刻",
+        "0.0 s",
+        "実行前",
+        "開始",
+        "リセット",
+        "設定速度",
+        "1x",
+        "実測 --"
+      ]
+    }
+  },
+  "drawing": {
+    "method": "Chromium, 1440×900, sample_line2, 40 forced 2D canvas draws per batch, four alternating batches at each zoom, paused at the same simulation time",
+    "results": [
+      {
+        "zoom": 0.42,
+        "totalNodes": 145,
+        "visibleNodes": 31,
+        "simulationTimeMs": 16000,
+        "beforeMedianMs": 2.3,
+        "afterMedianMs": 0.8,
+        "beforeP95Ms": 3.2,
+        "afterP95Ms": 1.5,
+        "medianReductionPercent": 65.2
+      },
+      {
+        "zoom": 0.85,
+        "totalNodes": 145,
+        "visibleNodes": 10,
+        "simulationTimeMs": 16000,
+        "beforeMedianMs": 1.2,
+        "afterMedianMs": 0.5,
+        "beforeP95Ms": 1.4,
+        "afterP95Ms": 0.8,
+        "medianReductionPercent": 58.3
+      }
+    ]
+  },
+  "engineTestQuick": {
+    "scenarios": 8,
+    "engines": [
+      "dt",
+      "event",
+      "event-fast"
+    ],
+    "cases": 24,
+    "strictFinalParityStatus": "FAIL",
+    "sameIssuesBeforeAndAfter": true,
+    "issues": [
+      {
+        "severity": "error",
+        "code": "FINAL_STATE_DELTA",
+        "engine": "event",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Final node states differ from dt on branch, changed=1:Source: idle|IDLE != wait|WAIT",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_ENTITY_SET_DELTA",
+        "engine": "event",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Final entity set differs from dt on branch, extra=A #009:A",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA",
+        "engine": "event",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Canonical Entity Instances (typeId/parentId/locationNodeId/attributes) differ from dt on branch",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_STATE_DELTA",
+        "engine": "event-fast",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Final node states differ from dt on branch, changed=1:Source: idle|IDLE != wait|WAIT",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_ENTITY_SET_DELTA",
+        "engine": "event-fast",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Final entity set differs from dt on branch, extra=A #009:A",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA",
+        "engine": "event-fast",
+        "scenario": "branch",
+        "path": null,
+        "nodeId": null,
+        "message": "Canonical Entity Instances (typeId/parentId/locationNodeId/attributes) differ from dt on branch",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA",
+        "engine": "event",
+        "scenario": "pallet_station_demo",
+        "path": null,
+        "nodeId": null,
+        "message": "Canonical Entity Instances (typeId/parentId/locationNodeId/attributes) differ from dt on pallet_station_demo",
+        "artifacts": null
+      },
+      {
+        "severity": "error",
+        "code": "FINAL_CANONICAL_ENTITY_DELTA",
+        "engine": "event-fast",
+        "scenario": "pallet_station_demo",
+        "path": null,
+        "nodeId": null,
+        "message": "Canonical Entity Instances (typeId/parentId/locationNodeId/attributes) differ from dt on pallet_station_demo",
+        "artifacts": null
+      }
+    ]
+  }
+}
