@@ -180,15 +180,16 @@ App.repairGraphLinks = function(graphLike){
     return `${from.title} · ${output.label || output.name} → ${to.title} · ${input.label || input.name}`;
   }
 
-  function candidate(canvas, event){
+  function candidate(canvas, event, requirePort = false){
     const start = canvas.connecting_node;
     const fromOutput = !!canvas.connecting_output;
     const type = (canvas.connecting_output || canvas.connecting_input).type;
     const target = canvas.graph.getNodeOnPos(event.canvasX,event.canvasY,canvas.visible_nodes);
     if(!target) return null;
-    if(target === start) return { error:'Connect ports on different nodes.' };
+    if(target === start) return requirePort ? null : { error:'Connect ports on different nodes.' };
     const direct = fromOutput ? canvas.isOverNodeInput(target,event.canvasX,event.canvasY)
       : canvas.isOverNodeOutput(target,event.canvasX,event.canvasY);
+    if(requirePort && direct < 0) return { error:'Connect an output port to a compatible input.' };
     const find = fromOutput ? target.findInputSlotByType : target.findOutputSlotByType;
     const typed = direct >= 0 ? direct : find.call(target,type,false,true);
     const index = typed >= 0 ? typed : find.call(target,0,false,true,true);
@@ -199,10 +200,15 @@ App.repairGraphLinks = function(graphLike){
   }
 
   function clear(canvas){
+    if(canvas.__factClickConnection){
+      const hint = document.getElementById('graphConnectionHint');
+      if(hint) hint.hidden = true;
+    }
     canvas.connecting_node = canvas.connecting_input = canvas.connecting_output = canvas.connecting_pos = null;
     canvas._highlight_input = canvas._highlight_output = canvas._highlight_input_slot = null;
     canvas.connecting_slot = -1;
     canvas.__factMovedLink = null;
+    canvas.__factClickConnection = false;
     canvas.setDirty(true,true);
   }
 
@@ -215,8 +221,38 @@ App.repairGraphLinks = function(graphLike){
     if(port?.type !== 'entity') return originalMouseUp.call(this,event);
     this.adjustMouseEvent(event);
     const moved = this.__factMovedLink;
-    const next = candidate(this,event);
-    if(!next && !moved) return originalMouseUp.call(this,event); // Preserve the drop-on-empty menu.
+    const click = this.last_click_position;
+    const fromOutput = !!this.connecting_output;
+    const start = this.connecting_node;
+    const slot = this.connecting_slot;
+    const clickConnection = this.__factClickConnection;
+    if(start.graph !== this.graph || (fromOutput ? start.outputs : start.inputs)?.[slot] !== port){
+      clear(this);
+      App.showToast?.('The selected port no longer exists.');
+      return originalMouseUp.call(this,event);
+    }
+    if(!moved && !clickConnection && start.type === 'factory/basic' && click &&
+      Math.hypot(event.clientX - click[0],event.clientY - click[1]) < 4){
+      clear(this);
+      const result = originalMouseUp.call(this,event);
+      this.connecting_node = start;
+      this.connecting_slot = slot;
+      this.connecting_pos = start.getConnectionPos(!fromOutput,slot);
+      if(fromOutput) this.connecting_output = port;
+      else this.connecting_input = port;
+      this.__factClickConnection = true;
+      const hint = document.getElementById('graphConnectionHint');
+      if(hint){
+        hint.hidden = false;
+        hint.textContent = fromOutput
+          ? 'Choose an input port. Cancel with Esc or choose empty space.'
+          : 'Choose an output port. Cancel with Esc or choose empty space.';
+      }
+      this.setDirty(true,true);
+      return result;
+    }
+    const next = candidate(this,event,clickConnection);
+    if(!next && !moved && !clickConnection) return originalMouseUp.call(this,event); // Preserve the drop-on-empty menu.
     try{
       if(!next) App.showToast?.('Connection cancelled');
       else if(next.error) App.showToast?.(next.error);
@@ -255,6 +291,10 @@ App.repairGraphLinks = function(graphLike){
     const onMouse = canvas.onMouse;
     canvas.onMouse = function(event){
       if(onMouse?.call(this,event)) return true;
+      if(this.__factClickConnection){
+        if(event.button === 0 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) return true;
+        clear(this);
+      }
       // LiteGraph disconnects a wired input immediately when Shift-drag starts.
       // Keep that link in place until the user accepts a valid replacement.
       if(!event.shiftKey || event.ctrlKey || event.metaKey || event.button !== 0 ||
@@ -279,9 +319,15 @@ App.repairGraphLinks = function(graphLike){
       if(event.key==='Escape' && canvas.connecting_node){
         clear(canvas);
         App.showToast?.('Connection cancelled');
+      }else if(canvas.__factClickConnection && (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key)){
+        clear(canvas);
       }
     },opts);
     canvas.canvas.addEventListener('pointercancel',()=>clear(canvas),opts);
+    canvas.canvas.addEventListener('blur',()=>{
+      if(canvas.__factClickConnection) clear(canvas);
+    },opts);
+    window.addEventListener('factsim:graph-applied',()=>clear(canvas),opts);
     window.addEventListener('blur',()=>clear(canvas),opts);
     const foreground = canvas.onDrawForeground;
     canvas.onDrawForeground = function(ctx,area){

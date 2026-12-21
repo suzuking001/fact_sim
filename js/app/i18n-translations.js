@@ -190,5 +190,7 @@ window.FactSimTranslations = [
   ['Time recorded in the handoff wait state. Inspect the equipment and downstream steps to check why it waited.','受け渡し待ちとして記録した時間です。待った理由は設備や後工程を確認してください。'],
   ['Recorded states outside the four categories, including errors','エラーなど、4つの区分に含まれない状態の記録時間です。'],
   ['Run the model to record equipment states.','モデルを実行すると、設備ごとの状態が記録されます。'],
-  ['Equipment changed. The comparison has been refreshed.','設備が変更されたため、比較表を更新しました。']
+  ['Equipment changed. The comparison has been refreshed.','設備が変更されたため、比較表を更新しました。'],
+  ['Model canvas','モデル編集キャンバス'],['Choose an input port. Cancel with Esc or choose empty space.','入力ポートを選択してください。空白を選ぶかEscでキャンセルできます。'],
+  ['Choose an output port. Cancel with Esc or choose empty space.','出力ポートを選択してください。空白を選ぶかEscでキャンセルできます。']
 ];

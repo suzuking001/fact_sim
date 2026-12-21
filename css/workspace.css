@@ -256,6 +256,14 @@
   pointer-events:none;
 }
 #workspaceViewShortcuts li{ display:flex; align-items:baseline; gap:4px; }
+#workspaceViewShortcuts #graphConnectionHint{
+  padding:2px 7px;
+  border-radius:var(--ui-radius-xs);
+  background:var(--ui-surface);
+  font-weight:650;
+}
+#workspaceViewShortcuts #graphConnectionHint[hidden],
+body.view3d-active #workspaceViewShortcuts #graphConnectionHint{ display:none; }
 #workspaceViewShortcuts kbd, #view3dMouseHelp kbd{
   padding:0 4px;
   border:1px solid var(--ui-border);
