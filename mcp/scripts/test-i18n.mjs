@@ -7,7 +7,7 @@ import { FactSimRuntime } from '../dist/fact-sim-runtime.js';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const runtime = new FactSimRuntime({ repoRoot, preferredPort:0 });
 const report = { checks:[], pageErrors:[] };
-const output = path.join(repoRoot, 'artifacts/i18n');
+const output = process.env.FACTSIM_I18N_REPORT_DIR || path.join(repoRoot, 'artifacts/i18n');
 await fs.mkdir(output, { recursive:true });
 await fs.mkdir(path.join(repoRoot, 'tmp'), { recursive:true });
 async function check(name, fn){
@@ -137,15 +137,15 @@ try {
   });
   await check('Switch while running preserves simulation state', async ()=>{
     await runtime.startSimulation();
-    await page.waitForFunction(()=>document.getElementById('btnStart').textContent === '停止');
-    assert.equal(await page.locator('#btnStart').textContent(),'停止');
+    await page.waitForFunction(()=>document.getElementById('btnStart').textContent === '一時停止');
+    assert.equal(await page.locator('#btnStart').textContent(),'一時停止');
     const unchanged = await page.evaluate(()=>{
       const before = JSON.stringify(App.serializeGraphData());
       App.i18n.setLanguage('en');
       return isSimRunning() && before === JSON.stringify(App.serializeGraphData());
     });
     assert.equal(unchanged,true);
-    assert.equal(await page.locator('#btnStart').textContent(),'Stop');
+    assert.equal(await page.locator('#btnStart').textContent(),'Pause');
     await runtime.stopSimulation();
     await page.selectOption('#workspaceLanguageSelect','ja');
   });

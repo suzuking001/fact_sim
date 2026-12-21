@@ -24,7 +24,11 @@ App.setStateLegendVisible = setStateLegendVisible;
 function startSimulation(){
   if(!App.graph) return;
   const flowErrors=App.FlowModel.graphErrors(App.graph);
-  if(flowErrors.length){App.showToast?.(flowErrors[0]);throw new Error(flowErrors.join('\n'));}
+  if(flowErrors.length){
+    App.setSimulationDisplayState?.('error',flowErrors[0]);
+    App.showToast?.(flowErrors[0]);
+    throw new Error(flowErrors.join('\n'));
+  }
   if(typeof window.isSimRunning === 'function' && window.isSimRunning()) return;
   if(typeof App.runtimeInstancesForGraph === 'function' && !App.graph.__factSimRuntimeInstances){
     App.initializeEntityRuntime(App.graph);
@@ -45,7 +49,15 @@ function startSimulation(){
   window.startSimLoop((simDeltaMs)=>{
     if(App.engine && typeof App.engine.update === 'function'){
       const beforeMs = (typeof window.simNow === 'function') ? window.simNow() : NaN;
-      App.engine.update(simDeltaMs);
+      try{
+        App.engine.update(simDeltaMs);
+      }catch(error){
+        stopSimulation();
+        const reason = String(error?.message || error);
+        App.setSimulationDisplayState?.('error',reason);
+        App.showToast?.(reason);
+        return;
+      }
       const afterMs = (typeof window.simNow === 'function') ? window.simNow() : NaN;
       if(afterMs !== beforeMs && App.canvas && !App.isRenderSuppressed?.()){
         // LiteGraph can leave the canvas clean while entity positions advance.
@@ -110,5 +122,6 @@ App.resetSimulationForFlowEdit = function(graph){
   graph.__outputDirty=false;graph.__dirtyNodeIds=null;
   App.timelineChart?.reset?.();
   App.timelineChart?.capture?.();
+  App.setSimulationDisplayState?.('reset');
   return true;
 };

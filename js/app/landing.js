@@ -257,6 +257,16 @@
     focusEditorChrome();
   }
 
+  document.getElementById('btnNewModel')?.addEventListener('click', ()=>{
+    if(!window.confirm('Create a new model? Save your current model first if you want to keep it.')) return;
+    try{
+      App.selectWorkspaceTab?.('graph');
+      openNewGraph();
+    }catch(error){
+      App.showToast?.(error.message);
+    }
+  });
+
   function openFilePicker(){
     if(!fileInput) throw new Error('File picker is unavailable');
     pendingFileOpen = true;

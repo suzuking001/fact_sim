@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261221entityAGVWorkspace"></script>
+  <script src="js/app/i18n-translations.js?v=20261221entityAGVModelControls"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -33,7 +33,7 @@
   <script src="config/node-definitions.js?v=20260920a"></script>
 
   <link rel="stylesheet" href="css/app.css?v=20261220sidebarEdge" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261221workspaceModes" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261221modelControls" />
   <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
@@ -183,21 +183,20 @@
 </main>
 <div id="appRoot" aria-hidden="true">
 <div id="editorTopHud" aria-label="Simulation quick controls">
-  <div id="simTimeHud">Time: <span id="simTime">0.00 s</span></div>
+  <div id="simTimeHud"><span>Simulation time</span> <span id="simTime">0.00 s</span></div>
   <div id="editorRunHud">
+    <span id="simulationRunState" data-state="ready" role="status">Ready to run</span>
     <button id="btnStart" type="button" data-run-state="start" aria-pressed="false">Start</button>
     <button id="btnReset" type="button">Reset</button>
     <div class="editorRunSpeed">
-      <span class="editorRunSpeedLabel">Speed</span>
+      <span class="editorRunSpeedLabel">Target speed</span>
       <div class="editorRunSpeedBody">
         <div class="editorRunSpeedControl">
           <input type="range" id="speedRange" value="2" min="0" max="12" step="1" aria-label="Simulation speed">
           <span id="speedFactor">1.0x</span>
         </div>
         <span class="editorRunRealtime">
-          Realtime <strong id="simStatusRealtime">--</strong>
-          <span class="editorRunRuntimeDivider" aria-hidden="true">·</span>
-          <span id="simStatusEngine" class="editorRunEngine">dt (0.1s fixed)</span>
+          Measured <strong id="simStatusRealtime">--</strong>
         </span>
       </div>
     </div>
@@ -222,6 +221,10 @@
     <button id="workspaceTabAI" type="button" aria-pressed="false" aria-controls="aiPanel" data-workspace-icon="bot">AI</button>
   </div>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
+    <details id="selectedNodeSettings" class="panelDetails" hidden>
+      <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
+      <div id="selectedNodeFields"></div>
+    </details>
     <div id="controls">
       <div class="panelHeader">Examples</div>
       <div class="control-group">
@@ -441,8 +444,8 @@
         </div>
         <div class="shortcut-group-label">Simulation</div>
         <div class="shortcut-row">
-          <span class="shortcut-action">Start / Stop</span>
-          <span class="shortcut-key">Sidebar buttons</span>
+          <span class="shortcut-action">Start / Pause</span>
+          <span class="shortcut-key">Simulation controls</span>
           <span class="shortcut-spacer"></span>
         </div>
         <div class="shortcut-row">
@@ -455,10 +458,11 @@
     <div id="fileControls">
       <div class="panelHeader">Project</div>
       <div class="projectActionsGrid">
-        <button id="btnSave">Save JSON</button>
-        <button id="btnLoad">Open JSON</button>
+        <button id="btnSave">Save model</button>
+        <button id="btnLoad">Open model</button>
         <button id="btnShareUrl">Copy Share Link</button>
         <button id="btnExportHtml">Export HTML</button>
+        <button id="btnNewModel" type="button">New Model</button>
       </div>
       <input type="file" id="fileInput" accept=".json">
     </div>
@@ -611,14 +615,16 @@
     <span class="stateLegendItem"><span class="stateLegendDot is-process" aria-hidden="true"></span>PROCESS</span>
     <span class="stateLegendItem"><span class="stateLegendDot is-wait" aria-hidden="true"></span>WAIT</span>
     <span class="stateLegendItem"><span class="stateLegendDot is-recovery" aria-hidden="true"></span>RECOVERY</span>
+    <span class="stateLegendItem"><span class="stateLegendDot is-error" aria-hidden="true"></span>ERROR</span>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
   <!-- Timing Chart Dock -->
   <div id="timelineDock" data-view="chart" role="region" aria-labelledby="timelineTitle">
     <div id="timelineResizeHandle" aria-label="Resize timing chart"></div>
     <div id="timelineHeader">
-      <h2 id="timelineTitle" class="timelineTitle">Timeline</h2>
-      <span id="timelineSelection" class="timelineSelection">Nothing selected</span>
+      <h2 id="timelineTitle" class="timelineTitle" title="Utilization is processing and recovery time divided by recorded idle, processing, handoff wait and recovery time.">Timeline</h2>
+      <span id="timelineCompleted" class="timelineSelection" title="Total items recorded by all sinks since the last reset." hidden><span>Completed</span> <strong id="timelineCompletedCount">0</strong></span>
+      <span id="timelineSelection" class="timelineSelection" hidden>Nothing selected</span>
       <div id="timelineChartActions" class="timelineActions">
         <button id="timelineAutoOrderBtn" class="timelineBtn">Reset Rows</button>
         <button id="timelineExportBtn" class="timelineBtn">Export CSV</button>
@@ -657,8 +663,8 @@
         <input type="text" id="nodeDetailsTitleInput" class="nodeDetailsHeaderInput" aria-label="Node title" placeholder="name" autocomplete="off" spellcheck="false" />
         <span class="nodeDetailsHeaderLabel">id:</span>
         <span class="nodeDetailsHeaderId" id="nodeDetailsTitleId" aria-hidden="true"></span>
-        <span class="nodeDetailsHeaderLabel">flipIO:</span>
-        <button type="button" id="nodeDetailsFlipIO" class="nodeDetailsHeaderFlip" aria-label="Toggle flip IO" aria-pressed="false" disabled>normal</button>
+        <span class="nodeDetailsHeaderLabel">I/O sides</span>
+        <button type="button" id="nodeDetailsFlipIO" class="nodeDetailsHeaderFlip" aria-label="Swap input and output sides" aria-pressed="false" disabled>normal</button>
       </div>
       <div id="selectionInspectorContent" class="selectionInspectorContent"></div>
     </div>
@@ -939,23 +945,23 @@ SOFTWARE.
   </div>
   </div>
 
-  <script src="js/app/landing.js?v=20260919preview8x"></script>
+  <script src="js/app/landing.js?v=20261221modelControls"></script>
   <script src="js/core.js?v=20261007i18n"></script>
     <script src="js/nodes/work.js?v=20260914flow2"></script>
-  <script src="js/nodes/entity_model.js?v=20261220modelColors"></script>
+  <script src="js/nodes/entity_model.js?v=20261221queueDisplay"></script>
   <script src="js/nodes/sigports.js"></script>
     <script src="js/nodes/menu.js?v=20261217timeline"></script>
     <script src="js/nodes/ioflip.js?v=20260926flipio"></script>
     <script src="js/litegraph-fliplabels.js"></script>
     <script src="js/litegraph-node-title.js?v=20260921titleid"></script>
     <script src="js/work-highlight.js"></script>
-    <script src="js/link-anim.js?v=20260919waitoutput"></script>
+    <script src="js/link-anim.js?v=20261221nodeDisplay"></script>
     <script src="js/vendor/lz-string.min.js"></script>
   <script src="js/nodes/note.js?v=20260914flow2"></script>
   <script src="js/nodes/signal.js?v=20260914flow2"></script>
   <script src="js/app/flow-model.js?v=20260926sensor"></script>
   <script src="js/app/flow-runtime.js?v=20260929scheduling"></script>
-  <script src="js/nodes/basic_node.js?v=20261007i18n"></script>
+  <script src="js/nodes/basic_node.js?v=20261221nodeTitles"></script>
   <script src="js/nodes/register.js?v=20260914flow2"></script>
   <script src="js/app/node-catalog.js?v=20260926flowicons"></script>
   <script src="sample/simple.js?v=20260916recovery"></script>
@@ -966,10 +972,10 @@ SOFTWARE.
   <script src="sample/pallet_station_demo.js?v=20260916recovery"></script>
   <script src="sample/sample_line1.js?v=20260916recovery"></script>
   <script src="sample/sample_line2.js?v=20260916recovery"></script>
-  <script src="js/timeline.js?v=20261007i18n"></script>
+  <script src="js/timeline.js?v=20261221modelControls"></script>
   <script src="js/app/state.js?v=20261217render"></script>
   <script src="js/app/background-layout.js?v=20260914flow2"></script>
-  <script src="js/app/graph-links.js?v=20260926portsync"></script>
+  <script src="js/app/graph-links.js?v=20261221connectionsHistory"></script>
   <script src="js/app/stop-groups.js?v=20260920independentmove"></script>
   <script src="js/app/script-editor.js?v=20260914flow2"></script>
   <script src="js/app/engine.js?v=20260919dtbudget"></script>
@@ -978,25 +984,25 @@ SOFTWARE.
   <script src="js/app/engine-fast-compat.js?v=20260914flow2"></script>
   <script src="js/app/engine-fast-runtime.js?v=20260929scheduling"></script>
   <script src="js/app/engine-fast-mode.js?v=20260929threeengines"></script>
-  <script src="js/app/sim.js?v=20260919liveredraw"></script>
+  <script src="js/app/sim.js?v=20261221modelControls"></script>
 <script src="js/app/benchmark.js?v=20260914flow2"></script>
   <script src="js/app/engine-test.js?v=20260929threeengines"></script>
   <script src="js/app/history.js?v=20261004world"></script>
   <script src="js/app/selection.js?v=20261004world"></script>
   <script src="js/app/fit.js?v=20261217viewaction"></script>
-  <script src="js/app/node-props-panel.js?v=20261217timeline"></script>
+  <script src="js/app/node-props-panel.js?v=20261221equipmentOverview"></script>
   <script src="js/app/selection-inspector.js?v=20261217timeline"></script>
   <script src="js/app/flow-status.js?v=20260926sensor"></script>
-  <script src="js/app/flow-view.js?v=20260927flowerrortext"></script>
+  <script src="js/app/flow-view.js?v=20261221connectionsHistory"></script>
   <script src="js/app/sensor-chart-ui.js?v=20261007i18n"></script>
-  <script src="js/app/entity-ui.js?v=20260922nodeheader"></script>
+  <script src="js/app/entity-ui.js?v=20261221modelControls"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
   <script src="js/app/timeline-init.js?v=20261217timeline"></script>
-  <script src="js/app/graph-init.js?v=20260914flow2"></script>
+  <script src="js/app/graph-init.js?v=20261221nodeDisplay"></script>
   <script src="js/app/examples.js?v=20260919folderstart"></script>
   <script src="js/app/file-io.js?v=20261221workspaceModes"></script>
-  <script src="js/app/workspace-ui.js?v=20261221workspaceModes"></script>
-  <script src="js/app/ui.js?v=20261221workspaceModes"></script>
+  <script src="js/app/workspace-ui.js?v=20261221modelControls"></script>
+  <script src="js/app/ui.js?v=20261221modelControls"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
@@ -1007,7 +1013,7 @@ SOFTWARE.
   <script src="js/view3d/ModelLoader.js?v=20261220three"></script>
   <script src="js/view3d/SceneManager.js?v=20261220gridSpacing"></script>
   <script src="js/view3d/CameraController.js?v=20261220three"></script>
-  <script src="js/view3d/LabelRenderer3D.js?v=20261220workerCargo"></script>
+  <script src="js/view3d/LabelRenderer3D.js?v=20261221workspaceState"></script>
   <script src="js/view3d/NodeRenderer3D.js?v=20261220torchLayout"></script>
   <script src="js/view3d/ConnectionRenderer3D.js?v=20261220three"></script>
   <script src="js/view3d/WorkRenderer3D.js?v=20261220weldingHandoff"></script>
@@ -1033,7 +1039,7 @@ SOFTWARE.
   <script src="js/ai/tools/simulation-diagnostics.js?v=20260927diagnostics"></script>
   <script src="js/ai/agent/system-prompt.js?v=20260927editing"></script>
   <script src="js/ai/agent/factsim-agent.js?v=20260928settings"></script>
-  <script src="js/ai/ui/ai-chat-panel.js?v=20261221chat"></script>
+  <script src="js/ai/ui/ai-chat-panel.js?v=20261221chatLabels"></script>
   <script src="js/app.js?v=20260213"></script>
 
 </body>

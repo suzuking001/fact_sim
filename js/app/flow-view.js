@@ -87,9 +87,29 @@
     const expand=button('Expand Flow',()=>{const expanded=host.classList.toggle('is-expanded');expand.textContent=expanded ? 'Close expanded view' : 'Expand Flow';expand.setAttribute('aria-pressed',String(expanded));});expand.setAttribute('aria-pressed','false');
     const addNode=button('Add',()=>edit(()=>{const item=model.add(flow,selection.value,{},[(40-pan[0])/zoom,(40-pan[1])/zoom]);boundary(item);}));
     toolbar.append(button('Fit All',fit),button('−',()=>zoomTo(zoom/1.25)),zoomReadout,button('+',()=>zoomTo(zoom*1.25)),button('100%',()=>zoomTo(1)),expand,picker.host,addNode);
+    const inspector = App.selectionInspector;
+    const inInspector = !editorOptions.draft && inspector?.currentNode?.() === node;
+    function applyHistory(action){
+      model.pause();
+      if(!root[action]?.()){
+        showChecks(action === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
+        return;
+      }
+      inspector.refresh();
+      inspector.root.querySelector('.flowEditor')?.focus();
+    }
+    if(inInspector){
+      const undoButton = button('Undo',()=>applyHistory('undo'));
+      const redoButton = button('Redo',()=>applyHistory('redo'));
+      undoButton.setAttribute('aria-label','Undo');
+      redoButton.setAttribute('aria-label','Redo');
+      undoButton.title = 'Ctrl + Z';
+      redoButton.title = 'Ctrl + Y / Ctrl + Shift + Z';
+      toolbar.append(undoButton,redoButton);
+    }
     function transform(){scene.style.transform=`translate(${pan[0]}px,${pan[1]}px) scale(${zoom})`;zoomReadout.textContent=`${Math.round(zoom*100)}%`;}
     function boundary(item){if(!['inPort','outPort'].includes(item.kind))return;item.config.portId=item.id;boundaryEdits.push(()=>{const input=item.kind==='inPort',method=input ? 'addInput' : 'addOutput',list=input ? node.inputs : node.outputs;node[method](item.id,'entity');const port=list[list.length-1];port.portId=item.id;port.channel='entity';});}
-    function edit(action,render=true){
+    function edit(action,render=true,feedback=''){
       model.pause();const previous=model.clone(flow);boundaryEdits=[];
       try{
         action();
@@ -102,7 +122,7 @@
           node.properties.flow=model.clone(flow);App.syncBasicNodePortsFromFlow?.(node,node.properties.flow);model.invalidateFlowCaches(node.properties.flow);node.setDirtyCanvas?.(true,true);editorOptions.onChange?.(node.properties.flow);
         }else model.commit(node,flow);
         const message=reset ? 'Flow changed. Simulation reset to 0 s; Start runs the edited Flow.' : '';
-        showChecks(message);
+        showChecks(message || feedback);
         if(reset)App.showToast?.(message);
         if(render)draw();
       }
@@ -111,6 +131,9 @@
     function portKey(id,direction,port){return `${id}/${direction}/${port}`;}
     function endpoint(dot){return {nodeId:dot.dataset.nodeId,direction:dot.dataset.direction,portId:dot.dataset.portId};}
     function cancelConnection(){pending=null;pointer=null;connectionDrag=null;snapTarget=null;showChecks();drawLinks();}
+    function linkDescription(link){
+      return `${link.from} · ${model.portLabel(link.output)} → ${link.to} · ${model.portLabel(link.input)}`;
+    }
     function choosePort(end){
       model.pause();
       selectedLink=null;
@@ -118,7 +141,14 @@
         const start=pending;pending=null;pointer=null;
         const output=start.direction==='outputs' ? start : end,input=start.direction==='inputs' ? start : end;
         if(flow.links.some(l=>l.from===output.nodeId && l.output===output.portId && l.to===input.nodeId && l.input===input.portId)){drawLinks();return;}
-        edit(()=>model.rewire(flow,start,end));
+        const occupied=flow.links.filter(l=>(l.from===output.nodeId && l.output===output.portId) || (l.to===input.nodeId && l.input===input.portId));
+        const next={from:output.nodeId,output:output.portId,to:input.nodeId,input:input.portId};
+        if(output.nodeId===input.nodeId){setNotice('Connect ports on different nodes.',true);drawLinks();return;}
+        if(occupied.length && typeof App.confirmConnectionChange==='function' &&
+          !App.confirmConnectionChange(occupied.map(linkDescription),linkDescription(next),host.ownerDocument.defaultView)){
+          showChecks('Connection cancelled');drawLinks();return;
+        }
+        edit(()=>model.rewire(flow,start,end),true,'Connected');
       }
       else{pending=end;pointer=null;setNotice(`Select or drag to an ${end.direction==='outputs' ? 'input' : 'output'} port. Esc cancels.`);drawLinks();}
     }
@@ -146,7 +176,15 @@
       if(viewport.hasPointerCapture(e.pointerId))viewport.releasePointerCapture(e.pointerId);
       if(!gesture.moved){if(gesture.wire)selectWire(gesture.wire);else choosePort(gesture.end);return;}
       const target=targetAt(e.clientX,e.clientY,gesture.start);snapTarget=null;
-      if(target){pending=gesture.start;choosePort(endpoint(target));}else cancelConnection();
+      if(target){pending=gesture.start;choosePort(endpoint(target));}
+      else{
+        cancelConnection();
+        const port=host.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('.flowPort');
+        if(port && host.contains(port)){
+          setNotice(port.dataset.nodeId===gesture.start.nodeId
+            ? 'Connect ports on different nodes.' : 'Connect an output port to a compatible input.',true);
+        }else showChecks('Connection cancelled');
+      }
     }
     function selectWire(link){pending=null;pointer=null;selectedLink=link;host.focus({preventScroll:true});setNotice('Drag this wire to a new input, or Delete / Backspace to disconnect.');drawLinks();}
     function portEvents(dot){
@@ -174,7 +212,11 @@
     }
     host.addEventListener('keydown',e=>{
       if(e.target.matches('input,select,textarea'))return;
-      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();selectedLink=null;cancelConnection();}
+      const key=e.key.toLowerCase();
+      if(inInspector && (e.ctrlKey || e.metaKey) && !e.altKey && (key==='z' || key==='y')){
+        e.preventDefault();e.stopPropagation();applyHistory(key==='y' || e.shiftKey ? 'redo' : 'undo');
+      }
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();selectedLink=null;cancelConnection();}
       else if(selectedLink && ['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();const link=selectedLink;disconnect(l=>l===link);}
     });
     function context(event,item){

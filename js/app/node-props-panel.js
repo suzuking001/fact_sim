@@ -48,6 +48,20 @@ var App = window.App || (window.App = {});
     return parts.join(' • ');
   }
 
+  const t = label => App.i18n?.t(label) || label;
+  function equipmentSummary(node){
+    const config = node.properties;
+    if(config.role === 'source') return t('Interval') + ' ' + (config.source?.intervalSec ?? 0) + ' s';
+    if(config.role === 'sink') return t('Completed') + ' ' + (node._recv?.length || 0);
+    const fields = [];
+    for(const [kind, label] of [['process','Process'],['recovery','Recovery']]){
+      const steps = config.flow?.nodes?.filter(step=>step.kind === kind) || [];
+      if(steps.length === 1) fields.push(t(label) + ' ' + steps[0].config.seconds + ' s');
+      else if(steps.length > 1) fields.push(t(label) + ' ×' + steps.length);
+    }
+    return fields.join(' · ') || '—';
+  }
+
   class NodePropsPanel{
     constructor(root){
       this.root = root;
@@ -146,15 +160,16 @@ var App = window.App || (window.App = {});
       const seen = new Set();
       for(let oi = 0; oi < node.outputs.length; oi++){
         const outPort = node.outputs[oi];
-        const outName = String(outPort?.name || `out${oi}`);
+        const outName = String(outPort?.label || outPort?.name || t('OUT') + ' ' + (oi + 1));
         const links = Array.isArray(outPort?.links) ? outPort.links : [];
         for(const linkId of links){
           const link = this.graph?.links ? this.graph.links[linkId] : null;
           if(!link) continue;
           const target = this.graph.getNodeById(link.target_id);
           if(!target) continue;
-          const inName = String(target?.inputs?.[link.target_slot]?.name || `in${link.target_slot}`);
-          const label = `${this._formatNodeLabel(target)} (${outName} -> ${inName})`;
+          const port = target.inputs?.[link.target_slot];
+          const inName = String(port?.label || port?.name || t('IN') + ' ' + (link.target_slot + 1));
+          const label = `${this._formatNodeLabel(target)} (${outName} → ${inName})`;
           if(seen.has(label)) continue;
           seen.add(label);
           items.push(label);
@@ -179,14 +194,17 @@ var App = window.App || (window.App = {});
           ? App.commonBasicNodeProperties(rawProperties)
           : rawProperties;
         const propsText = stringifyValue(properties);
-        const propsSummary = summarizeProperties(properties);
-        const searchable = `${nodeId} ${nodeTitle} ${nodeType} ${connectedTo} ${propsText}`.toLowerCase();
+        const isEquipment = nodeType === 'factory/basic';
+        const typeLabel = isEquipment ? ({ source:'Source', sink:'Sink' }[rawProperties.role] || 'Equipment')
+          : ({ 'factory/note':'Memo', 'factory/signal':'Signal' }[nodeType] || nodeType);
+        const propsSummary = isEquipment ? equipmentSummary(node) : summarizeProperties(properties);
+        const searchable = `${nodeId} ${nodeTitle} ${nodeType} ${typeLabel} ${t(typeLabel)} ${connectedTo} ${propsText} ${propsSummary}`.toLowerCase();
         if(q && !exactId && searchable.indexOf(q) < 0) continue;
         rows.push({
           node,
           nodeId,
           nodeTitle,
-          nodeType,
+          typeLabel,
           connectedTo,
           propsText,
           propsSummary
@@ -328,6 +346,7 @@ var App = window.App || (window.App = {});
         nodeCell.className = 'nodePropsNodeCell';
         const titleText = document.createElement('div');
         titleText.className = 'nodePropsTitle';
+        titleText.dataset.i18nIgnore = '';
         titleText.textContent = row.nodeTitle;
         nodeCell.appendChild(titleText);
         const editBtn = document.createElement('button');
@@ -346,7 +365,7 @@ var App = window.App || (window.App = {});
 
         const tdType = document.createElement('td');
         tdType.className = 'col-type';
-        tdType.textContent = row.nodeType;
+        tdType.textContent = row.typeLabel;
         tr.appendChild(tdType);
 
         const tdConn = document.createElement('td');

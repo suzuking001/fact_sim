@@ -433,6 +433,8 @@ function initGraph(){
   configureGraphClock(App.graph);
   App.canvas = new LGraphCanvas(graphElement, App.graph);
   App.canvas.render_canvas_border = false;
+  App.canvas.render_shadows = false;
+  App.canvas.onSelectionChange = ()=>App.updateWorkspaceContext?.();
   if(graphElement && graphElement.style){
     graphElement.style.touchAction = 'none';
   }
@@ -477,6 +479,7 @@ function initGraph(){
   if(typeof window.installNodeDetailOverlayLayer === 'function'){
     window.installNodeDetailOverlayLayer(App.canvas);
   }
+  App.installGraphConnectionUi?.(App.canvas);
   // expose for other helpers that hook into canvas
   window.canvas = App.canvas;
   // Let the CSS workspace background show through; do not use LiteGraph's bitmap pattern.

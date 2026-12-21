@@ -193,7 +193,13 @@ if(btnStart) btnStart.onclick = ()=>{
   if(typeof window.isSimRunning === 'function' && window.isSimRunning()){
     stopSimulation();
   }else{
-    startSimulation();
+    try{
+      startSimulation();
+    }catch(error){
+      const reason = String(error?.message || error).split('\n')[0];
+      App.setSimulationDisplayState?.('error',reason);
+      App.showToast?.(reason);
+    }
   }
 };
 
@@ -202,6 +208,7 @@ if(btnReset) btnReset.onclick = ()=>{
   if(typeof App.resetToInitialState === 'function'){
     Promise.resolve(App.resetToInitialState()).catch((err)=>{
       console.error(err);
+      App.setSimulationDisplayState?.('error',err?.message);
       alert('Reset failed');
     });
     return;
@@ -1279,6 +1286,7 @@ window.beginGroupPlacement = beginGroupPlacement;
       const opt = document.createElement('option');
       opt.value = item.kind;
       opt.textContent = item.label;
+      if(item.baseKind) opt.dataset.i18nIgnore = '';
       sel.appendChild(opt);
     });
     const kinds = catalog.map((item)=>item.kind);
@@ -1299,7 +1307,10 @@ window.beginGroupPlacement = beginGroupPlacement;
   function updatePickerSelection(){
     const item = selectedCatalogItem();
     if(!item) return;
-    if(pickerValue) pickerValue.textContent = item.label;
+    if(pickerValue){
+      pickerValue.toggleAttribute('data-i18n-ignore',!!item.baseKind);
+      pickerValue.textContent = item.label;
+    }
     if(pickerIcon){
       pickerIcon.innerHTML = typeof App.nodeIconSvg === 'function'
         ? App.nodeIconSvg(item.kind, { className:'factNodeTypeIcon' })
@@ -1368,6 +1379,7 @@ window.beginGroupPlacement = beginGroupPlacement;
       icon.innerHTML = typeof App.nodeIconSvg === 'function' ? App.nodeIconSvg(item.kind, { className:'factNodeTypeIcon' }) : '';
       const label = document.createElement('span');
       label.className = 'nodeKindPickerOptionLabel';
+      if(item.baseKind) label.dataset.i18nIgnore = '';
       label.textContent = item.label;
       option.append(icon, label);
       option.addEventListener('click', ()=>chooseNodeKind(item.kind, true));
@@ -1473,8 +1485,10 @@ window.beginGroupPlacement = beginGroupPlacement;
   const exampleSelect = document.getElementById('exampleSelect');
   const renderFpsSelect = document.getElementById('renderFpsSelect');
   const realtimeFactor = document.getElementById('realtimeFactorValue');
-  const simStatusEngine = document.getElementById('simStatusEngine');
   const simStatusRealtime = document.getElementById('simStatusRealtime');
+  const simulationRunState = document.getElementById('simulationRunState');
+  const timelineCompleted = document.getElementById('timelineCompleted');
+  const timelineCompletedCount = document.getElementById('timelineCompletedCount');
   const addNodePanel = document.getElementById('addNodePanel');
   const addGroupPanel = document.getElementById('addGroupPanel');
   const btnAddNode = document.getElementById('btnAddNode');
@@ -1723,23 +1737,53 @@ window.beginGroupPlacement = beginGroupPlacement;
     updateSidebarSummaries();
   };
 
+  let simulationDisplayState = 'ready';
+  App.setSimulationDisplayState = (state,reason)=>{
+    simulationDisplayState = state;
+    simulationRunState.title = reason || '';
+    updateRunControls();
+  };
+  window.addEventListener('factsim:run-state-changed', ({detail})=>{
+    App.setSimulationDisplayState(detail.running ? 'running' : 'paused');
+  });
+  window.addEventListener('factsim:graph-applied', ({detail})=>{
+    if(!window.isSimRunning?.()) App.setSimulationDisplayState(detail.source === 'reset' ? 'reset' : 'ready');
+  });
+
+  function updateRunControls(){
+    const labels = { ready:'Ready to run', running:'Running', paused:'Simulation paused', reset:'Simulation reset', error:'Simulation error' };
+    const state = window.isSimRunning?.() ? 'running' : simulationDisplayState;
+    if(simulationRunState.dataset.state !== state){
+      simulationRunState.dataset.state = state;
+      simulationRunState.textContent = labels[state];
+    }
+    const action = state === 'running' ? 'Pause' : state === 'paused' ? 'Resume' : 'Start';
+    if(btnStart.dataset.action !== action){
+      btnStart.dataset.action = action;
+      btnStart.textContent = action;
+      btnStart.dataset.runState = state === 'running' ? 'stop' : 'start';
+      btnStart.setAttribute('aria-pressed', String(state === 'running'));
+      btnStart.setAttribute('aria-label', action + ' simulation');
+      btnStart.title = action + ' simulation';
+    }
+  }
+
   function updateSimulationSummary(){
-    App.updateWorkspaceAiContext?.();
-    const running = (typeof window.isSimRunning === 'function') ? !!window.isSimRunning() : false;
+    App.updateWorkspaceContext?.();
     App.syncStopGroupsManagerState?.();
-    if(typeof App.updateAdaptiveRenderMode === 'function') App.updateAdaptiveRenderMode();
-    if(btnStart){
-      btnStart.textContent = running ? 'Stop' : 'Start';
-      btnStart.dataset.runState = running ? 'stop' : 'start';
-      btnStart.setAttribute('aria-pressed', running ? 'true' : 'false');
-      btnStart.setAttribute('aria-label', running ? 'Stop simulation' : 'Start simulation');
-      btnStart.title = running ? 'Stop simulation' : 'Start simulation';
-    }
-    if(simStatusEngine && simModeSelect){
-      const label = simModeSelect.options[simModeSelect.selectedIndex]?.textContent || simModeSelect.value || '--';
-      simStatusEngine.textContent = label;
-    }
+    App.updateAdaptiveRenderMode?.();
+    updateRunControls();
     if(simStatusRealtime) simStatusRealtime.textContent = realtimeFactor?.textContent || '--';
+    const nodes = App.graph?._nodes || [];
+    let completed = 0;
+    let hasSink = false;
+    for(const node of nodes){
+      if(node.properties?.role !== 'sink') continue;
+      hasSink = true;
+      completed += node._recv?.length || 0;
+    }
+    timelineCompleted.hidden = !hasSink;
+    if(timelineCompletedCount.textContent !== String(completed)) timelineCompletedCount.textContent = completed;
     updateOverviewQuickTip();
     updateSidebarSummaries();
   }

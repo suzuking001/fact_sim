@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:http';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const outputPath=path.join(root,'artifacts','ai-assistant',process.argv.includes('--generation-settings') ? 'browser-test-generation-settings.json' : process.argv.includes('--real-webllm') ? 'browser-test-real.json' : process.argv.includes('--webllm-tokenizers') ? 'browser-test-tokenizers.json' : 'browser-test.json');
+const outputPath=path.join(process.env.FACTSIM_AI_REPORT_DIR || path.join(root,'artifacts','ai-assistant'),process.argv.includes('--generation-settings') ? 'browser-test-generation-settings.json' : process.argv.includes('--real-webllm') ? 'browser-test-real.json' : process.argv.includes('--webllm-tokenizers') ? 'browser-test-tokenizers.json' : 'browser-test.json');
 const screenshotPath=path.join(root,'tmp','ai-assistant-panel.png');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml'};
 const screenProtocolChecks=[];
@@ -62,7 +62,8 @@ const server=createServer(async(req,res)=>{
   }catch{res.statusCode=404;res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const browser=await chromium.launch({channel:'msedge',headless:true});
+const executablePath=process.env.FACTSIM_AI_TEST_BROWSER;
+const browser=await chromium.launch({headless:true,...(executablePath ? {executablePath} : {channel:'msedge'})});
 const page=await browser.newPage({viewport:{width:1440,height:960},locale:'en-US'});
 const pageErrors=[];page.on('pageerror',error=>pageErrors.push(String(error)));page.on('console',message=>{if(message.type()==='error')pageErrors.push(`console: ${message.text()}`);});
 const report={generatedAt:new Date().toISOString(),checks:[],pageErrors};
@@ -512,7 +513,7 @@ try{
   const attachmentBytes=await fs.readFile(path.join(root,'tmp','ai-layout-observation.png'));
   await page.locator('#aiImageFiles').setInputFiles({name:'reference.png',mimeType:'image/png',buffer:attachmentBytes});
   await page.locator('#aiImagePreviews img').waitFor({state:'visible'});
-  await page.getByRole('button',{name:'画像を削除: reference.png',exact:true}).click();
+  await page.getByRole('button',{name:'Remove image: reference.png',exact:true}).click();
   check('image file selection previews attachments and supports removal',await page.locator('#aiImagePreviews img').count()===0);
   await page.locator('#aiChatInput').fill('この画像のここがおかしいです [test-uploaded-image]');
   await page.evaluate(data=>{

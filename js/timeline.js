@@ -585,8 +585,14 @@
 
     _updateSelectionLabel(){
       if(!this._selectionEl) return;
+      this._selectionEl.hidden = this.selectedNodeId === null && this.selectedWorkId === null && this.selectedAgvId === null;
       if(this.selectedNodeId !== null){
-        this._selectionEl.textContent = `Selected: Node #${this.selectedNodeId}`;
+        const node = this.graph?.getNodeById(this.selectedNodeId);
+        const name = node?.title || `#${this.selectedNodeId}`;
+        const label = this._selectionEl.ownerDocument.createElement('span');
+        label.dataset.i18nIgnore = '';
+        label.textContent = name;
+        this._selectionEl.replaceChildren(label);
         return;
       }
       if(this.selectedWorkId !== null){

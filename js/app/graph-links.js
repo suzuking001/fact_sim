@@ -165,3 +165,146 @@ App.repairGraphLinks = function(graphLike){
     droppedDuplicateInputLinks
   };
 };
+
+// Keep connection confirmation at the canvas entry point. Script and MCP
+// edits continue to use the same graph API without opening browser dialogs.
+(function(){
+  const t = text => App.i18n?.t(text) || text;
+  App.confirmConnectionChange = function(oldLinks, newLink, owner = window){
+    const message = t('Replace these connections?\n{old}\n\nNew connection\n{new}')
+      .replace('{old}', oldLinks.join('\n')).replace('{new}', newLink);
+    return owner.confirm(message);
+  };
+
+  function linkLabel(from, output, to, input){
+    return `${from.title} · ${output.label || output.name} → ${to.title} · ${input.label || input.name}`;
+  }
+
+  function candidate(canvas, event){
+    const start = canvas.connecting_node;
+    const fromOutput = !!canvas.connecting_output;
+    const type = (canvas.connecting_output || canvas.connecting_input).type;
+    const target = canvas.graph.getNodeOnPos(event.canvasX,event.canvasY,canvas.visible_nodes);
+    if(!target) return null;
+    if(target === start) return { error:'Connect ports on different nodes.' };
+    const direct = fromOutput ? canvas.isOverNodeInput(target,event.canvasX,event.canvasY)
+      : canvas.isOverNodeOutput(target,event.canvasX,event.canvasY);
+    const find = fromOutput ? target.findInputSlotByType : target.findOutputSlotByType;
+    const typed = direct >= 0 ? direct : find.call(target,type,false,true);
+    const index = typed >= 0 ? typed : find.call(target,0,false,true,true);
+    const port = (fromOutput ? target.inputs : target.outputs)?.[index];
+    if(!port || !LiteGraph.isValidConnection(port.type,type)) return { error:'Connect an output port to a compatible input.' };
+    return fromOutput ? { from:start, output:canvas.connecting_slot, to:target, input:index }
+      : { from:target, output:index, to:start, input:canvas.connecting_slot };
+  }
+
+  function clear(canvas){
+    canvas.connecting_node = canvas.connecting_input = canvas.connecting_output = canvas.connecting_pos = null;
+    canvas._highlight_input = canvas._highlight_output = canvas._highlight_input_slot = null;
+    canvas.connecting_slot = -1;
+    canvas.__factMovedLink = null;
+    canvas.setDirty(true,true);
+  }
+
+  const originalMouseUp = LGraphCanvas.prototype.processMouseUp;
+  LGraphCanvas.prototype.processMouseUp = function(event){
+    if(this !== App.canvas || !this.connecting_node || event.button !== 0 || event.isPrimary === false){
+      return originalMouseUp.call(this,event);
+    }
+    const port = this.connecting_output || this.connecting_input;
+    if(port?.type !== 'entity') return originalMouseUp.call(this,event);
+    this.adjustMouseEvent(event);
+    const moved = this.__factMovedLink;
+    const next = candidate(this,event);
+    if(!next && !moved) return originalMouseUp.call(this,event); // Preserve the drop-on-empty menu.
+    try{
+      if(!next) App.showToast?.('Connection cancelled');
+      else if(next.error) App.showToast?.(next.error);
+      else{
+        const {from,output,to,input} = next;
+        const occupied = this.graph.links[to.inputs[input].link];
+        const outgoing = from.type === 'factory/basic' ? from.outputs[output].links || [] : [];
+        const same = occupied?.origin_id === from.id && occupied.origin_slot === output;
+        const current = Array.from(new Set([moved?.id,occupied?.id,...outgoing]))
+          .map(id=>this.graph.links[id]).filter(link=>link && !(same && link===occupied));
+        const label = linkLabel(from,from.outputs[output],to,to.inputs[input]);
+        const before = current.map(link=> {
+          const origin = this.graph.getNodeById(link.origin_id), target = this.graph.getNodeById(link.target_id);
+          return linkLabel(origin,origin.outputs[link.origin_slot],target,target.inputs[link.target_slot]);
+        });
+        if(same && !current.length) App.showToast?.('Already connected');
+        else if(!before.length || App.confirmConnectionChange(before,label)){
+          const connection = same || from.connect(output,to,input);
+          if(connection){
+            for(const link of current){
+              if(link !== occupied) this.graph.getNodeById(link.target_id).disconnectInput(link.target_slot);
+            }
+            if(same) this.graph.afterChange();
+            window.flushHistory?.();
+            App.showToast?.('Connected');
+          }else App.showToast?.('The equipment rejected this connection.');
+        }else App.showToast?.('Connection cancelled');
+      }
+    }finally{
+      clear(this);
+    }
+    return originalMouseUp.call(this,event);
+  };
+
+  App.installGraphConnectionUi = function(canvas){
+    const onMouse = canvas.onMouse;
+    canvas.onMouse = function(event){
+      if(onMouse?.call(this,event)) return true;
+      // LiteGraph disconnects a wired input immediately when Shift-drag starts.
+      // Keep that link in place until the user accepts a valid replacement.
+      if(!event.shiftKey || event.ctrlKey || event.metaKey || event.button !== 0 ||
+         !this.allow_interaction || this.read_only || this.live_mode || this.connecting_node) return false;
+      const node = this.graph.getNodeOnPos(event.canvasX,event.canvasY,this.visible_nodes,5);
+      if(!node || node.flags.collapsed) return false;
+      const slot = this.isOverNodeInput(node,event.canvasX,event.canvasY);
+      const link = this.graph.links[node.inputs?.[slot]?.link];
+      if(!link || node.inputs[slot].type !== 'entity') return false;
+      this.connecting_node = this.graph.getNodeById(link.origin_id);
+      this.connecting_slot = link.origin_slot;
+      this.connecting_output = this.connecting_node.outputs[link.origin_slot];
+      this.connecting_pos = this.connecting_node.getConnectionPos(false,link.origin_slot);
+      this.__factMovedLink = link;
+      this.setDirty(true,true);
+      return true;
+    };
+
+    const controller = App.resetListenerController('__connectionUiController');
+    const opts = App.listenerOptions(true,controller);
+    window.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && canvas.connecting_node){
+        clear(canvas);
+        App.showToast?.('Connection cancelled');
+      }
+    },opts);
+    canvas.canvas.addEventListener('pointercancel',()=>clear(canvas),opts);
+    window.addEventListener('blur',()=>clear(canvas),opts);
+    const foreground = canvas.onDrawForeground;
+    canvas.onDrawForeground = function(ctx,area){
+      foreground?.call(this,ctx,area);
+      const fromOutput = !!this.connecting_output;
+      const port = this.connecting_output || this.connecting_input;
+      if(port?.type !== 'entity') return;
+      const pos = new Float32Array(2),radius=6/Math.max(.35,this.ds.scale);
+      ctx.save();
+      ctx.strokeStyle = '#175788';
+      ctx.lineWidth = 1.5/Math.max(.35,this.ds.scale);
+      for(const node of this.visible_nodes){
+        if(node === this.connecting_node || node.flags.collapsed) continue;
+        const ports = fromOutput ? node.inputs : node.outputs;
+        for(let slot=0;slot<(ports?.length || 0);slot++){
+          if(!LiteGraph.isValidConnection(port.type,ports[slot].type)) continue;
+          node.getConnectionPos(fromOutput,slot,pos);
+          ctx.beginPath();
+          ctx.arc(pos[0],pos[1],radius,0,Math.PI*2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+  };
+})();

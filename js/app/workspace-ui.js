@@ -15,6 +15,7 @@
     folder: '<path d="M3 8V5h7l3 3h8v12H3zM4 15c5 0 6-4 11-4"/><circle cx="5" cy="15" r="1.7"/><circle cx="17" cy="11" r="1.7"/>',
     play: '<circle cx="4" cy="12" r="2"/><path d="M6 12h4M11 5l10 7-10 7z"/>',
     stop: '<circle cx="4" cy="12" r="2"/><path d="M6 12h4M11 6h10v12H11z"/>',
+    pause: '<circle cx="4" cy="12" r="2"/><path d="M6 12h4M13 6v12m6-12v12"/>',
     reset: '<path d="M6 8a8 8 0 1 1-1 7M3 4v5h6"/><circle cx="5" cy="15" r="1.8"/>',
     save: '<path d="M5 4h14v16H5zM9 4v5h6V4M9 20v-6h6v6"/><circle cx="12" cy="9" r="1.4"/>',
     share: '<circle cx="4" cy="12" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M6 12c5 0 6-7 11-7M6 12c5 0 6 7 11 7"/>',
@@ -67,10 +68,17 @@
     const aiPanel = document.getElementById('aiPanel');
     const contextMode = document.getElementById('aiContextMode');
     const contextTarget = document.getElementById('aiContextTarget');
+    const nodeSettings = document.getElementById('selectedNodeSettings');
+    const nodeName = document.getElementById('selectedNodeName');
+    const nodeFields = document.getElementById('selectedNodeFields');
     let mode = 'graph';
+    let selectedNode = null;
+    let renderedFlow = null;
+    let renderedTypes = '';
+    const selection = ()=> Object.values(App.canvas?.selected_nodes || {});
     const updateAiContext = ()=>{
       if(aiPanel.hidden) return;
-      const nodes = Object.values(App.canvas?.selected_nodes || {});
+      const nodes = selection();
       const group = App.canvas?.selected_group;
       const t = text => App.i18n?.t(text) || text;
       const context = nodes.length === 1 ? (nodes[0].title || '#' + nodes[0].id)
@@ -81,8 +89,49 @@
         contextTarget.title = context;
       }
     };
-    App.updateWorkspaceAiContext = updateAiContext;
-    window.addEventListener('factsim:languagechange', updateAiContext);
+    function updateNodeSettings(){
+      if(mode !== 'graph' || !aiPanel.hidden) return;
+      const nodes = selection();
+      const node = nodes.length === 1 && nodes[0].graph === App.graph ? nodes[0] : null;
+      if(node !== selectedNode){
+        selectedNode = node;
+        // Preserve the disclosure across undo/reset when the same node is recreated.
+        if(!node || nodeName.dataset.nodeId !== String(node.id)) nodeSettings.open = false;
+        nodeName.dataset.nodeId = node ? String(node.id) : '';
+        nodeSettings.hidden = !node;
+        nodeFields.replaceChildren();
+      }
+      if(!node) return;
+      const name = node.title || '#' + node.id;
+      if(nodeName.textContent !== name){
+        nodeName.textContent = name;
+        nodeName.title = name;
+      }
+      if(!nodeSettings.open) return;
+      const flow = node.properties?.flow;
+      const types = node.properties?.role === 'source'
+        ? JSON.stringify(App.entityModelForGraph(node.graph).list().map(({typeId,name})=>[typeId,name])) : '';
+      if(nodeFields.childElementCount && renderedFlow === flow && renderedTypes === types) return;
+      if(nodeFields.contains(document.activeElement)) return;
+      nodeFields.replaceChildren();
+      App.renderBasicNodeSettings?.(node, nodeFields, ()=>{ renderedFlow = node.properties.flow; });
+      const details = document.createElement('button');
+      details.type = 'button';
+      details.textContent = node.type === 'factory/basic' ? 'Flow details…' : 'Details';
+      details.onclick = ()=>App.selectionInspector?.openNodeDetails(node, false);
+      nodeFields.append(details);
+      renderedFlow = flow;
+      renderedTypes = types;
+    }
+    nodeSettings.addEventListener('toggle',updateNodeSettings);
+    App.updateWorkspaceContext = ()=>{
+      updateAiContext();
+      updateNodeSettings();
+    };
+    window.addEventListener('factsim:languagechange', ()=>{
+      updateAiContext();
+      if(mode === '3d') App.view3d?.syncActivity(true);
+    });
     App.selectWorkspaceTab = function(name){
       const showAi = name === 'ai';
       if(!showAi && !tabs.some(tab => tab.dataset.workspaceTab === name)) return;
@@ -101,6 +150,7 @@
         contextMode.textContent = mode === '3d' ? '3D View' : 'Model';
         updateAiContext();
       }
+      else updateNodeSettings();
     };
     aiButton.addEventListener('click', ()=>App.selectWorkspaceTab(aiPanel.hidden ? 'ai' : mode));
     tabs.forEach((tab, index) => {
@@ -174,7 +224,7 @@
       if(button) setWorkspaceIcon(button, name);
     }
     App.applyWorkspaceIcons(sidebar);
-    document.getElementById('btnStart')?.style.setProperty('--workspace-stop-icon', iconUrl('stop'));
+    document.getElementById('btnStart')?.style.setProperty('--workspace-pause-icon', iconUrl('pause'));
     for(const id of ['btnAddNode', 'btnAddGroup']){
       const button = document.getElementById(id);
       if(button) button.dataset.help = id === 'btnAddGroup'

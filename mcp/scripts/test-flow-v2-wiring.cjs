@@ -21,6 +21,7 @@ class Element {
 }
 const frames=[];
 global.document={getElementById(){return null;},createElement(tag){return new Element(tag,this);},createElementNS(ns,tag){return new Element(tag,this);},elementFromPoint(){return this.dropTarget;}};
+document.defaultView={confirm:()=>true};
 global.ResizeObserver=class{observe(){}disconnect(){}};
 global.requestAnimationFrame=fn=>frames.push(fn);
 vm.runInThisContext(fs.readFileSync(path.join(root,'js/app/flow-status.js'),'utf8'));
@@ -55,6 +56,18 @@ test('Connector labels use IN and OUT while serialized port IDs stay compatible'
 test('Dragging replaces an occupied output and input in one commit',()=>{
  const e=editor();dragPort(e.port('inPort1','outputs'),e.port('process1','inputs'));
  const links=e.n.properties.flow.links;assert.equal(links.filter(l=>l.from==='inPort1').length,1);assert.equal(links.filter(l=>l.to==='process1').length,1);assert(links.some(l=>l.from==='inPort1'&&l.to==='process1'));assert(!links.some(l=>l.from==='join1'&&l.to==='process1'));
+});
+test('Declining a replacement preserves both connections',()=>{
+ const e=editor(),before=JSON.stringify(e.n.properties.flow.links);
+ let preview='';
+ document.defaultView.confirm=message=>{preview=message;return false;};
+ try{dragPort(e.port('inPort1','outputs'),e.port('process1','inputs'));}
+ finally{document.defaultView.confirm=()=>true;}
+ assert.match(preview,/inPort1.*join1/);
+ assert.match(preview,/join1.*process1/);
+ assert.match(preview,/New connection\ninPort1.*process1/);
+ assert.equal(JSON.stringify(e.n.properties.flow.links),before);
+ assert.match(e.notice(),/Connection cancelled/);
 });
 test('Shift input-to-output drag supports changing the source',()=>{
  const e=editor();dragPort(e.port('process1','inputs'),e.port('inPort1','outputs'),true);assert(e.n.properties.flow.links.some(l=>l.from==='inPort1'&&l.to==='process1'));

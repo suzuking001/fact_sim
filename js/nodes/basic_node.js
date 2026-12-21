@@ -1,9 +1,25 @@
 (function(root){
   'use strict';
   const App=root.App=root.App || {},model=App.FlowModel;
+  const t = label => App.i18n?.t(label) || label;
+  const stateSymbols = { IDLE:'○', PROCESS:'▶', WAIT:'Ⅱ', RECOVERY:'↺', ERROR:'!' };
+  App.equipmentStateLabel = state => (stateSymbols[state] || '•') + '  ' + t(state);
+  const graphFont = 'system-ui, sans-serif';
   function ensurePorts(node){
     for(const [direction,ports] of [['in',node.inputs],['out',node.outputs]])(ports || []).forEach((port,index)=>{
       port.portId ||= `${direction}-${index+1}`;port.type='entity';port.channel='entity';
+      if(Object.hasOwn(port,'label')) return;
+      // LiteGraph draws label and keeps name for addressing the port.
+      Object.defineProperty(port,'label',{
+        configurable:true,
+        get(){
+          const slot = String(this.name).match(/^(?:in|out)Port(\d+)$/);
+          return slot ? t(direction === 'in' ? 'IN' : 'OUT') + ' ' + slot[1] : this.name;
+        },
+        set(value){
+          Object.defineProperty(this,'label',{configurable:true,enumerable:true,writable:true,value});
+        }
+      });
     });
   }
   function syncPortsFromFlow(node,flow=node?.properties?.flow){
@@ -28,6 +44,7 @@
       for(const assignment of assignments)if(!assignment.port){node[spec.add](assignment.item.id || `${spec.name}${node[spec.key].length+1}`,'entity');assignment.port=node[spec.key][node[spec.key].length-1];assignment.port.portId=assignment.portId;added++;}
       for(const [index,port] of node[spec.key].entries()){port.name=`${spec.name}${index+1}`;port.type='entity';port.channel='entity';port.flowManaged=true;}
     }
+    ensurePorts(node);
     node.setDirtyCanvas?.(true,true);
     return {inputs:node.inputs.length,outputs:node.outputs.length,removed,added};
   }
@@ -76,8 +93,8 @@
       const availableHeight=Number(options.height),chartHeight=Number.isFinite(availableHeight) ? Math.max(70*fontScale,(availableHeight-chartTop-gap-12*fontScale)/2) : 70*fontScale;
       return {width,columns,rows,legendRowHeight,legendHeight,chartHeight,top,chartTop,gap,fontScale,minHeight:chartTop+chartHeight*2+gap+12*fontScale};
     }
-    _ensureSensorChartSize(count){
-      const layout=this._sensorChartLayout(count),width=Math.max(layout.width,Number(this.size?.[0]) || 0),height=Math.max(layout.minHeight,Number(this.size?.[1]) || 0);
+    _ensureSensorChartSize(count, top){
+      const layout=this._sensorChartLayout(count,{top}),width=Math.max(layout.width,Number(this.size?.[0]) || 0),height=Math.max(layout.minHeight,Number(this.size?.[1]) || 0);
       if(width===this.size[0] && height===this.size[1])return false;this.size[0]=width;this.size[1]=height;this.setDirtyCanvas?.(true,true);return true;
     }
     _drawSensorLegend(ctx,series,layout){
@@ -88,7 +105,7 @@
           const row=Math.floor(index/layout.columns),column=index%layout.columns,x=10+column*(cellWidth+gap),y=layout.top+row*layout.legendRowHeight,color=sensorColors[index%sensorColors.length],summary=entry.summary,cardHeight=28*scale;
           ctx.fillStyle=sensorPalette.metricFill;ctx.strokeStyle=sensorPalette.metricStroke;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,cellWidth,cardHeight,6*scale);ctx.fill();ctx.stroke();
           ctx.fillStyle=color;ctx.fillRect(x+6*scale,y+6*scale,7*scale,16*scale);ctx.fillStyle=sensorPalette.metricValue;ctx.font=`bold ${10*scale}px sans-serif`;ctx.fillText(entry.item.id,x+18*scale,y+11*scale);
-          ctx.fillStyle=sensorPalette.metricLabel;ctx.font=`${9*scale}px sans-serif`;ctx.fillText(`Count ${summary.count}  CT ${(summary.lastCycleMs/1000).toFixed(1)}s  TPH ${formatTph(summary.throughputPerHour)}`,x+18*scale,y+23*scale);
+          ctx.fillStyle=sensorPalette.metricLabel;ctx.font=`${9*scale}px sans-serif`;ctx.fillText(`${t('Count')} ${summary.count}  ${t('Last CT')} ${(summary.lastCycleMs/1000).toFixed(1)}s  ${formatTph(summary.throughputPerHour)}/h`,x+18*scale,y+23*scale);
         });
       }finally{ctx.restore();}
     }
@@ -102,8 +119,8 @@
     _drawSensorCharts(ctx,series,options={}){
       const layout=this._sensorChartLayout(series.length,options);this._drawSensorLegend(ctx,series,layout);
       const samples=series.flatMap(entry=>entry.summary.history || []),times=samples.map(sample=>Number(sample.time) || 0),minTime=times.length ? Math.min(...times) : 0,maxTime=times.length ? Math.max(...times) : 1,timeSpan=Math.max(1,maxTime-minTime),axisWidth=38*layout.fontScale,chartWidth=Math.max(80,layout.width-20-axisWidth),cycles=samples.map(sample=>Number(sample.cycleMs) || 0),tph=samples.map(sample=>Number(sample.throughputPerHour) || 0),common={minTime,timeSpan,series,fontScale:layout.fontScale};
-      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop,width:chartWidth,height:layout.chartHeight,label:'Cycle Time',maxValue:Math.max(1,...cycles),value:sample=>sample.cycleMs,format:value=>`${(value/1000).toFixed(1)}s`});
-      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop+layout.chartHeight+layout.gap,width:chartWidth,height:layout.chartHeight,label:'Throughput (1h)',maxValue:Math.max(1,...tph),value:sample=>sample.throughputPerHour,format:formatTph});
+      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop,width:chartWidth,height:layout.chartHeight,label:t('Cycle Time'),maxValue:Math.max(1,...cycles),value:sample=>sample.cycleMs,format:value=>`${(value/1000).toFixed(1)}s`});
+      this._drawSensorSeriesChart(ctx,{...common,x:10,y:layout.chartTop+layout.chartHeight+layout.gap,width:chartWidth,height:layout.chartHeight,label:t('Items per hour'),maxValue:Math.max(1,...tph),value:sample=>sample.throughputPerHour,format:formatTph});
       if(options.interactive){
         this.__sensorChartRect={x:10,y:layout.chartTop,width:layout.width-20,height:layout.chartHeight*2+layout.gap};
         ctx.save();ctx.fillStyle=sensorPalette.chartAxis;ctx.font='9px sans-serif';ctx.textAlign='right';ctx.fillText(App.i18n?.t('Click to enlarge  ⛶') || 'Click to enlarge  ⛶',layout.width-14,layout.chartTop+12);ctx.restore();
@@ -121,21 +138,97 @@
       const rect=this.__sensorChartRect,x=Number(position[0]),y=Number(position[1]);if(x<rect.x || y<rect.y || x>rect.x+rect.width || y>rect.y+rect.height)return false;
       if(typeof App.openSensorChart==='function'){event?.preventDefault?.();event?.stopPropagation?.();App.openSensorChart(this);return true;}return false;
     }
-    onDrawForeground(ctx){
-      const sensorItems=(this.properties.flow?.nodes || []).filter(item=>item.kind==='sensor');this.__disableCompactOverlay=sensorItems.length>0;this.__sensorChartRect=null;
-      if(this.flags.collapsed)return;
-      const r=this._flowRuntime,time=Number(root.simNow?.()) || 0;
-      const cell=App.FlowRuntime.activeCells(this).find(c=>c.startedAt!==undefined && c.until>time),entity=this._payload;
-      const seconds=kind=>this.properties.flow.nodes.filter(n=>n.kind===kind).reduce((sum,n)=>sum+(Number(n.config.seconds) || 0),0);
-      const lines=[`State: ${this._state || 'IDLE'}`];
-      if(this.properties.role==='sink')lines.push(`Completed: ${this._recv?.length || 0}`);
-      else if(this.properties.role==='source'){
-        const registry=App.entityModelForGraph(this.graph);
-        lines.push(`Sent: ${this._sent || 0}`,`Sequence: ${(this.properties.source.entries || []).map(e=>registry.get(e.typeId)?.name || e.typeId).join(' → ')}`);
-      }else lines.push(`Work: ${entity ? entity.id+' Type='+entity.type : '(none)'}`,`Remain(s): ${(Math.max(0,(cell?.until || 0)-time)/1000).toFixed(1)}`,`Process(s): ${seconds('process')} / Recovery(s): ${seconds('recovery')}`);
-      if(sensorItems.length){const series=this.getSensorChartSeries(time);if(this._ensureSensorChartSize(series.length))return;this._drawSensorCharts(ctx,series,{interactive:true});for(const entry of series)lines.push(`${entry.item.id}: Count ${entry.summary.count} / CT ${(entry.summary.lastCycleMs/1000).toFixed(1)}s / TPH ${formatTph(entry.summary.throughputPerHour)}`);}
-      if(r?.error || r?.reason)lines.push(r.error || r.reason);
-      root.drawStateBelow?.(ctx,this,lines,8,6);
+    onDrawTitleText(ctx, height, size, scale){
+      // LiteGraph omits titles below 50% zoom. Keep them legible on the
+      // larger model while there is still enough room for a short name.
+      if(scale >= .5 || scale < .32 || !this.title) return;
+      const width = size[0] - height - 5;
+      if(width < 20) return;
+      ctx.save();
+      ctx.font = '650 22px ' + graphFont;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#202123';
+      const title = root._trimOverlayText?.(ctx,this.title,width) || this.title;
+      ctx.fillText(title,height,-height/2,width);
+      ctx.restore();
+    }
+    onDrawForeground(ctx, canvas){
+      this.__sensorChartRect = null;
+      this.__factInspectorDetailActionRect = null;
+      this.__factInspectorDetailCardRect = null;
+      if(this.flags.collapsed) return;
+      const scale = canvas?.ds?.scale || 1;
+      const time = Number(root.simNow?.()) || 0;
+      const width = this.size[0] - 24;
+      const portBottom = root._measureOverlayPortBottom?.(this) || 22;
+      const top = Math.max(34, portBottom + 9);
+      const steps = this.properties.flow.nodes;
+      const sensorItems = steps.filter(item=>item.kind === 'sensor');
+      if(this.properties.overlayCompactDisabled || top > this.size[1] - 6) return;
+      const state = this._flowRuntime?.error ? 'ERROR' : this._state || 'IDLE';
+      const palette = root._getNodeStatePalette(state);
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = palette.ink;
+      ctx.font = '650 14px ' + graphFont;
+      const status = stateSymbols[state] || '•';
+      ctx.fillText(scale < .45 ? status : App.equipmentStateLabel(state),12,top,width);
+      if(sensorItems.length && scale >= .72){
+        this._drawSensorNode(ctx, sensorItems, time, top + 14);
+      }else if(scale >= .72 && top + 18 < this.size[1] - 4){
+        this._drawNodeMetrics(ctx, steps, state, time, top, width);
+      }
+      if(!sensorItems.length && scale >= .6 && (this.is_selected || this.mouseOver) && this.size[1] - top >= 54){
+        this._drawDetailsAction(ctx, width);
+      }
+      ctx.restore();
+    }
+    _drawSensorNode(ctx, items, time, top){
+      const series = items.map(item=>({item, summary:App.FlowRuntime.getSensorSummary(this,item.id,time)}));
+      if(this._ensureSensorChartSize(series.length, top)) return;
+      this._drawSensorCharts(ctx,series,{interactive:true,top});
+      if(this.is_selected || this.mouseOver){
+        ctx.save();
+        this._drawDetailsAction(ctx,this.size[0] - 24,top - 14);
+        ctx.restore();
+      }
+    }
+    _drawDetailsAction(ctx, width, y = this.size[1] - 14){
+      const text = t('Details');
+      ctx.font = '650 11px ' + graphFont;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      const actionWidth = Math.min(width, ctx.measureText(text).width + 10);
+      ctx.fillStyle = '#175788';
+      ctx.fillText(text,12 + width,y,actionWidth);
+      this.__factInspectorDetailActionRect = {x:this.pos[0] + 12 + width - actionWidth,y:this.pos[1] + y - 9,w:actionWidth,h:18};
+    }
+    _drawNodeMetrics(ctx, steps, state, time, top, width){
+      ctx.font = '12px ' + graphFont;
+      ctx.fillStyle = '#424b59';
+      const settings = [];
+      const role = this.properties.role;
+      if(role === 'sink') settings.push(t('Completed') + ' ' + (this._recv?.length || 0));
+      else if(role === 'source') settings.push(t('Generated') + ' ' + (this._sent || 0));
+      else{
+        for(const [kind, label] of [['process','Process'],['recovery','Recovery']]){
+          const timers = steps.filter(step=>step.kind === kind);
+          if(timers.length === 1) settings.push(t(label) + ' ' + timers[0].config.seconds + ' s');
+          else if(timers.length > 1) settings.push(t(label) + ' ×' + timers.length);
+        }
+      }
+      const remaining = (this._until - time) / 1000;
+      if(state === 'ERROR') ctx.fillText(t('Check details'),12,top + 18,width);
+      else if(remaining > 0 && (state === 'PROCESS' || state === 'RECOVERY')){
+        ctx.fillText(t('Remaining') + ' ' + remaining.toFixed(1) + ' s',12,top + 18,width);
+        if(top + 35 < this.size[1] - 26) ctx.fillText(settings.join('   ·   '),12,top + 35,width);
+      }else if(state === 'WAIT' && role === 'equipment'){
+        const count = App.runtimeInstancesForGraph(this.graph).rootCountAt(this.id);
+        ctx.fillText(t('Items at equipment') + ' ' + count,12,top + 18,width);
+        if(top + 35 < this.size[1] - 26) ctx.fillText(settings.join('   ·   '),12,top + 35,width);
+      }else ctx.fillText(settings.join('   ·   '),12,top + 18,width);
     }
   }
   function assertFormat(data){

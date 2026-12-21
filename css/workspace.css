@@ -89,6 +89,64 @@
   overscroll-behavior:contain;
 }
 .workspaceTabPanel[hidden]{ display:none; }
+#appRoot #sidebar #selectedNodeSettings{
+  flex:none;
+  margin:6px 0 4px;
+  background:var(--ui-surface-secondary);
+}
+#appRoot #sidebar #selectedNodeSettings > summary{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-inline:8px;
+  font-size:13px;
+}
+#selectedNodeName{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--ui-text-secondary);
+}
+#selectedNodeFields{ display:grid; gap:6px; padding:0 8px 8px; }
+#selectedNodeFields .nodeSettingField{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(64px,30%);
+  align-items:center;
+  gap:6px;
+}
+#selectedNodeFields .nodeSettingField input{ width:100%; min-width:0; }
+#selectedNodeFields .flowSourceCompact{ margin:0; }
+#simulationRunState{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding-inline:5px;
+  font-size:11px;
+  font-weight:650;
+  white-space:nowrap;
+  color:var(--ui-text-secondary);
+}
+#simulationRunState::before{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  border:1px solid currentColor;
+  content:"";
+}
+#simulationRunState[data-state="running"]{ color:var(--ui-success); }
+#simulationRunState[data-state="running"]::before{ background:currentColor; }
+#simulationRunState[data-state="paused"]::before{ border-radius:1px; }
+#simulationRunState[data-state="error"]{ color:var(--ui-danger); }
+#simulationRunState[data-state="error"]::before{ background:currentColor; border-radius:1px; transform:rotate(45deg); }
+#appRoot .stateLegendDot.is-error{ background:var(--ui-danger); }
+#timelineCompleted{ white-space:nowrap; }
+#appRoot #timelineHeader #timelineCompleted{ flex:0 0 auto; }
+#appRoot #timelineHeader #timelineChartActions{ margin-inline-start:auto; }
+#timelineSelection{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:760px){
+  #appRoot #timelineHeader #timelineCompleted:not([hidden]){ display:block; }
+}
 #appRoot{
   --workspace-canvas-bottom:var(--timeline-height,260px);
 }
@@ -295,8 +353,8 @@ body.mobile-ui.sidebar-hidden.timeline-hidden #stateLegend{ bottom:calc(var(--wo
   margin:0;
 }
 #appRoot #btnStart[data-run-state="stop"]::before{
-  -webkit-mask-image:var(--workspace-stop-icon);
-  mask-image:var(--workspace-stop-icon);
+  -webkit-mask-image:var(--workspace-pause-icon);
+  mask-image:var(--workspace-pause-icon);
 }
 #appRoot #sidebar .workspaceHelpSource{ display:none !important; }
 #appRoot #sidebar .panelDetails{ border:0; border-radius:10px; background:rgba(246,246,248,.52); }
@@ -443,4 +501,26 @@ body.sim-running.performance-adaptive #appRoot #timelineHeader{
   #appRoot #editorRunHud #speedRange{ width:60px; }
   #appRoot #timelineHeader .workspaceIconButton::before{ display:none; }
   #appRoot #sidebar :is(input,select,textarea){ font-size:16px; }
+  body.mobile-ui #appRoot #editorTopHud{
+    display:grid;
+    grid-template-columns:auto auto minmax(0,1fr);
+    justify-items:start;
+  }
+  body.mobile-ui #appRoot #editorRunHud{ display:contents; }
+  body.mobile-ui #appRoot #editorTopHud #simTimeHud{
+    grid-area:1 / 1 / 2 / 3;
+    align-self:stretch;
+  }
+  body.mobile-ui #appRoot .editorRunSpeed{
+    grid-area:1 / 3;
+    display:grid;
+    gap:0;
+    justify-self:end;
+    min-width:0;
+  }
+  body.mobile-ui #appRoot .editorRunSpeedLabel{ display:block; font-size:10px; }
+  body.mobile-ui #appRoot #speedRange{ min-width:48px; flex:0 1 64px; }
+  body.mobile-ui #appRoot #simulationRunState{ grid-area:2 / 1; }
+  body.mobile-ui #appRoot #btnStart{ grid-area:2 / 2; }
+  body.mobile-ui #appRoot #btnReset{ grid-area:2 / 3; }
 }

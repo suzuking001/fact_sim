@@ -2,29 +2,40 @@
   'use strict';
   const App=root.App=root.App || {},AI=App.AI=App.AI || {};
   const $=id=>document.getElementById(id);
+  const t = label => App.i18n?.t(label) || label;
+  const toolLabels = {
+    get_model_summary:'Summarize model', get_node:'Read node settings', set_node_parameter:'Change node settings',
+    run_simulation:'Run simulation', get_kpis:'Read simulation results', add_node:'Add Node', connect_nodes:'Connect nodes',
+    insert_node_on_link:'Insert node on connection', move_node:'Move node', auto_layout:'Auto Layout',
+    get_layout_snapshot:'Read layout', get_simulation_report:'Read simulation report', get_nodes:'List nodes',
+    profile_simulation:'Measure simulation speed', undo_last_ai_edit:'Undo AI edit', get_node_catalog:'List node types',
+    batch_set_node_parameters:'Change node settings', disconnect_nodes:'Disconnect nodes', remove_node:'Remove Node',
+    duplicate_node:'Duplicate node', move_nodes:'Move nodes'
+  };
+  const toolLabel = name => t(toolLabels[name] || name);
   function option(value,label){const el=document.createElement('option');el.value=value;el.textContent=label;return el;}
   function appendMessage(role,text){const host=$('aiChatMessages'),row=document.createElement('div');row.className=`aiMessage aiMessage-${role}`;const label=document.createElement('span');label.className='aiMessageRole';label.textContent=role==='user' ? 'You' : role==='assistant' ? 'AI' : 'FactSim Tool';const body=document.createElement('div');body.className='aiMessageBody';body.textContent=String(text || '');row.append(label,body);host.append(row);host.scrollTop=host.scrollHeight;return body;}
   function setStatus(text,state='idle'){const el=$('aiProviderStatus');el.textContent=text;el.dataset.state=state;}
   async function prepareChatImage(file){
-    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))throw new Error('PNG・JPEG・WebP・GIFの画像を添付してください。');
-    if(file.size>10*1024*1024)throw new Error('画像は1枚10MB以下にしてください。');
+    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))throw new Error(t('Attach a PNG, JPEG, WebP or GIF image.'));
+    if(file.size>10*1024*1024)throw new Error(t('Each image must be 10 MB or smaller.'));
     const url=URL.createObjectURL(file),picture=new Image();
     try{
       picture.src=url;await picture.decode();
-      if(!picture.naturalWidth || !picture.naturalHeight || picture.naturalWidth*picture.naturalHeight>32000000)throw new Error('画像の解像度が大きすぎます。');
+      if(!picture.naturalWidth || !picture.naturalHeight || picture.naturalWidth*picture.naturalHeight>32000000)throw new Error(t('This image resolution is too large.'));
       const ratio=Math.min(1,1600/Math.max(picture.naturalWidth,picture.naturalHeight)),canvas=document.createElement('canvas');
       canvas.width=Math.max(1,Math.round(picture.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(picture.naturalHeight*ratio));
       canvas.getContext('2d').drawImage(picture,0,0,canvas.width,canvas.height);
-      const data=canvas.toDataURL('image/png').split(',')[1];if(data.length>8*1024*1024)throw new Error('画像データが大きすぎます。小さい画像にしてください。');
-      return {mimeType:'image/png',data,name:file.name || '貼り付け画像',width:canvas.width,height:canvas.height};
-    }catch(error){throw new Error(`画像を読み込めませんでした: ${error.message}`);}finally{URL.revokeObjectURL(url);}
+      const data=canvas.toDataURL('image/png').split(',')[1];if(data.length>8*1024*1024)throw new Error(t('This image is too large. Choose a smaller image.'));
+      return {mimeType:'image/png',data,name:file.name || t('Pasted image'),width:canvas.width,height:canvas.height};
+    }catch(error){throw new Error(t('Cannot read image: {error}').replace('{error}',error.message));}finally{URL.revokeObjectURL(url);}
   }
   AI.prepareChatImage=prepareChatImage;
-  function imageElement(image){const picture=document.createElement('img');picture.src=`data:${image.mimeType};base64,${image.data}`;picture.alt=image.name || '添付画像';return picture;}
+  function imageElement(image){const picture=document.createElement('img');picture.src=`data:${image.mimeType};base64,${image.data}`;picture.alt=image.name || t('Attached images');return picture;}
   function toolSummary(call,result){
     const {name}=call;
     const ja=App.i18n?.language==='ja';
-    if(result.success===false)return `${name} · ${result.error || (ja ? '失敗' : 'Failed')}`;
+    if(result.success===false)return `${toolLabel(name)} · ${result.error || (ja ? '失敗' : 'Failed')}`;
     if(name==='add_node' || name==='insert_node_on_link')return `${ja ? '追加' : 'Added'} · ${result.node.name} #${result.nodeId}`;
     if(name==='set_node_parameter'){
       const cycle=call.arguments?.parameter==='cycleTime';
@@ -44,7 +55,7 @@
       const wall=(Number(result.performance?.wallMs || 0)/1000).toFixed(2);
       return `${Number(result.advancedSeconds || 0).toFixed(1)} s · ${ja ? '実時間' : 'Elapsed'} ${wall} s · ${result.stopReason || result.error}`;
     }
-    return name;
+    return toolLabel(name);
   }
   function init(){
     const panel=$('aiPanel');if(!panel || panel.dataset.ready)return;panel.dataset.ready='true';
@@ -136,7 +147,7 @@
       field.addEventListener('input',showConnection);
     }
     async function connect(){
-      if(agent.running){setStatus('AIの応答が完了するか、Stopで停止してから接続してください。','error');return;}
+      if(agent.running){setStatus(t('Wait for the current reply or stop it before connecting.'),'error');return;}
       if(!readGenerationSettings(true))return;
       if(providerSelect.value==='ollama' && ($('aiOllamaModels').disabled || !$('aiOllamaModels').value)){setStatus('Get Models and choose an installed Ollama model first.','error');return;}
       $('aiConnectBtn').disabled=true;setStatus('Connecting…','loading');persist();
@@ -175,7 +186,7 @@
       const host=$('aiImagePreviews');host.replaceChildren();host.hidden=!pendingImages.length;
       pendingImages.forEach((image,index)=>{
         const tile=document.createElement('figure'),remove=document.createElement('button');tile.append(imageElement(image));
-        remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',`画像を削除: ${image.name}`);remove.disabled=agent.running || loadingImages>0;
+        remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',t('Remove image: {name}').replace('{name}',image.name));remove.disabled=agent.running || loadingImages>0;
         remove.addEventListener('click',()=>{pendingImages.splice(index,1);renderAttachments();});tile.append(remove);host.append(tile);
       });
       $('aiAttachBtn').disabled=agent.running || loadingImages>0 || pendingImages.length>=4;$('aiSendBtn').disabled=agent.running || loadingImages>0;
@@ -185,35 +196,35 @@
       const list=Array.from(files);if(!list.length)return;
       const epoch=attachmentEpoch;loadingImages++;renderAttachments();
       try{
-        if(pendingImages.length+list.length>4)throw new Error('画像は一度に4枚まで添付できます。');
+        if(pendingImages.length+list.length>4)throw new Error(t('Attach up to four images at a time.'));
         const prepared=[];for(const file of list)prepared.push(await prepareChatImage(file));
         if(epoch!==attachmentEpoch)return;
-        pendingImages.push(...prepared);setStatus(`画像を${pendingImages.length}枚添付しました。説明を入力して送信してください。`,'idle');
+        pendingImages.push(...prepared);setStatus(t('{count} images attached. Enter a message to send them.').replace('{count}',pendingImages.length),'idle');
       }catch(error){setStatus(error.message,'error');appendMessage('error',error.message);}
       finally{loadingImages--;renderAttachments();}
     }
     async function send(){const input=$('aiChatInput'),text=input.value.trim();if((!text && !pendingImages.length) || agent.running || loadingImages)return;
       if($('aiConnectBtn').disabled)return;
-      if(provider?.status!=='ready' || !connectionMatches()){
+      if(agent.provider?.status!=='ready' || (agent.provider===provider && !connectionMatches())){
         showConnection();
         showSettings(true);
         $('aiConnectBtn').focus();
         return;
       }
       if(!readGenerationSettings(true))return;
-      $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;if(!panel.hidden && !chat.hidden && document.activeElement=== $('aiSendBtn'))input.focus();}}
+      $('aiSendBtn').disabled=true;$('aiStopBtn').disabled=false;try{await agent.send(text,{images:pendingImages});}catch(_e){}finally{renderAttachments();$('aiStopBtn').disabled=true;if(!panel.hidden && !chat.hidden && [input,document.body,$('aiSendBtn')].includes(document.activeElement))input.focus();}}
     agent.addEventListener('user',e=>{
       const body=appendMessage('user',e.detail.content);for(const image of e.detail.images || [])body.append(imageElement(image));
       $('aiChatInput').value='';pendingImages=[];renderAttachments();
     });
     agent.addEventListener('clear',()=>{streamBody=null;attachmentEpoch++;pendingImages=[];renderAttachments();});
-    agent.addEventListener('assistant-start',e=>{streamBody=null;setStatus(e.detail.finalTurn ? '調査上限：取得済みの結果を要約しています…' : `AI回答生成中…（ツール実行 ${e.detail.toolCalls || 0}回）`,'loading');});
-    agent.addEventListener('provider-progress',e=>setStatus(`AI応答待ち・生成中… ${Number(e.detail.elapsedSeconds || 0).toFixed(0)}秒（読込・待ち行列・推論を含みます）`,'loading'));
+    agent.addEventListener('assistant-start',e=>{streamBody=null;setStatus(e.detail.finalTurn ? t('Tool limit reached. Summarizing results…') : t('Generating reply… ({count} tool calls)').replace('{count}',e.detail.toolCalls || 0),'loading');});
+    agent.addEventListener('provider-progress',e=>setStatus(t('Waiting for AI reply… {seconds} s elapsed').replace('{seconds}',Number(e.detail.elapsedSeconds || 0).toFixed(0)),'loading'));
     $('aiOllamaThinking').addEventListener('change',()=>{persist();if(provider?.id==='ollama')provider.think=$('aiOllamaThinking').value==='on';});
     agent.addEventListener('assistant-delta',e=>{if(!streamBody)streamBody=appendMessage('assistant','');streamBody.textContent+=e.detail.delta;$('aiChatMessages').scrollTop=$('aiChatMessages').scrollHeight;});
     agent.addEventListener('assistant-final',e=>{if(!streamBody && e.detail.content)streamBody=appendMessage('assistant',e.detail.content);streamBody=null;});
-    agent.addEventListener('tool-start',e=>setStatus(`${App.i18n?.language==='ja' ? '実行中' : 'Running'} · ${e.detail.call.name}`,'loading'));
-    agent.addEventListener('tool-progress',e=>setStatus(`${e.detail.call.name}: ${Number(e.detail.progress.simTimeSeconds || 0).toFixed(1)} s`,'loading'));
+    agent.addEventListener('tool-start',e=>setStatus(`${App.i18n?.language==='ja' ? '実行中' : 'Running'} · ${toolLabel(e.detail.call.name)}`,'loading'));
+    agent.addEventListener('tool-progress',e=>setStatus(`${toolLabel(e.detail.call.name)}: ${Number(e.detail.progress.simTimeSeconds || 0).toFixed(1)} s`,'loading'));
     agent.addEventListener('tool-result',e=>{
       const {call,result}=e.detail;
       const body=appendMessage('tool','');

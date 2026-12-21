@@ -35,7 +35,11 @@
         entry.scaleX = node.scale.x; entry.scaleY = node.scale.y;
         this.scale = null;
       }
-      const text = node.name + '\n' + node.kind.toUpperCase() + ' · ' + node.state;
+      const label = node.kind.charAt(0).toUpperCase() + node.kind.slice(1);
+      const kind = root.App.i18n?.t(label) ?? label;
+      const state = root.App.equipmentStateLabel?.(node.state) || node.state;
+      const status = kind + ' · ' + state;
+      const text = node.name + '\n' + status;
       if(entry.text === text) return;
       entry.text = text;
       const ctx = entry.context;
@@ -43,7 +47,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.fillRect(0,0,256,64);
       ctx.fillStyle = '#202124'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = '600 27px sans-serif'; ctx.fillText(node.name,128,19,245);
-      ctx.font = '21px sans-serif'; ctx.fillText(node.kind.toUpperCase() + ' · ' + node.state,128,47,245);
+      ctx.font = '21px sans-serif'; ctx.fillText(status,128,47,245);
       entry.texture.needsUpdate = true;
     }
     updateWork(work,parent,height){

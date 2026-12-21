@@ -334,6 +334,10 @@
       return (this.rootsByNode.get(String(nodeId)) || []).map((id)=>this.get(id)).filter(Boolean);
     }
 
+    rootCountAt(nodeId){
+      return this.rootsByNode.get(String(nodeId))?.length || 0;
+    }
+
     childrenOf(value){
       const instance = this.get(value);
       return instance ? instance.childIds.map((id)=>this.get(id)).filter(Boolean) : [];

@@ -354,6 +354,74 @@
     const repeat=document.createElement('input');repeat.type='checkbox';repeat.checked=config.repeat!==false;repeat.setAttribute('aria-label','Repeat Source sequence');repeat.onchange=()=>mutate(()=>{config.repeat=repeat.checked;});const repeated=document.createElement('label');repeated.className='flowSourceRepeat';repeated.append(repeat,document.createTextNode(' Repeat sequence'));card.section.append(repeated);renderRows();return card.card;
   }
   App.createSourceSequenceEditor=sourceEditor;
+
+  App.renderBasicNodeSettings = function(node, host, onChange){
+    if(node.type !== 'factory/basic') return;
+    if(node.properties.role === 'source'){
+      host.append(sourceEditor(node, { compact:true }));
+      return;
+    }
+    const model = App.FlowModel;
+    const t = label => App.i18n?.t(label) || label;
+    for(const [kind, title, help] of [
+      ['process','Processing time (s)','Time spent processing the item at this step.'],
+      ['recovery','Recovery time (s)','Time needed to return to the ready state at this step.']
+    ]){
+      const steps = node.properties.flow.nodes.filter(step=>step.kind === kind);
+      for(const [index,step] of steps.entries()){
+        const label = document.createElement('label');
+        label.className = 'nodeSettingField';
+        label.title = help;
+        if(steps.length === 1) label.append(document.createTextNode(title));
+        else{
+          const name = document.createElement('span');
+          name.dataset.i18nIgnore = '';
+          name.dataset.nodeStepLabel = title;
+          name.dataset.nodeStepNumber = index + 1;
+          name.textContent = t(title + ' · Step {step}').replace('{step}', name.dataset.nodeStepNumber);
+          label.append(name);
+        }
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.step = 'any';
+        input.required = true;
+        input.value = step.config.seconds;
+        input.addEventListener('change', ()=>{
+          const current = node.properties.flow.nodes.find(item=>item.id === step.id && item.kind === kind);
+          if(!current || node.graph !== App.graph){
+            App.showToast?.('The step changed. Review the current settings and try again.');
+            input.value = current?.config.seconds ?? '';
+            return;
+          }
+          if(!input.reportValidity()){
+            input.value = current.config.seconds;
+            return;
+          }
+          const seconds = input.valueAsNumber;
+          if(seconds === Number(current.config.seconds)) return;
+          const flow = model.clone(node.properties.flow);
+          flow.nodes.find(item=>item.id === step.id).config.seconds = seconds;
+          try{
+            model.commit(node, flow);
+            onChange();
+          }catch(error){
+            input.value = current.config.seconds;
+            App.showToast?.(error.message);
+          }
+        });
+        input.addEventListener('keydown',event=>{ if(event.key === 'Enter') input.blur(); });
+        label.append(input);
+        host.append(label);
+      }
+    }
+  };
+  root.addEventListener('factsim:languagechange', ()=>{
+    for(const label of document.querySelectorAll('[data-node-step-label]')){
+      label.textContent = App.i18n.t(label.dataset.nodeStepLabel + ' · Step {step}').replace('{step}', label.dataset.nodeStepNumber);
+    }
+  });
+
   function enhanceInspector(){
     const Ctor=App.SelectionInspector;if(!Ctor || Ctor.prototype.__entityTabsInstalled)return;Ctor.prototype.__entityTabsInstalled=true;const raw=Ctor.prototype.renderNode;
     Ctor.prototype.renderNode=function(node){

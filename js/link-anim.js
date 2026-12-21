@@ -55,21 +55,45 @@
   }
   function draw(canvas,ctx){
     const rows=sample(canvas.graph),registry=root.App.entityModelForGraph(canvas.graph),store=root.App.runtimeInstancesForGraph(canvas.graph);animator.animations=rows;
+    const scale=canvas.ds?.scale || 1;
+    const radius=Math.min(root.NODES_CONFIG?.animations?.radius || 22.5,14);
     ctx.save();for(const row of rows){
       const point=position(canvas,row);if(!point)continue;
-      const [x,y]=point,type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a',radius=root.NODES_CONFIG?.animations?.radius || 22.5;
-      shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();
+      let [x,y]=point, side=0;
+      if(row.stationary || row.waitingOutputSlot!==undefined){
+        const node=canvas.graph.getNodeById(row.nodeId);
+        if(node?.outputs?.length){
+          side=x < node.pos[0] + node.size[0]/2 ? -1 : 1;
+          x+=side*(radius + 7);
+        }
+        else if(node) y+=node.size[1] + radius + 5;
+      }
+      const type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a';
+      shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
+      if(scale < .72)continue;
       const children=store.childrenOf(row.entity);
       for(let i=0;i<Math.min(children.length,4);i++){
-        const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*15,cy=y+(Math.floor(i/2)-.5)*15;
-        shape(ctx,cx,cy,5,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
+        const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*9,cy=y+(Math.floor(i/2)-.5)*9;
+        shape(ctx,cx,cy,3,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
       }
       if(children.length>4){ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('+'+(children.length-4),x,y+5);}
+      if(!row.waiting && (row.progress < .12 || row.progress > .88))continue;
       ctx.font='600 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
       const label=String(row.entity.id || type?.name || 'Entity'),width=Math.min(180,ctx.measureText(label).width)+18,top=y+radius+5;
-      ctx.beginPath();ctx.roundRect(x-width/2,top,width,19,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,x,top+9.5,180);
+      const labelCenter=x+side*Math.max(0,width/2-radius);
+      ctx.beginPath();ctx.roundRect(labelCenter-width/2,top,width,19,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,labelCenter,top+9.5,180);
     }ctx.restore();
   }
   const animator={animations:[],sample,position,draw,clear(){this.animations=[];}};root.WorkLinkAnimator=animator;
-  root.installWorkLinkAnimationLayer=canvas=>{if(canvas.__flowAnimationInstalled)return;canvas.__flowAnimationInstalled=true;const previous=canvas.onDrawForeground;canvas.onDrawForeground=function(ctx,area){previous?.call(this,ctx,area);draw(this,ctx);if(root.isSimRunning?.())this.dirty_canvas=true;};};
+  root.installWorkLinkAnimationLayer=canvas=>{
+    if(canvas.__flowAnimationInstalled)return;
+    canvas.__flowAnimationInstalled=true;
+    const drawConnections=canvas.drawConnections;
+    // Draw over the wires on the background layer. Node bodies and ports
+    // are drawn later, including where a wire passes under another node.
+    canvas.drawConnections=function(ctx){
+      drawConnections.call(this,ctx);
+      draw(this,ctx);
+    };
+  };
 })(window);
