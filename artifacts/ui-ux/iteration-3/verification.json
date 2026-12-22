@@ -1,0 +1,123 @@
+{
+  "comparisonBase": "c6b82de",
+  "browser": "Chromium",
+  "before": {
+    "singleClickPopups": 0,
+    "doubleClickPopups": 0,
+    "contextMenuClicks": 2,
+    "model2d": {
+      "frames": 312,
+      "intervalMs": 16,
+      "simulatedCompleted": 1,
+      "maximumFrameDistance": 214.0523
+    },
+    "view3d": {
+      "transitionFrameTimesMs": [
+        149.99,
+        150.01
+      ],
+      "transitionPositions": [
+        [
+          1.9998799999999974,
+          0,
+          0
+        ],
+        [
+          3.0004800000000107,
+          0,
+          1
+        ]
+      ],
+      "transitionDistance": 1.414637890062339
+    },
+    "workPaint2d": [
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.1217,
+        "p95": 0.2
+      },
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.126,
+        "p95": 0.2
+      },
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.1214,
+        "p95": 0.2
+      }
+    ]
+  },
+  "after": {
+    "singleClickPopups": 0,
+    "doubleClickPopups": 1,
+    "contextMenuClicks": 2,
+    "model2d": {
+      "frames": 312,
+      "intervalMs": 16,
+      "simulatedCompleted": 1,
+      "maximumFrameDistance": 32.0289
+    },
+    "view3d": {
+      "transitionFrameTimesMs": [
+        149.99,
+        150.01
+      ],
+      "transitionPositions": [
+        [
+          2.571142857142851,
+          0,
+          0.5711428571428508
+        ],
+        [
+          2.5717142857142923,
+          0,
+          0.5717142857142921
+        ]
+      ],
+      "transitionDistance": 0.0008081220356597245
+    },
+    "workPaint2d": [
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.1297,
+        "p95": 0.2
+      },
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.1386,
+        "p95": 0.2
+      },
+      {
+        "nodes": 145,
+        "frames": 900,
+        "maxWorks": 41,
+        "mean": 0.1311,
+        "p95": 0.2
+      }
+    ]
+  },
+  "checks": {
+    "modelWorkflow": 11,
+    "view3d": 22,
+    "factoryWorld": 15,
+    "equipmentAnimation": 25,
+    "javascriptSyntax": "pass",
+    "mcpTypeCheck": "pass",
+    "engineTestQuick": {
+      "caseCount": 24,
+      "strictFinalDifferences": 8,
+      "matchesBaseline": true
+    }
+  }
+}
