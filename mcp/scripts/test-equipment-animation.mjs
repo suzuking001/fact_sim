@@ -77,6 +77,40 @@ try{
       const viewer=App.view3d.viewer;viewer.update(animationState);viewer.works.render(performance.now()+100);viewer.animations.render();
     };
   });
+  await check('work follows both connections and crosses the space between their ports',async()=>{
+    const result=await page.evaluate(()=>{
+      const viewer=App.view3d.viewer,base=animationState;
+      const before={id:'before',points:[{x:0,y:0,z:0},{x:2,y:0,z:0}]};
+      const after={id:'after',points:[{x:3,y:0,z:1},{x:5,y:0,z:1},{x:5,y:0,z:3}]};
+      const work={id:'handoff',nodeId:2,progress:.7,operationProgress:.7,connectionId:before.id,
+        routeSignature:before.id,position:{x:1.4,y:0,z:0}};
+      const next={...work,nodeId:3,from:2,progress:.6,operationProgress:.6,connectionId:after.id,
+        routeSignature:after.id,position:{x:5,y:0,z:1.4}};
+      const start=performance.now();
+      const update=(row,ms)=>viewer.update({...base,time:base.time+ms,connections:[before,after],works:[row],running:true},start+ms);
+      const frame=ms=>{
+        viewer.works.render(start+ms);
+        return viewer.works.entries.get(work.id).mesh.position.toArray();
+      };
+      update(work,0);
+      const initial=frame(80);
+      update(next,100);
+      const first=frame(100),oldPort=frame(130),middle=frame(145);
+      // Another logical sample can arrive before the intermediate pose reaches the new port.
+      update(next,150);
+      const newPort=frame(165),bend=frame(100+100*(.65+.35*5/6)),final=frame(200);
+      viewer.update(base);
+      return {initial,first,oldPort,middle,newPort,bend,final};
+    });
+    assert.deepEqual(result.first,result.initial);
+    const close=(point,expected)=>assert.ok(Math.hypot(...point.map((v,i)=>v-expected[i]))<1e-7,JSON.stringify(result));
+    close(result.oldPort,[2,0,0]);
+    close(result.middle,[2+3/7,0,3/7]);
+    close(result.newPort,[3,0,1]);
+    close(result.bend,[5,0,1]);
+    close(result.final,[5,0,1.4]);
+    return result;
+  });
   await check('robot LOAD / PROCESS / UNLOAD follows real progress and keeps the Work ID',async()=>{
     const result=await page.evaluate(()=>{
       const object=animationObject,viewer=App.view3d.viewer,robot=viewer.animations.robots.get(object.id),T=FactSim3D.THREE,rows=[];

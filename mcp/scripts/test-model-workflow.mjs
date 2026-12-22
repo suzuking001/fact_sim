@@ -190,6 +190,52 @@ try{
     assert.equal(await read(),4.1);
     await popup.close();
   });
+  await check('work moves continuously across equipment handoffs',async()=>{
+    await runtime.loadExample('simple');
+    const motion=await page.evaluate(()=>{
+      startSimulation();
+      const realNow=performance.now;
+      let wall=performance.now();
+      performance.now=()=>wall;
+      const canvas={graph:App.graph,computeConnectionPoint:App.canvas.computeConnectionPoint.bind(App.canvas)};
+      const ctx=document.createElement('canvas').getContext('2d');
+      const markers=[];
+      const arc=ctx.arc.bind(ctx);
+      ctx.arc=(x,y,radius,...angles)=>{
+        if(radius>3)markers.push([x,y]);
+        arc(x,y,radius,...angles);
+      };
+      let id,previous,previousLink,handoffs=0,maxFrameStep=0;
+      try{
+        for(let frame=0;frame<340;frame++){
+          wall+=16;
+          App.engine.update(16);
+          markers.length=0;
+          WorkLinkAnimator.draw(canvas,ctx);
+          const rows=WorkLinkAnimator.animations;
+          id??=rows[0]?.entityId;
+          const index=rows.findIndex(row=>row.entityId===id);
+          if(index<0)continue;
+          const row=rows[index],point=markers[index];
+          if(previous){
+            const distance=Math.hypot(point[0]-previous[0],point[1]-previous[1]);
+            maxFrameStep=Math.max(maxFrameStep,distance);
+            if(previousLink!==row.linkId)handoffs++;
+          }
+          previous=point;
+          previousLink=row.linkId;
+        }
+        return {handoffs,maxFrameStep,completed:App.graph._nodes.find(node=>node.properties.role==='sink')._recv.length};
+      }finally{
+        performance.now=realNow;
+        stopSimulation();
+      }
+    });
+    assert.equal(motion.handoffs,2);
+    assert.ok(motion.maxFrameStep>0 && motion.maxFrameStep<45,JSON.stringify(motion));
+    assert.equal(motion.completed,1);
+    result.handoff=motion;
+  });
   assert.deepEqual(errors,[]);
 }catch(error){
   result.failure=error.stack;

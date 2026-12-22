@@ -2,6 +2,8 @@
 (function(root){
   'use strict';
   const colors={blue:'#0a84ff',orange:'#d97706',green:'#16833c',purple:'#8e35bd',red:'#d92d20',cyan:'#087ea4',yellow:'#a16207',gray:'#63666a'};
+  const handoffMs=160;
+  let canvasMotion=new WeakMap();
   function waitingOutputSlot(node,cell){
     const flow=node.properties?.flow,items=new Map((flow?.nodes || []).map(item=>[item.id,item]));
     const signals=root.App.FlowModel.signalLinks(flow),seen=new Set();let item=items.get(cell.nodeId);
@@ -50,11 +52,50 @@
   function position(canvas,row){const graph=canvas.graph;
     if(row.stationary){const node=graph.getNodeById(row.nodeId);if(!node)return null;const offer=node._flowRuntime?.offers.find(o=>o.entity.instanceId===row.entityId);return node.outputs?.length ? node.getConnectionPos(false,offer?.slot || 0) : [node.pos[0]+node.size[0]/2,node.pos[1]];}
     if(row.waitingOutputSlot!==undefined){const node=graph.getNodeById(row.nodeId);return node?.getConnectionPos(false,row.waitingOutputSlot) || null;}
-    const link=graph.links[row.linkId];if(!link)return null;const from=graph.getNodeById(link.origin_id),to=graph.getNodeById(link.target_id);if(!from || !to)return null;const a=from.getConnectionPos(false,link.origin_slot),b=to.getConnectionPos(true,link.target_slot),outDir=from.outputs[link.origin_slot]?.dir || (from.properties.flipIO ? LiteGraph.LEFT : LiteGraph.RIGHT),inDir=to.inputs[link.target_slot]?.dir || (to.properties.flipIO ? LiteGraph.RIGHT : LiteGraph.LEFT);
-    return canvas.computeConnectionPoint ? canvas.computeConnectionPoint(a,b,row.progress,outDir,inDir) : [a[0]+(b[0]-a[0])*row.progress,a[1]+(b[1]-a[1])*row.progress];
+    return linkPosition(canvas,row.linkId,row.progress);
+  }
+  function linkPosition(canvas,linkId,progress){
+    const graph=canvas.graph,link=graph.links[linkId];if(!link)return null;const from=graph.getNodeById(link.origin_id),to=graph.getNodeById(link.target_id);if(!from || !to)return null;const a=from.getConnectionPos(false,link.origin_slot),b=to.getConnectionPos(true,link.target_slot),outDir=from.outputs[link.origin_slot]?.dir || (from.properties.flipIO ? LiteGraph.LEFT : LiteGraph.RIGHT),inDir=to.inputs[link.target_slot]?.dir || (to.properties.flipIO ? LiteGraph.RIGHT : LiteGraph.LEFT);
+    return canvas.computeConnectionPoint ? canvas.computeConnectionPoint(a,b,progress,outDir,inDir) : [a[0]+(b[0]-a[0])*progress,a[1]+(b[1]-a[1])*progress];
+  }
+  function interpolate(a,b,t){
+    return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  }
+  function displayPoint(canvas,row,point,previous,now){
+    const linkId=row.stationary || row.waitingOutputSlot!==undefined ? null : row.linkId;
+    const changed=previous && (previous.linkId!==linkId || previous.nodeId!==row.nodeId ||
+      previous.waitingOutputSlot!==row.waitingOutputSlot || row.progress<previous.progress);
+    let handoff=previous?.handoff;
+    if(changed){
+      const nextLink=canvas.graph.links[linkId];
+      // Use the actual outgoing port as the join to the next connection.
+      const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
+      handoff={from:previous.point,entrance,at:now};
+    }
+    if(handoff){
+      const t=Math.min(1,(now-handoff.at)/handoffMs);
+      if(t>=1)handoff=null;
+      else if(!handoff.entrance)point=interpolate(handoff.from,point,t);
+      else if(t<2/3)point=interpolate(handoff.from,handoff.entrance,t*1.5);
+      else point=linkPosition(canvas,linkId,row.progress*(t*3-2)) || point;
+    }
+    const display=previous || {};
+    display.point=point;
+    display.handoff=handoff;
+    display.nodeId=row.nodeId;
+    display.linkId=linkId;
+    display.progress=row.progress;
+    display.waitingOutputSlot=row.waitingOutputSlot;
+    return display;
   }
   function draw(canvas,ctx){
-    const rows=sample(canvas.graph),registry=root.App.entityModelForGraph(canvas.graph),store=root.App.runtimeInstancesForGraph(canvas.graph);animator.animations=rows;
+    const time=Number(root.simNow?.()) || 0,now=performance.now();
+    const rows=sample(canvas.graph,time),registry=root.App.entityModelForGraph(canvas.graph),store=root.App.runtimeInstancesForGraph(canvas.graph);animator.animations=rows;
+    const last=canvasMotion.get(canvas);
+    const running=root.isSimRunning?.();
+    const previous=running && last?.graph===canvas.graph && time>=last.time && now-last.now<=250 ? last.works : null;
+    const works=running && rows.length ? new Map() : null;
+    let moving=false;
     const scale=canvas.ds?.scale || 1;
     const radius=Math.min(root.NODES_CONFIG?.animations?.radius || 22.5,14);
     ctx.save();for(const row of rows){
@@ -67,6 +108,13 @@
           x+=side*(radius + 7);
         }
         else if(node) y+=node.size[1] + radius + 5;
+      }
+      if(works){
+        const anchor=row.stationary || row.waitingOutputSlot!==undefined ? [x,y] : point;
+        const display=displayPoint(canvas,row,anchor,previous?.get(row.entityId),now);
+        works.set(row.entityId,display);
+        moving ||= !!display.handoff;
+        [x,y]=display.point;
       }
       const type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a';
       shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
@@ -83,17 +131,27 @@
       const labelCenter=x+side*Math.max(0,width/2-radius);
       ctx.beginPath();ctx.roundRect(labelCenter-width/2,top,width,19,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,labelCenter,top+9.5,180);
     }ctx.restore();
+    if(works)canvasMotion.set(canvas,{graph:canvas.graph,works,time,now});
+    else canvasMotion.delete(canvas);
+    return moving;
   }
-  const animator={animations:[],sample,position,draw,clear(){this.animations=[];}};root.WorkLinkAnimator=animator;
+  const animator={animations:[],sample,position,draw,clear(){this.animations=[];canvasMotion=new WeakMap();}};root.WorkLinkAnimator=animator;
   root.installWorkLinkAnimationLayer=canvas=>{
     if(canvas.__flowAnimationInstalled)return;
     canvas.__flowAnimationInstalled=true;
-    const drawConnections=canvas.drawConnections;
+    const drawConnections=canvas.drawConnections,drawBackCanvas=canvas.drawBackCanvas;
+    let moving=false;
+    canvas.drawBackCanvas=function(){
+      moving=false;
+      drawBackCanvas.call(this);
+      // Continue within LiteGraph's existing render loop when the model clock stays on the same tick.
+      if(moving)this.dirty_bgcanvas=true;
+    };
     // Draw over the wires on the background layer. Node bodies and ports
     // are drawn later, including where a wire passes under another node.
     canvas.drawConnections=function(ctx){
       drawConnections.call(this,ctx);
-      draw(this,ctx);
+      moving=draw(this,ctx);
     };
   };
 })(window);

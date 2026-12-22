@@ -22,6 +22,11 @@
     position(work){
       return view3d.vector(work.position);
     }
+    routePosition(route,progress,work){
+      const point = view3d.pointOnRoute(route.points,progress);
+      if(view3d.isMobileWork(work)) point.y = view3d.routeFloorHeight(route,progress);
+      return view3d.vector(point);
+    }
     setVisual(entry,work){
       const appearance = view3d.isMobileWork(work) ? work.animation3d : 'box';
       if(entry.appearance === appearance){ this.applyColor(entry,work.modelColor); return; }
@@ -74,6 +79,7 @@
         if(work.queueHidden) continue;
         let entry = this.entries.get(work.id);
         const position = this.position(work);
+        const nextRoute = work.stationary ? null : routes.get(String(work.connectionId));
         if(!entry){
           const mesh = new view3d.THREE.Group();
           mesh.name = 'work:' + work.id;
@@ -93,10 +99,16 @@
           const heldAtOutput = work.waitingOutput && !work.processing && work.robotRange;
           const arriving = advancing && work.stationary && !entry.work.stationary && work.nodeId === entry.work.nodeId;
           const queueing = advancing && work.queueSlot != null;
+          const routeChanged = advancing && (entry.work.connectionId !== work.connectionId ||
+            entry.work.stationary !== work.stationary || transferring && work.stationary);
+          const ordinaryMotion = !work.jig && !heldAtOutput && !(work.processing && work.robotRange);
+          const ordinaryHandoff = routeChanged && ordinaryMotion;
+          const continuingBridge = advancing && !routeChanged && ordinaryMotion && entry.bridge?.progress < 1;
           // A process boundary can fall between two samples. Finish the old leg
           // through its waypoints before advancing on the next one.
-          entry.handoff = null;
-          if((departing || arriving) && entry.route && !entry.processingRange){
+          if(!continuingBridge) entry.handoff = null;
+          if((departing || arriving || ordinaryHandoff) && entry.route && !entry.processingRange && !entry.work.jig &&
+            (!ordinaryHandoff || entry.displayConnectionId === entry.work.connectionId)){
             entry.handoff = { route:entry.route, progress:entry.currentProgress, connectionId:entry.work.connectionId };
           }
           if(pickingUp){
@@ -108,16 +120,28 @@
           }else if(!advancing || !heldAtOutput || entry.work.nodeId !== work.nodeId || entry.outputArrival?.progress >= 1){
             entry.outputArrival = null;
           }
-          const interpolate = smooth || smoothOperation || arriving || departing || queueing || entry.outputArrival;
+          if(!continuingBridge) entry.bridge = null;
+          if(ordinaryHandoff){
+            const from = entry.handoff ? this.routePosition(entry.handoff.route,1,entry.work) : entry.displayPosition.clone();
+            const to = nextRoute ? this.routePosition(nextRoute,0,work) : position;
+            if(from.distanceToSquared(to)>1e-8){
+              // The two connections can meet different ports on the same machine.
+              entry.bridge = {from,to,at:now,interval:this.interval,progress:0,
+                start:entry.handoff ? 0.3 : 0,end:nextRoute ? (entry.handoff ? 0.65 : 0.5) : 1};
+            }
+          }
+          const interpolate = smooth || smoothOperation || arriving || departing || queueing || entry.outputArrival ||
+            ordinaryHandoff || continuingBridge;
           entry.previous = interpolate ? entry.mesh.position.clone() : position.clone();
-          entry.previousProgress = departing ? 0 : smooth ? entry.currentProgress : work.progress;
+          entry.previousProgress = departing || (ordinaryHandoff || continuingBridge) && nextRoute ? 0 :
+            smooth ? entry.currentProgress : work.progress;
           entry.previousOperationProgress = departing || pickingUp ? 0 : smoothOperation ? entry.currentOperationProgress : work.operationProgress;
           // Equipment reads this at snapshot time too, before the next interpolated frame.
           entry.currentOperationProgress = entry.previousOperationProgress;
           entry.target = position; entry.work = work;
           if(!interpolate) entry.displayPosition.copy(position);
         }
-        entry.route = work.stationary ? null : routes.get(String(work.connectionId));
+        entry.route = nextRoute;
         entry.processingRange = work.processing ? work.robotRange : null;
         this.setVisual(entry,work);
         this.labels.updateWork(work,entry.mesh,entry.labelHeight);
@@ -130,8 +154,13 @@
       const progress = Math.max(0, Math.min(1, (now - this.sampleAt) / this.interval));
       this.frameProgress = progress;
       for(const entry of this.entries.values()){
-        const split = entry.handoff ? (entry.work.stationary ? 1 : 0.5) : 0;
-        const amount = split === 1 ? 1 : Math.max(0,(progress - split) / (1 - split));
+        const bridge = entry.bridge;
+        const motion = bridge ? Math.max(0,Math.min(1,(now-bridge.at)/bridge.interval)) : progress;
+        if(bridge) bridge.progress = motion;
+        const split = bridge?.start ?? (entry.handoff ? (entry.work.stationary ? 1 : 0.5) : 0);
+        const approach = bridge?.end ?? split;
+        const crossing = bridge && motion >= split && motion < approach;
+        const amount = approach === 1 ? 1 : Math.max(0,(motion - approach) / (1 - approach));
         entry.currentProgress = entry.previousProgress + (entry.work.progress - entry.previousProgress) * amount;
         entry.currentOperationProgress = entry.previousOperationProgress + (entry.work.operationProgress - entry.previousOperationProgress) * amount;
         entry.displayConnectionId = entry.work.connectionId;
@@ -139,9 +168,9 @@
         // Snapshot changes can replace displayPosition before the next frame is drawn.
         const { x:previousX,z:previousZ } = entry.animator ? entry.mesh.position : entry.displayPosition;
         let route = entry.processingRange ? null : entry.route;
-        if(progress < split){
+        if(motion < split){
           entry.displayConnectionId = entry.handoff.connectionId;
-          entry.displayProgress = entry.handoff.progress + (1 - entry.handoff.progress) * progress / split;
+          entry.displayProgress = entry.handoff.progress + (1 - entry.handoff.progress) * motion / split;
           route = entry.handoff.route;
         }
         const {jig,weldingSource} = entry.work;
@@ -157,10 +186,12 @@
           entry.displayPosition.copy(view3d.vector(view3d.pointOnRoute(jig.intake.points,entry.displayProgress)));
         }else if(jig){
           entry.displayPosition.copy(entry.target);
+        }else if(crossing){
+          route = null;
+          entry.displayConnectionId = null;
+          entry.displayPosition.lerpVectors(bridge.from,bridge.to,(motion-split)/(approach-split));
         }else if(route){
-          const point = view3d.pointOnRoute(route.points,entry.displayProgress);
-          if(entry.animator) point.y = view3d.routeFloorHeight(route,entry.displayProgress);
-          entry.displayPosition.copy(view3d.vector(point));
+          entry.displayPosition.copy(this.routePosition(route,entry.displayProgress,entry.work));
         }else if(entry.processingRange || entry.outputArrival){
           const range = entry.work.robotRange;
           const pose = view3d.robotProcessPose(range,entry.outputArrival?.progress ?? entry.currentOperationProgress);
@@ -174,7 +205,7 @@
             const fraction = view3d.easeMotion(entry.currentOperationProgress / view3d.robotPickupEnd);
             entry.displayPosition.copy(entry.pickupFrom).lerp(view3d.vector(range.pickup),fraction);
           }else entry.displayPosition.copy(pose.holding ? pose.position : range.pickup);
-        }else entry.displayPosition.lerpVectors(entry.previous,entry.target,progress);
+        }else entry.displayPosition.lerpVectors(entry.previous,entry.target,motion);
         if(entry.animator){
           const next = entry.displayPosition, p = entry.displayProgress, { animator } = entry;
           const dx = next.x - previousX, dz = next.z - previousZ;
@@ -190,7 +221,7 @@
             entry.movedThisFrame = advancing;
             animator.root.rotation.y = heading;
             const remaining = route ? remainingDistance(route.points,p) : next.distanceTo(entry.target);
-            animator.walk(advancing ? distance : 0,!!route || advancing && progress < 1,remaining);
+            animator.walk(advancing ? distance : 0,!!route || advancing && motion < 1,remaining);
           }
         }
         this.setWorldPosition(entry);
