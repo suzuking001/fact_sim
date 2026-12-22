@@ -57,39 +57,55 @@ try{
   });
   await check('double-click opens the selected node details',async()=>{
     await page.evaluate(()=>{
-      const create=App.createFlowView;
+      const create=App.createFlowView,open=window.open;
       window.detailFlowBuilds=0;
+      window.detailWindowOpens=0;
       App.createFlowView=function(...args){
         window.detailFlowBuilds++;
         return create.apply(this,args);
       };
-      window.restoreDetailFlowView=()=>{App.createFlowView=create;};
+      window.open=function(...args){
+        window.detailWindowOpens++;
+        return open.apply(this,args);
+      };
+      window.restoreDetailFlowView=()=>{App.createFlowView=create;window.open=open;};
     });
     const p=await coordinates(ids.equipment);
+    const details=loc('#nodeDetailsDialog');
     try{
       await page.mouse.click(p.x,p.y);clicks++;
-      assert.deepEqual(context.pages(),[page]);
+      assert.equal(await details.isVisible(),false);
       assert.equal(await page.evaluate(()=>window.detailFlowBuilds),0);
-      const opened=page.waitForEvent('popup');
       await page.mouse.dblclick(p.x,p.y);clicks+=2;
-      const popup=await opened;
-      await popup.locator('#selectionInspectorContent .flowNode[data-kind="process"]').waitFor();
-      assert.equal(await popup.locator('.flowNode[data-kind="process"] input[type="number"]').first().inputValue(),'3.2');
-      assert.equal(await popup.locator('#nodeDetailsTitleId').textContent(),'#'+ids.equipment);
+      await details.locator('.flowNode[data-kind="process"]').waitFor();
+      assert.equal(await details.locator('.flowNode[data-kind="process"] input[type="number"]').first().inputValue(),'3.2');
+      assert.equal(await details.locator('#nodeDetailsTitleId').textContent(),'#'+ids.equipment);
       assert.equal(await page.evaluate(()=>window.detailFlowBuilds),1);
-      await popup.screenshot({path:path.join(screenshots,'after-node-double-click.png')});
+      assert.equal(await page.evaluate(()=>window.detailWindowOpens),0);
+      assert.deepEqual(context.pages(),[page]);
+      await page.screenshot({path:path.join(screenshots,'after-node-double-click.png')});
 
       const source=await coordinates(ids.source);
-      const closed=popup.waitForEvent('close');
-      await popup.getByRole('button',{name:'閉じる',exact:true}).click();
-      await closed;
-      const reopened=page.waitForEvent('popup');
+      await page.keyboard.press('Delete');
+      assert.equal(await page.evaluate(()=>App.graph._nodes.length),3);
+      await details.locator('.flowEditor').focus();
+      await page.keyboard.press('Escape');
+      await details.waitFor({state:'hidden'});
       await page.mouse.dblclick(source.x,source.y);clicks+=2;
-      const second=await reopened;
-      await second.locator('#selectionInspectorContent .flowNode[data-kind="sourceSequence"]').waitFor();
-      assert.equal(await second.locator('#nodeDetailsTitleId').textContent(),'#'+ids.source);
+      await details.locator('.flowNode[data-kind="sourceSequence"]').waitFor();
+      assert.equal(await details.locator('#nodeDetailsTitleId').textContent(),'#'+ids.source);
       assert.equal(await page.evaluate(()=>window.detailFlowBuilds),2);
-      await second.close();
+      assert.equal(await page.evaluate(()=>window.detailWindowOpens),0);
+      const opened=page.waitForEvent('popup');
+      await details.getByRole('button',{name:'別ウィンドウ',exact:true}).click();clicks++;
+      const popup=await opened;
+      await popup.locator('.flowNode[data-kind="sourceSequence"]').waitFor();
+      await details.waitFor({state:'hidden'});
+      assert.equal(await popup.locator('#nodeDetailsTitleId').textContent(),'#'+ids.source);
+      assert.equal(await page.evaluate(()=>window.detailFlowBuilds),2);
+      assert.equal(await page.evaluate(()=>window.detailWindowOpens),1);
+      await popup.getByRole('button',{name:'閉じる',exact:true}).click();
+      assert.equal(await loc('#workspacePopoutPanels #selectionInspectorPanel').count(),1);
     }finally{
       await page.evaluate(()=>window.restoreDetailFlowView());
     }
@@ -208,26 +224,24 @@ try{
     await shot('mobile-canvas');
     result.mobileHud=await loc('#editorTopHud').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth}));
   });
-  await check('internal Flow commits and supports undo and redo from its window',async()=>{
+  await check('internal Flow commits and supports undo and redo in Details',async()=>{
     await page.setViewportSize({width:1440,height:900});
     await click('#visualizationTabGraph');
     const p=await coordinates(ids.equipment);
     await page.mouse.click(p.x,p.y);clicks++;
     await click('#selectedNodeSettings summary');
-    const opened=context.waitForEvent('page');
     await click('#selectedNodeFields button');
-    const popup=await opened;
-    popup.setDefaultTimeout(10000);
-    const timer=popup.locator('.flowNode[data-kind="process"] .flowTime input').first();
+    const details=loc('#nodeDetailsDialog');
+    const timer=details.locator('.flowNode[data-kind="process"] .flowTime input').first();
     await timer.fill('4.1');
     await timer.press('Enter');
     const read=()=>page.evaluate(id=>App.graph.getNodeById(id).properties.flow.nodes.find(step=>step.kind==='process').config.seconds,ids.equipment);
     assert.equal(await read(),4.1);
-    await popup.locator('.flowToolbar').getByRole('button',{name:'元に戻す',exact:true}).click();
+    await details.locator('.flowToolbar').getByRole('button',{name:'元に戻す',exact:true}).click();
     assert.equal(await read(),3.2);
-    await popup.keyboard.press('Control+y');
+    await page.keyboard.press('Control+y');
     assert.equal(await read(),4.1);
-    await popup.close();
+    await details.getByRole('button',{name:'閉じる',exact:true}).click();
   });
   await check('work moves continuously across equipment handoffs',async()=>{
     await runtime.loadExample('simple');

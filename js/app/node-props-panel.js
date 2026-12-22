@@ -246,12 +246,13 @@ var App = window.App || (window.App = {});
 
     _openInspector(row){
       if(!row?.node) return false;
+      const popout = this.root.ownerDocument !== document;
       if(App.selectionInspector && typeof App.selectionInspector.openNodeDetails === 'function'){
-        App.selectionInspector.openNodeDetails(row.node, true);
+        App.selectionInspector.openNodeDetails(row.node, true, { popout });
         return true;
       }
       if(App.selectionInspector && typeof App.selectionInspector.openNode === 'function'){
-        App.selectionInspector.openNode(row.node, true, true, { tab:'Flow' });
+        App.selectionInspector.openNode(row.node, true, true, { tab:'Flow', popout });
         return true;
       }
       return false;

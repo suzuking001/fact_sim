@@ -216,7 +216,7 @@
       if(inInspector && (e.ctrlKey || e.metaKey) && !e.altKey && (key==='z' || key==='y')){
         e.preventDefault();e.stopPropagation();applyHistory(key==='y' || e.shiftKey ? 'redo' : 'undo');
       }
-      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();selectedLink=null;cancelConnection();}
+      else if(e.key==='Escape' && (pending || connectionDrag || selectedLink)){e.preventDefault();e.stopPropagation();selectedLink=null;cancelConnection();}
       else if(selectedLink && ['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();const link=selectedLink;disconnect(l=>l===link);}
     });
     function context(event,item){

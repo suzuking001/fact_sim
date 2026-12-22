@@ -34,7 +34,7 @@
 
   <link rel="stylesheet" href="css/app.css?v=20261220sidebarEdge" />
   <link rel="stylesheet" href="css/workspace.css?v=20261221comparisonWiring" />
-  <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
+  <link rel="stylesheet" href="css/details.css?v=20261222inlineDetails" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
@@ -703,6 +703,17 @@
       <div id="selectionInspectorContent" class="selectionInspectorContent"></div>
     </div>
   </div>
+  <dialog id="nodeDetailsDialog" aria-labelledby="nodeDetailsDialogTitle">
+    <div class="workspacePopoutRoot">
+      <header class="workspacePopoutHeader" data-view="inspector">
+        <div class="workspacePopoutHeading">
+          <h2 class="workspacePopoutTitle" id="nodeDetailsDialogTitle">Details</h2>
+        </div>
+        <div class="workspacePopoutActions"></div>
+      </header>
+      <div class="workspacePopoutContent"></div>
+    </div>
+  </dialog>
   <div id="timelineRevealHandle" aria-label="Drag up to show bottom panel"></div>
   <nav id="mobileNav" aria-label="Mobile workspace navigation">
     <button class="mobileNavBtn is-active" data-mobile-panel="canvas" aria-pressed="true">Canvas</button>
@@ -1022,17 +1033,17 @@ SOFTWARE.
 <script src="js/app/benchmark.js?v=20260914flow2"></script>
   <script src="js/app/engine-test.js?v=20260929threeengines"></script>
   <script src="js/app/history.js?v=20261004world"></script>
-  <script src="js/app/selection.js?v=20261004world"></script>
+  <script src="js/app/selection.js?v=20261222inlineDetails"></script>
   <script src="js/app/fit.js?v=20261217viewaction"></script>
-  <script src="js/app/node-props-panel.js?v=20261221equipmentOverview"></script>
-  <script src="js/app/selection-inspector.js?v=20261222detailMount"></script>
+  <script src="js/app/node-props-panel.js?v=20261222inlineDetails"></script>
+  <script src="js/app/selection-inspector.js?v=20261222inlineDetails"></script>
   <script src="js/app/flow-status.js?v=20260926sensor"></script>
-  <script src="js/app/flow-view.js?v=20261221connectionsHistory"></script>
+  <script src="js/app/flow-view.js?v=20261222inlineDetails"></script>
   <script src="js/app/sensor-chart-ui.js?v=20261221sensorLabels"></script>
   <script src="js/app/entity-ui.js?v=20261221modelControls"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
   <script src="js/app/timeline-comparison.js?v=20261221comparison"></script>
-  <script src="js/app/timeline-init.js?v=20261222detailMount"></script>
+  <script src="js/app/timeline-init.js?v=20261222inlineDetails"></script>
   <script src="js/app/graph-init.js?v=20261221nodeDisplay"></script>
   <script src="js/app/examples.js?v=20260919folderstart"></script>
   <script src="js/app/file-io.js?v=20261221workspaceModes"></script>

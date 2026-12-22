@@ -40,14 +40,12 @@ try{
   assert.equal(await page.evaluate(()=>JSON.stringify(App.serializeGraphData())),graphBefore);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
 
-  const opened=page.waitForEvent('popup');
   await page.evaluate(()=>{const source=App.graph._nodes.find(node=>node.properties?.role==='source');App.selectionInspector.openNodeDetails(source,false);});
-  const details=await opened;
-  details.on('pageerror',error=>errors.push(String(error)));
+  const details=page.locator('#nodeDetailsDialog');
   await details.locator('#selectionInspectorPanel .flowNode[data-kind="sourceSequence"]').waitFor({state:'visible'});
   assert.match(await details.locator('#selectionInspectorPanel').innerText(),/Source Sequence/);
   assert.equal(await details.locator('#selectionInspectorPanel').getByLabel('Source interval seconds',{exact:true}).count(),1);
-  await details.close();
+  await details.getByRole('button',{name:'Close',exact:true}).click();
   graphBefore=await page.evaluate(()=>JSON.stringify(App.serializeGraphData()));
 
   await page.evaluate(()=>{const select=document.getElementById('nodeKindSelect');select.value='machine';select.dispatchEvent(new Event('change',{bubbles:true}));});

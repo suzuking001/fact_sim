@@ -284,7 +284,7 @@ function installClipboardHandlers(c){
   };
 
   window.addEventListener('keydown', (e)=>{
-    if(isTextInputTarget(e.target)) return;
+    if(isTextInputTarget(e.target) || e.target?.closest?.('#nodeDetailsDialog')) return;
     if(document.body.classList.contains('view3d-active')) return;
     if(e.key === 'Delete' || e.code === 'Delete'){
       const removed = deleteSelectedNodes();
