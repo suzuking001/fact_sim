@@ -182,6 +182,7 @@ function initTimeline(){
         };
       },
       onOpen(state){
+        App.selectionInspector?.refresh();
         try{
           const doc = state.popup.document;
           const header = doc.querySelector('.workspacePopoutHeader');
@@ -216,6 +217,7 @@ function initTimeline(){
           }
           state.nameHeaderSlot = null;
         }catch(_e){}
+        App.selectionInspector?.clearContent();
       }
     }
   };
@@ -314,6 +316,7 @@ function initTimeline(){
       try{ existing.popup.focus(); }catch(_e){}
       return true;
     }
+    if(existing) closePopout(view, { fromPopup:true, suppressClose:true });
     const popup = window.open('', `factsim-workspace-${view}`, 'popup=yes,width=1440,height=860');
     if(!popup){
       if(typeof App.showToast === 'function') App.showToast('Popup window was blocked');
@@ -379,7 +382,6 @@ function initTimeline(){
       resizeHandler: null
     };
     popoutStates[view] = state;
-    state.disconnectI18n = App.i18n?.observeDocument(doc);
 
     popup.addEventListener('beforeunload', ()=>{
       if(state.closing) return;
@@ -394,6 +396,7 @@ function initTimeline(){
     popup.addEventListener('resize', state.resizeHandler);
 
     if(typeof config.onOpen === 'function') config.onOpen(state);
+    state.disconnectI18n = App.i18n?.observeDocument(doc);
     ensureSyncTimer();
     syncPopouts();
     if(typeof App.showToast === 'function') App.showToast(`${config.title} opened in a separate window`);

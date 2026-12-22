@@ -56,17 +56,43 @@ try{
     await shot('node-settings');
   });
   await check('double-click opens the selected node details',async()=>{
+    await page.evaluate(()=>{
+      const create=App.createFlowView;
+      window.detailFlowBuilds=0;
+      App.createFlowView=function(...args){
+        window.detailFlowBuilds++;
+        return create.apply(this,args);
+      };
+      window.restoreDetailFlowView=()=>{App.createFlowView=create;};
+    });
     const p=await coordinates(ids.equipment);
-    await page.mouse.click(p.x,p.y);clicks++;
-    assert.deepEqual(context.pages(),[page]);
-    const opened=page.waitForEvent('popup');
-    await page.mouse.dblclick(p.x,p.y);clicks+=2;
-    const popup=await opened;
-    await popup.locator('#selectionInspectorContent .flowNode[data-kind="process"]').waitFor();
-    assert.equal(await popup.locator('.flowNode[data-kind="process"] input[type="number"]').first().inputValue(),'3.2');
-    assert.equal(await page.evaluate(()=>App.selectionInspector.target.nodeId),ids.equipment);
-    await popup.screenshot({path:path.join(screenshots,'after-node-double-click.png')});
-    await popup.close();
+    try{
+      await page.mouse.click(p.x,p.y);clicks++;
+      assert.deepEqual(context.pages(),[page]);
+      assert.equal(await page.evaluate(()=>window.detailFlowBuilds),0);
+      const opened=page.waitForEvent('popup');
+      await page.mouse.dblclick(p.x,p.y);clicks+=2;
+      const popup=await opened;
+      await popup.locator('#selectionInspectorContent .flowNode[data-kind="process"]').waitFor();
+      assert.equal(await popup.locator('.flowNode[data-kind="process"] input[type="number"]').first().inputValue(),'3.2');
+      assert.equal(await popup.locator('#nodeDetailsTitleId').textContent(),'#'+ids.equipment);
+      assert.equal(await page.evaluate(()=>window.detailFlowBuilds),1);
+      await popup.screenshot({path:path.join(screenshots,'after-node-double-click.png')});
+
+      const source=await coordinates(ids.source);
+      const closed=popup.waitForEvent('close');
+      await popup.getByRole('button',{name:'閉じる',exact:true}).click();
+      await closed;
+      const reopened=page.waitForEvent('popup');
+      await page.mouse.dblclick(source.x,source.y);clicks+=2;
+      const second=await reopened;
+      await second.locator('#selectionInspectorContent .flowNode[data-kind="sourceSequence"]').waitFor();
+      assert.equal(await second.locator('#nodeDetailsTitleId').textContent(),'#'+ids.source);
+      assert.equal(await page.evaluate(()=>window.detailFlowBuilds),2);
+      await second.close();
+    }finally{
+      await page.evaluate(()=>window.restoreDetailFlowView());
+    }
   });
   await check('add equipment and cancel placement',async()=>{
     await click('#nodeKindPickerTrigger');

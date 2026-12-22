@@ -1014,11 +1014,17 @@ var App = window.App || (window.App = {});
       }
     }
 
-    refresh(){
-      if(!this.root) return;
-      this.content = this.content || (this.root.querySelector('#selectionInspectorContent') || this.root);
+    clearContent(){
+      if(!this.content) return;
       this.content.querySelectorAll('.flowView').forEach(view=>view.flowView?.dispose());
-      this.content.innerHTML = '';
+      this.content.replaceChildren();
+    }
+
+    refresh(){
+      // A canvas selection updates the target even while the details window is closed.
+      const view = this.root?.ownerDocument.defaultView;
+      if(!view || view.closed || this.root.closest('[hidden]')) return;
+      this.clearContent();
       const node = this.currentNode();
       if(node){
         this.updateNodeHeader(node);
