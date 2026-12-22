@@ -61,7 +61,7 @@
   function interpolate(a,b,t){
     return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   }
-  function displayPoint(canvas,row,point,previous,now){
+  function displayPoint(canvas,row,point,port,previous,now){
     const linkId=row.stationary || row.waitingOutputSlot!==undefined ? null : row.linkId;
     const changed=previous && (previous.linkId!==linkId || previous.nodeId!==row.nodeId ||
       previous.waitingOutputSlot!==row.waitingOutputSlot || row.progress<previous.progress);
@@ -70,17 +70,20 @@
       const nextLink=canvas.graph.links[linkId];
       // Use the actual outgoing port as the join to the next connection.
       const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
-      handoff={from:previous.point,entrance,at:now};
+      const startsAtEntrance=entrance && Math.hypot(entrance[0]-previous.point[0],entrance[1]-previous.point[1])<0.01;
+      handoff={from:previous.point,entrance,startsAtEntrance,port:previous.port || handoff?.port,at:now};
     }
     if(handoff){
       const t=Math.min(1,(now-handoff.at)/handoffMs);
       if(t>=1)handoff=null;
       else if(!handoff.entrance)point=interpolate(handoff.from,point,t);
+      else if(handoff.startsAtEntrance)point=linkPosition(canvas,linkId,row.progress*t) || point;
       else if(t<2/3)point=interpolate(handoff.from,handoff.entrance,t*1.5);
       else point=linkPosition(canvas,linkId,row.progress*(t*3-2)) || point;
     }
     const display=previous || {};
     display.point=point;
+    display.port=port;
     display.handoff=handoff;
     display.nodeId=row.nodeId;
     display.linkId=linkId;
@@ -88,7 +91,27 @@
     display.waitingOutputSlot=row.waitingOutputSlot;
     return display;
   }
-  function draw(canvas,ctx){
+  function nearPort(point,port,radius){
+    return port && Math.hypot(point[0]-port[0],point[1]-port[1])<=radius;
+  }
+  function drawMarker(ctx,row,point,portNode,{radius,scale,registry,store}){
+    const [x,y]=point,type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a';
+    shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
+    if(scale < .72)return;
+    const children=store.childrenOf(row.entity);
+    for(let i=0;i<Math.min(children.length,4);i++){
+      const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*9,cy=y+(Math.floor(i/2)-.5)*9;
+      shape(ctx,cx,cy,3,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
+    }
+    if(children.length>4){ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('+'+(children.length-4),x,y+5);}
+    if(!row.waiting && (row.progress < .12 || row.progress > .88))return;
+    ctx.font='600 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const label=String(row.entity.id || type?.name || 'Entity'),width=Math.min(180,ctx.measureText(label).width)+18,top=y+radius+5;
+    // A left-side output sits next to the equipment's state text.
+    const labelCenter=portNode && x<portNode.pos[0]+portNode.size[0]/2 ? Math.min(x,portNode.pos[0]+6-width/2) : x;
+    ctx.beginPath();ctx.roundRect(labelCenter-width/2,top,width,19,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,labelCenter,top+9.5,180);
+  }
+  function draw(canvas,ctx,foreground){
     const time=Number(root.simNow?.()) || 0,now=performance.now();
     const rows=sample(canvas.graph,time),registry=root.App.entityModelForGraph(canvas.graph),store=root.App.runtimeInstancesForGraph(canvas.graph);animator.animations=rows;
     const last=canvasMotion.get(canvas);
@@ -98,38 +121,29 @@
     let moving=false;
     const scale=canvas.ds?.scale || 1;
     const radius=Math.min(root.NODES_CONFIG?.animations?.radius || 22.5,14);
+    const style={radius,scale,registry,store};
+    if(foreground){
+      foreground.items.length=0;
+      foreground.style=style;
+    }
     ctx.save();for(const row of rows){
-      const point=position(canvas,row);if(!point)continue;
-      let [x,y]=point, side=0;
-      if(row.stationary || row.waitingOutputSlot!==undefined){
-        const node=canvas.graph.getNodeById(row.nodeId);
-        if(node?.outputs?.length){
-          side=x < node.pos[0] + node.size[0]/2 ? -1 : 1;
-          x+=side*(radius + 7);
-        }
-        else if(node) y+=node.size[1] + radius + 5;
-      }
+      let point=position(canvas,row);if(!point)continue;
+      const node=row.stationary || row.waitingOutputSlot!==undefined ? canvas.graph.getNodeById(row.nodeId) : null;
+      const port=node?.outputs?.length ? point : null;
+      if(node && !port)point=[point[0],point[1]+node.size[1]+radius+5];
+      let departingPort=null;
       if(works){
-        const anchor=row.stationary || row.waitingOutputSlot!==undefined ? [x,y] : point;
-        const display=displayPoint(canvas,row,anchor,previous?.get(row.entityId),now);
+        const display=displayPoint(canvas,row,point,port,previous?.get(row.entityId),now);
         works.set(row.entityId,display);
         moving ||= !!display.handoff;
-        [x,y]=display.point;
+        point=display.point;
+        departingPort=display.handoff?.port;
       }
-      const type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a';
-      shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
-      if(scale < .72)continue;
-      const children=store.childrenOf(row.entity);
-      for(let i=0;i<Math.min(children.length,4);i++){
-        const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*9,cy=y+(Math.floor(i/2)-.5)*9;
-        shape(ctx,cx,cy,3,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
-      }
-      if(children.length>4){ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('+'+(children.length-4),x,y+5);}
-      if(!row.waiting && (row.progress < .12 || row.progress > .88))continue;
-      ctx.font='600 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      const label=String(row.entity.id || type?.name || 'Entity'),width=Math.min(180,ctx.measureText(label).width)+18,top=y+radius+5;
-      const labelCenter=x+side*Math.max(0,width/2-radius);
-      ctx.beginPath();ctx.roundRect(labelCenter-width/2,top,width,19,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,labelCenter,top+9.5,180);
+      const atPort=nearPort(point,port,radius);
+      const portNode=atPort ? node : null;
+      if(foreground && (atPort || nearPort(point,departingPort,radius))){
+        foreground.items.push({row,point,portNode});
+      }else drawMarker(ctx,row,point,portNode,style);
     }ctx.restore();
     if(works)canvasMotion.set(canvas,{graph:canvas.graph,works,time,now});
     else canvasMotion.delete(canvas);
@@ -139,19 +153,27 @@
   root.installWorkLinkAnimationLayer=canvas=>{
     if(canvas.__flowAnimationInstalled)return;
     canvas.__flowAnimationInstalled=true;
-    const drawConnections=canvas.drawConnections,drawBackCanvas=canvas.drawBackCanvas;
+    const drawConnections=canvas.drawConnections,drawBackCanvas=canvas.drawBackCanvas,drawForeground=canvas.onDrawForeground;
+    const foreground={items:[],style:null};
     let moving=false;
     canvas.drawBackCanvas=function(){
       moving=false;
+      foreground.items.length=0;
       drawBackCanvas.call(this);
       // Continue within LiteGraph's existing render loop when the model clock stays on the same tick.
       if(moving)this.dirty_bgcanvas=true;
     };
-    // Draw over the wires on the background layer. Node bodies and ports
-    // are drawn later, including where a wire passes under another node.
+    // Work follows wires behind equipment and is visible in front at a waiting port.
     canvas.drawConnections=function(ctx){
       drawConnections.call(this,ctx);
-      moving=draw(this,ctx);
+      moving=draw(this,ctx,foreground);
+    };
+    canvas.onDrawForeground=function(ctx,area){
+      drawForeground?.call(this,ctx,area);
+      if(!foreground.items.length)return;
+      ctx.save();
+      for(const {row,point,portNode} of foreground.items)drawMarker(ctx,row,point,portNode,foreground.style);
+      ctx.restore();
     };
   };
 })(window);

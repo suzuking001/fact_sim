@@ -249,6 +249,41 @@ try{
     assert.equal(motion.completed,1);
     result.handoff=motion;
   });
+  await check('waiting work sits on the output port and the port still connects',async()=>{
+    for(const flip of [false,true]){
+      await runtime.loadExample('simple');
+      const nodeId=await page.evaluate(flip=>{
+        const [node,downstream]=App.graph._nodes.filter(n=>n.properties.role==='equipment');
+        node.properties.flipIO=flip;
+        if(flip)refreshFlipIO(node);
+        downstream.canAcceptEntityInput=()=>false;
+        return node.id;
+      },flip);
+      await runtime.startSimulation();
+      await wait(id=>WorkLinkAnimator.sample(App.graph).some(row=>row.nodeId===id && row.waitingOutputSlot===0),nodeId);
+      await runtime.stopSimulation();
+      const markerOnPort=await page.evaluate(id=>{
+        const canvas=App.canvas,ctx=canvas.ctx;
+        const port=canvas.graph.getNodeById(id).getConnectionPos(false,0);
+        const arc=ctx.arc;
+        let found=false;
+        ctx.arc=function(x,y,radius,...args){
+          if(radius===14 && x===port[0] && y===port[1])found=true;
+          arc.call(this,x,y,radius,...args);
+        };
+        try{canvas.draw(true,true);}
+        finally{ctx.arc=arc;}
+        return found;
+      },nodeId);
+      assert.ok(markerOnPort);
+      const p=await coordinates(nodeId,'output');
+      await page.mouse.click(p.x,p.y);clicks++;
+      await loc('#graphConnectionHint').waitFor();
+      await page.keyboard.press('Escape');
+      await loc('#graphConnectionHint').waitFor({state:'hidden'});
+      await shot(flip ? 'port-wait-flipped' : 'port-wait');
+    }
+  });
   assert.deepEqual(errors,[]);
 }catch(error){
   result.failure=error.stack;
