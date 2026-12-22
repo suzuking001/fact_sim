@@ -573,19 +573,22 @@ var App = window.App || (window.App = {});
       const opts = App.listenerOptions(true, controller);
       const downEventName = (typeof window !== 'undefined' && typeof window.PointerEvent === 'function') ? 'pointerdown' : 'mousedown';
 
+      // Use the browser's double-click gesture for the FACT SIM detail window.
+      canvas.onShowNodePanel = () => {};
       el.addEventListener('dblclick', (e)=>{
-        if(typeof e.button === 'number' && e.button !== 0) return;
+        if(e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+          App.placement?.active || canvas.connecting_node || canvas.read_only || canvas.live_mode) return;
         const point = canvasPos(canvas, e);
         if(!point) return;
-        const node = findNodeOverlayAction(canvas, point);
+        const overlayNode = findNodeOverlayAction(canvas, point);
+        const node = overlayNode || canvas.graph?.getNodeOnPos(point[0], point[1]);
         if(node){
+          if(!overlayNode && (canvas.isOverNodeBox(node,point[0],point[1]) ||
+            (!node.flags?.collapsed && (canvas.isOverNodeInput(node,point[0],point[1]) >= 0 ||
+              canvas.isOverNodeOutput(node,point[0],point[1]) >= 0)))) return;
           e.preventDefault();
           e.stopPropagation();
-          try{
-            if(typeof canvas.selectNode === 'function') canvas.selectNode(node);
-          }catch(_e){}
-          canvas.selected_group = null;
-          this.openNodeDetails(node, false);
+          this.openNodeDetails(node, true);
           return;
         }
         const groupAction = canvas.__factGroupInspectorAction;
@@ -642,7 +645,7 @@ var App = window.App || (window.App = {});
 
     renderEmpty(){
       delete this.root.dataset.entityTab;
-      this.content.innerHTML = '<div class="selectionInspectorEmpty"><h3>Details</h3><p>Select a node or group to edit it in one consistent place.</p><p>Right click, use Open Details, or double click the hover card action to jump here directly.</p></div>';
+      this.content.innerHTML = '<div class="selectionInspectorEmpty"><h3>Details</h3><p>Select a node or group to edit it in one consistent place.</p><p>Double-click a node or choose Edit Properties from its context menu.</p></div>';
     }
 
     renderNodeProp(container, node, key, value){

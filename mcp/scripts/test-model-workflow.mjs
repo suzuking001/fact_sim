@@ -55,6 +55,19 @@ try{
     await wait(()=>App.graph._nodes.find(n=>n.properties.role==='equipment').properties.flow.nodes.find(n=>n.kind==='process').config.seconds===3.2);
     await shot('node-settings');
   });
+  await check('double-click opens the selected node details',async()=>{
+    const p=await coordinates(ids.equipment);
+    await page.mouse.click(p.x,p.y);clicks++;
+    assert.deepEqual(context.pages(),[page]);
+    const opened=page.waitForEvent('popup');
+    await page.mouse.dblclick(p.x,p.y);clicks+=2;
+    const popup=await opened;
+    await popup.locator('#selectionInspectorContent .flowNode[data-kind="process"]').waitFor();
+    assert.equal(await popup.locator('.flowNode[data-kind="process"] input[type="number"]').first().inputValue(),'3.2');
+    assert.equal(await page.evaluate(()=>App.selectionInspector.target.nodeId),ids.equipment);
+    await popup.screenshot({path:path.join(screenshots,'after-node-double-click.png')});
+    await popup.close();
+  });
   await check('add equipment and cancel placement',async()=>{
     await click('#nodeKindPickerTrigger');
     await click('#nodeKindOption-buffer');
