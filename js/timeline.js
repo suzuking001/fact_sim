@@ -90,17 +90,27 @@
       if(typeof this.onFollowChange === 'function') this.onFollowChange(v);
     }
 
-    resize(){
-      const rect = this.canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    resize(redraw = true){
+      const {width,height} = this.canvas.getBoundingClientRect();
+      if(!width || !height) return;
+      const dpr = this.canvas.ownerDocument.defaultView?.devicePixelRatio || 1;
+      const pixelWidth = Math.max(1, Math.floor(width * dpr));
+      const pixelHeight = Math.max(1, Math.floor(height * dpr));
+      if(width === this.width && height === this.height && dpr === this._dpr &&
+        pixelWidth === this.canvas.width && pixelHeight === this.canvas.height){
+        if(redraw) this.draw();
+        return;
+      }
+      this.canvas.width = pixelWidth;
+      this.canvas.height = pixelHeight;
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.width = rect.width;
-      this.height = rect.height;
+      this.width = width;
+      this.height = height;
+      this._dpr = dpr;
       // Keep a usable time axis on narrow screens. Hit testing reads the same gutter.
-      this.leftGutter = Math.min(250, Math.max(172, Math.round(rect.width * 0.45)));
+      this.leftGutter = Math.min(250, Math.max(172, Math.round(width * 0.45)));
       this.utilColWidth = this.leftGutter < 220 ? 62 : 74;
+      this._lastActualDrawMs = 0;
       this.draw();
     }
 
@@ -977,6 +987,8 @@
     bindInteractionWindow(targetWindow){
       const nextWindow = targetWindow || window;
       const prevWindow = this._interactionWindow;
+      if(prevWindow === nextWindow) return;
+      this._resizeObserver?.disconnect();
       if(prevWindow && this._windowMouseMoveHandler && this._windowMouseUpHandler){
         try{ prevWindow.removeEventListener('mousemove', this._windowMouseMoveHandler); }catch(_e){}
         try{ prevWindow.removeEventListener('mouseup', this._windowMouseUpHandler); }catch(_e){}
@@ -985,6 +997,16 @@
       if(this._windowMouseMoveHandler && this._windowMouseUpHandler){
         try{ nextWindow.addEventListener('mousemove', this._windowMouseMoveHandler); }catch(_e){}
         try{ nextWindow.addEventListener('mouseup', this._windowMouseUpHandler); }catch(_e){}
+      }
+      if(nextWindow.ResizeObserver){
+        this._resizeObserver = new nextWindow.ResizeObserver(()=>{
+          // The stylesheet arrives after the canvas is moved into the new window.
+          if(this.canvas.ownerDocument.defaultView === nextWindow &&
+            nextWindow.getComputedStyle(this.canvas).display === 'block'){
+            this.resize(false);
+          }
+        });
+        this._resizeObserver.observe(this.canvas);
       }
     }
 

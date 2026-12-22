@@ -1020,10 +1020,10 @@ var App = window.App || (window.App = {});
       this.content.replaceChildren();
     }
 
-    refresh(){
-      // A canvas selection updates the target even while the details window is closed.
+    refresh(prepare = false){
+      // A canvas selection just updates the target while Details is closed.
       const view = this.root?.ownerDocument.defaultView;
-      if(!view || view.closed || this.root.closest('[hidden]')) return;
+      if(!view || view.closed || (!prepare && this.root.closest('[hidden]'))) return;
       this.clearContent();
       const node = this.currentNode();
       if(node){

@@ -127,17 +127,11 @@ function initTimeline(){
         return { buttons: actions, followButton: followAction };
       },
       onOpen(state){
-        if(App.timelineChart){
-          if(typeof App.timelineChart.bindInteractionWindow === 'function') App.timelineChart.bindInteractionWindow(state.popup);
-          if(typeof App.timelineChart.resize === 'function') App.timelineChart.resize();
-        }
+        App.timelineChart?.bindInteractionWindow(state.popup);
       },
       onClose(){
         chartPanel.querySelector('#timelineComparison[open]')?.close();
-        if(App.timelineChart){
-          if(typeof App.timelineChart.bindInteractionWindow === 'function') App.timelineChart.bindInteractionWindow(window);
-          if(typeof App.timelineChart.resize === 'function') App.timelineChart.resize();
-        }
+        App.timelineChart?.bindInteractionWindow(window);
       }
     },
     props: {
@@ -182,7 +176,6 @@ function initTimeline(){
         };
       },
       onOpen(state){
-        App.selectionInspector?.refresh();
         try{
           const doc = state.popup.document;
           const header = doc.querySelector('.workspacePopoutHeader');
@@ -280,11 +273,18 @@ function initTimeline(){
     }
   }
 
+  const popupLabels = new WeakMap();
+  function syncPopupLabel(element, text){
+    if(!element || popupLabels.get(element) === text) return;
+    popupLabels.set(element, text);
+    element.textContent = text;
+  }
+
   function syncTimelinePopoutButton(){
     if(!chartPopoutBtn) return;
     const state = popoutStates.chart;
     const opened = !!(state && state.popup && !state.popup.closed);
-    chartPopoutBtn.textContent = opened ? 'Return to Dock' : 'Pop Out';
+    syncPopupLabel(chartPopoutBtn, opened ? 'Return to Dock' : 'Pop Out');
     chartPopoutBtn.classList.toggle('is-active', opened);
   }
 
@@ -298,9 +298,9 @@ function initTimeline(){
         return;
       }
       try{
-        if(state.metaEl) state.metaEl.textContent = popupConfigs[view].metaText();
+        if(state.metaEl && !state.metaEl.hidden) syncPopupLabel(state.metaEl, popupConfigs[view].metaText());
         if(state.followButton && App.timelineChart){
-          state.followButton.textContent = App.timelineChart.follow ? 'Follow: ON' : 'Follow: OFF';
+          syncPopupLabel(state.followButton, App.timelineChart.follow ? 'Follow: ON' : 'Follow: OFF');
         }
       }catch(_e){}
     });
@@ -317,8 +317,10 @@ function initTimeline(){
       return true;
     }
     if(existing) closePopout(view, { fromPopup:true, suppressClose:true });
+    if(view === 'inspector') App.selectionInspector?.refresh(true);
     const popup = window.open('', `factsim-workspace-${view}`, 'popup=yes,width=1440,height=860');
     if(!popup){
+      if(view === 'inspector') App.selectionInspector?.clearContent();
       if(typeof App.showToast === 'function') App.showToast('Popup window was blocked');
       return false;
     }
@@ -382,6 +384,7 @@ function initTimeline(){
       resizeHandler: null
     };
     popoutStates[view] = state;
+    state.disconnectI18n = App.i18n?.observeDocument(doc);
 
     popup.addEventListener('beforeunload', ()=>{
       if(state.closing) return;
@@ -389,14 +392,11 @@ function initTimeline(){
       closePopout(view, { fromPopup: true, suppressClose: true });
     });
     state.resizeHandler = ()=>{
-      if(view === 'chart' && App.timelineChart && typeof App.timelineChart.resize === 'function'){
-        App.timelineChart.resize();
-      }
+      if(view === 'chart') App.timelineChart?.resize(false);
     };
     popup.addEventListener('resize', state.resizeHandler);
 
     if(typeof config.onOpen === 'function') config.onOpen(state);
-    state.disconnectI18n = App.i18n?.observeDocument(doc);
     ensureSyncTimer();
     syncPopouts();
     if(typeof App.showToast === 'function') App.showToast(`${config.title} opened in a separate window`);

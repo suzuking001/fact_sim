@@ -109,11 +109,25 @@ try{
     assert.equal(await dialog.isVisible(),false);
     assert.deepEqual(await page.evaluate(()=>App.visualization.getSelection().map(String)),[detailed]);
   });
-  await check('comparison is available in the popped out chart',async()=>{
+  await check('the chart fits the separate window and the dock after returning',async()=>{
+    const matchesCanvasSize=()=>{
+      const canvas=document.getElementById('timelineCanvas');
+      const chart=(window.opener || window).App.timelineChart;
+      const {width,height}=canvas.getBoundingClientRect();
+      return width>0 && height>0 && chart.width===width && chart.height===height &&
+        canvas.width===Math.floor(width*devicePixelRatio) && canvas.height===Math.floor(height*devicePixelRatio);
+    };
     const opened=context.waitForEvent('page');
     await page.locator('#timelineChartPopoutBtn').click();
     const popup=await opened;
     popup.on('pageerror',recordError);
+    await popup.waitForFunction(matchesCanvasSize);
+    const initialBox=await popup.locator('#timelineCanvas').boundingBox();
+    assert.ok(initialBox.height>400);
+    await popup.setViewportSize({width:980,height:600});
+    await popup.waitForFunction(matchesCanvasSize);
+    const resizedBox=await popup.locator('#timelineCanvas').boundingBox();
+    assert.ok(resizedBox.width<initialBox.width && resizedBox.height<initialBox.height);
     await popup.getByRole('button',{name:'設備を比較',exact:true}).click();
     const popoutDialog=popup.locator('#timelineComparison');
     assert.equal(await popoutDialog.locator('tbody [data-equipment-id]').count(),sampled.rows);
@@ -122,6 +136,7 @@ try{
     await popup.keyboard.press('Escape');
     assert.equal(await popoutDialog.isVisible(),false);
     await popup.getByRole('button',{name:'Return to Dock'}).click();
+    await page.waitForFunction(matchesCanvasSize);
   });
   await check('mobile results take the user to the selected equipment',async()=>{
     await page.setViewportSize({width:390,height:844});
