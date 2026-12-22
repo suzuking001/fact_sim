@@ -515,15 +515,12 @@ var App = window.App || (window.App = {});
           if(App.canvas && typeof App.canvas.selectNode === 'function') App.canvas.selectNode(node);
         }catch(_e){}
       }
-      if(activate){
-        if(opts.popout) App.openWorkspacePopout?.('inspector');
-        else App.openWorkspaceDetails?.();
-      }
+      if(activate) App.openWorkspacePopout?.('inspector');
       return true;
     }
 
-    openNodeDetails(node, highlight, { popout = false } = {}){
-      return this.openNode(node, true, highlight, { tab:'Flow', popout });
+    openNodeDetails(node, highlight){
+      return this.openNode(node, true, highlight, { tab:'Flow' });
     }
 
     setGroup(group){
@@ -536,7 +533,7 @@ var App = window.App || (window.App = {});
     openGroup(group, activate){
       if(!this.setGroup(group)) return false;
       if(App.canvas) App.canvas.selected_group = group;
-      if(activate) App.openWorkspaceDetails?.();
+      if(activate) App.openWorkspacePopout?.('inspector');
       return true;
     }
 
@@ -1024,9 +1021,9 @@ var App = window.App || (window.App = {});
     }
 
     refresh(){
-      // A canvas selection updates the target even while the details editor is closed.
+      // A canvas selection updates the target even while the details window is closed.
       const view = this.root?.ownerDocument.defaultView;
-      if(!view || view.closed || this.root.closest('[hidden], dialog:not([open])')) return;
+      if(!view || view.closed || this.root.closest('[hidden]')) return;
       this.clearContent();
       const node = this.currentNode();
       if(node){

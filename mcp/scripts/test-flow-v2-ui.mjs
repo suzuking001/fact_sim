@@ -14,10 +14,12 @@ try{
  await page.getByRole('button',{name:/Open the live sample/}).click();
  await page.waitForFunction(()=>App.graph?._nodes.length>100);
  await page.evaluate(async()=>{stopSimulation();App.applyGraphData(await (await fetch('sample/simple.json')).json());});
+ const opened=page.waitForEvent('popup');
  await page.evaluate(()=>App.selectionInspector.openNodeDetails(App.graph.getNodeById(2),false));
- const details=page.locator('#nodeDetailsDialog');
- await details.locator('.flowToolbar').waitFor({state:'visible'});
- console.log(await details.evaluate(dialog=>({nodes:App.graph._nodes.length,toolbar:dialog.querySelector('.flowToolbar')?.textContent,inputs:Array.from(dialog.querySelectorAll('.flowTime input')).map(e=>({value:e.value,width:e.getBoundingClientRect().width})),details:App.selectionInspector.root.className})));
- await details.screenshot({path:'../tmp/flow-v2-ui-first.png'});
+ const popup=await opened;
+ popup.on('pageerror',error=>errors.push(String(error)));
+ await popup.locator('.flowToolbar').waitFor({state:'visible'});
+ console.log(await popup.evaluate(()=>({nodes:opener.App.graph._nodes.length,toolbar:document.querySelector('.flowToolbar')?.textContent,inputs:Array.from(document.querySelectorAll('.flowTime input')).map(e=>({value:e.value,width:e.getBoundingClientRect().width})),details:opener.App.selectionInspector.root.className})));
+ await popup.screenshot({path:'../tmp/flow-v2-ui-first.png'});
  await fs.writeFile('../tmp/flow-v2-ui-errors.json',JSON.stringify(errors,null,2));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

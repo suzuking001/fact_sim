@@ -182,11 +182,41 @@ function initTimeline(){
         };
       },
       onOpen(state){
-        if(!state.transferred) App.selectionInspector?.refresh();
-        mountInspectorHeader(state);
+        App.selectionInspector?.refresh();
+        try{
+          const doc = state.popup.document;
+          const header = doc.querySelector('.workspacePopoutHeader');
+          const nameHeader = state.panel && state.panel.querySelector('#nodeDetailsHeader');
+          if(!header || !nameHeader || header.querySelector('.workspacePopoutNameSlot')) return;
+          header.dataset.view = 'inspector';
+          const slot = doc.createElement('div');
+          slot.className = 'workspacePopoutNameSlot';
+          slot.appendChild(nameHeader);
+          header.insertBefore(slot, header.querySelector('.workspacePopoutActions') || null);
+          if(state.metaEl) state.metaEl.hidden = true;
+          const mirror = ()=>{ slot.hidden = nameHeader.hidden; };
+          let observer = null;
+          if(typeof MutationObserver !== 'undefined'){
+            observer = new MutationObserver(mirror);
+            observer.observe(nameHeader, { attributes:true, attributeFilter:['hidden'] });
+          }
+          mirror();
+          state.nameHeaderSlot = slot;
+          state.nameHeaderObserver = observer;
+        }catch(_e){}
       },
       onClose(state){
-        restoreInspectorHeader(state);
+        try{
+          if(state.metaEl) state.metaEl.hidden = false;
+          if(state.nameHeaderObserver){ state.nameHeaderObserver.disconnect(); state.nameHeaderObserver = null; }
+          const slot = state.nameHeaderSlot;
+          const nameHeader = slot && slot.querySelector('#nodeDetailsHeader');
+          if(nameHeader && state.panel){
+            const contentEl = state.panel.querySelector('#selectionInspectorContent') || null;
+            state.panel.insertBefore(nameHeader, contentEl);
+          }
+          state.nameHeaderSlot = null;
+        }catch(_e){}
         App.selectionInspector?.clearContent();
       }
     }
@@ -199,74 +229,6 @@ function initTimeline(){
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     return btn;
-  }
-
-  function mountInspectorHeader(state){
-    const nameHeader = state.panel.querySelector('#nodeDetailsHeader');
-    if(!nameHeader || state.nameHeaderSlot) return;
-    const {header, metaEl} = state;
-    header.dataset.view = 'inspector';
-    const slot = header.ownerDocument.createElement('div');
-    slot.className = 'workspacePopoutNameSlot';
-    slot.appendChild(nameHeader);
-    header.insertBefore(slot, header.querySelector('.workspacePopoutActions'));
-    if(metaEl) metaEl.hidden = true;
-    state.nameHeaderSlot = slot;
-  }
-
-  function restoreInspectorHeader(state){
-    const slot = state.nameHeaderSlot;
-    if(!slot) return;
-    state.panel.insertBefore(slot.firstElementChild, state.panel.querySelector('#selectionInspectorContent'));
-    slot.remove();
-    state.nameHeaderSlot = null;
-  }
-
-  const detailsDialog = document.getElementById('nodeDetailsDialog');
-  const detailsPanel = popupConfigs.inspector.panel;
-  const inlineDetails = detailsDialog && detailsPanel ? {
-    panel:detailsPanel,
-    originalParent:detailsPanel.parentNode,
-    header:detailsDialog.querySelector('.workspacePopoutHeader'),
-    content:detailsDialog.querySelector('.workspacePopoutContent')
-  } : null;
-
-  function closeInlineDetails(){
-    if(detailsDialog.open) detailsDialog.close();
-    if(detailsPanel.parentNode !== inlineDetails.content) return;
-    restoreInspectorHeader(inlineDetails);
-    inlineDetails.originalParent.appendChild(detailsPanel);
-    App.selectionInspector?.clearContent();
-  }
-
-  function openInlineDetails(){
-    const existing = popoutStates.inspector;
-    if(!inlineDetails || (existing?.popup && !existing.popup.closed)) return openPopout('inspector');
-    if(existing) closePopout('inspector', { fromPopup:true, suppressClose:true });
-    if(detailsDialog.open) return true;
-    inlineDetails.content.appendChild(detailsPanel);
-    detailsDialog.show();
-    App.selectionInspector?.refresh();
-    mountInspectorHeader(inlineDetails);
-    return true;
-  }
-
-  if(inlineDetails){
-    const actions = inlineDetails.header.querySelector('.workspacePopoutActions');
-    const {buttons} = popupConfigs.inspector.createActions(document, closeInlineDetails);
-    const close = buttons.pop();
-    close.autofocus = true;
-    actions.append(...buttons, makePopupActionButton(document, 'Pop Out', ()=>openPopout('inspector')), close);
-    detailsDialog.addEventListener('close', ()=>{
-      if(!detailsDialog.open && detailsPanel.parentNode === inlineDetails.content) closeInlineDetails();
-    });
-    detailsDialog.addEventListener('keydown', event=>{
-      event.stopPropagation();
-      if(event.key === 'Escape' && !event.defaultPrevented){
-        event.preventDefault();
-        closeInlineDetails();
-      }
-    });
   }
 
   function copyStylesToPopup(doc){
@@ -403,20 +365,15 @@ function initTimeline(){
     buttons.forEach((btn)=> actions.appendChild(btn));
 
     const panel = config.panel;
-    const transferred = view === 'inspector' && inlineDetails && panel.parentNode === inlineDetails.content;
-    const originalParent = transferred ? inlineDetails.originalParent : panel.parentNode;
-    if(transferred) restoreInspectorHeader(inlineDetails);
+    const originalParent = panel.parentNode;
     const placeholder = view === 'chart' ? buildTimelinePlaceholder(close) : null;
     if(placeholder) originalParent.insertBefore(placeholder, panel);
     content.appendChild(panel);
-    if(transferred) detailsDialog.close();
 
     const state = {
       view,
       popup,
       panel,
-      header,
-      transferred,
       placeholder,
       originalParent,
       metaEl: meta,
@@ -472,7 +429,6 @@ function initTimeline(){
   }
 
   App.openWorkspacePopout = openPopout;
-  App.openWorkspaceDetails = openInlineDetails;
   App.closeWorkspacePopout = closePopout;
   App.syncWorkspacePopouts = syncPopouts;
 
