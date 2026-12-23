@@ -576,6 +576,30 @@ try {
     await failurePage.waitForFunction(() => App.view3d.viewer?.active);
     await failurePage.close();
   });
+  await check('fixed-step results match with the model and 3D views', async () => {
+    const results = [];
+    await runtime.setSimulationMode('dt');
+    for(const view of ['Graph','3D']){
+      await runtime.loadExample('simple');
+      await page.locator(`#visualizationTab${view}`).click();
+      if(view === '3D') await page.waitForFunction(() => App.view3d.viewer?.active);
+      await runtime.setRandomSeed(1);
+      await page.evaluate(show3d => {
+        startSimulation();
+        try{
+          for(let step=1;step<=200;step++){
+            App.engine.update(100);
+            if(show3d && step%10===0) App.view3d.syncActivity(true);
+          }
+        }finally{ stopSimulation(); }
+      },view === '3D');
+      results.push(await runtime.getKpiSummary());
+    }
+    assert.equal(results[0].simTimeMs,20000);
+    assert.ok(results[0].totalCompleted>0);
+    assert.deepEqual(results[1],results[0]);
+    return {simTimeMs:results[0].simTimeMs,totalCompleted:results[0].totalCompleted};
+  });
   report.status = 'PASS';
 }catch(error){ report.status = 'FAIL'; report.error = error.stack; process.exitCode = 1; }
 finally {

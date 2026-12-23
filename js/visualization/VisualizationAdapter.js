@@ -25,9 +25,10 @@
       App.selectionInspector?.setNode?.(node);
       return true;
     }
+    getSimulationTimeMs(){ return Number(root.simNow?.()) || 0; }
     getLogicalState(){
       const graph = App.graph;
-      const timeMs = Number(root.simNow?.()) || 0;
+      const timeMs = this.getSimulationTimeMs();
       const workTypes = App.entityModelForGraph(graph);
       const instances = App.runtimeInstancesForGraph(graph);
       const recoveries = [], activeProcesses = new Map(), returning = new Set();

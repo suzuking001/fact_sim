@@ -152,7 +152,7 @@
       const objectId = this.editor?.selectedObjectId;
       if(!force && this.viewer.active && this.graph === graph && this.graphVersion === version &&
         this.selection === selection && this.objectId === objectId &&
-        this.viewer.state?.time === (Number(root.simNow?.()) || 0) / 1000) return;
+        this.viewer.state?.time === App.visualization.getSimulationTimeMs() / 1000) return;
       this.graph = graph;
       this.graphVersion = version;
       this.selection = selection;
