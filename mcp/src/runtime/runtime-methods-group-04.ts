@@ -77,6 +77,66 @@ import type {
 } from "./runtime-types.js";
 import type { FactSimRuntime } from "../fact-sim-runtime.js";
 
+// Playwright evaluates this function in the browser, so its helpers are local.
+function readGraphOverview({ requestedIncludeNodes, requestedMaxNodes }: {
+  requestedIncludeNodes: boolean;
+  requestedMaxNodes: number | null;
+}): GraphOverviewOutput {
+  const w = window as unknown as Record<string, unknown>;
+  const app = w.App as { graph?: { _nodes?: unknown[]; links?: Record<string, unknown> } } | undefined;
+  const graph = app?.graph;
+  if (!graph) {
+    throw new Error("App.graph is not available");
+  }
+
+  const nodes = Array.isArray(graph._nodes) ? graph._nodes : [];
+  const links = graph.links && typeof graph.links === "object" ? graph.links : {};
+  const nodeTypeCounts = countNodeTypes(nodes);
+
+  if (!requestedIncludeNodes) {
+    return {
+      nodeCount: nodes.length,
+      linkCount: Object.keys(links).length,
+      nodeTypeCounts
+    };
+  }
+
+  const limitRaw = requestedMaxNodes ?? 200;
+  const limit = Math.max(1, Math.min(1000, Math.floor(limitRaw)));
+  const mapped = nodes.slice(0, limit).map(toOverviewNode);
+
+  return {
+    nodeCount: nodes.length,
+    linkCount: Object.keys(links).length,
+    nodeTypeCounts,
+    nodes: mapped,
+    truncated: nodes.length > limit
+  };
+
+  function countNodeTypes(nodes: unknown[]): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const node of nodes) {
+      const type = String((node as { type?: unknown })?.type ?? "").trim() || "unknown";
+      counts[type] = (counts[type] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  function toOverviewNode(node: unknown): GraphOverviewNode {
+    const asNode = node as { id?: unknown; type?: unknown; title?: unknown; pos?: unknown };
+    const rawPos = Array.isArray(asNode.pos) ? asNode.pos : null;
+    const x = rawPos && rawPos.length > 0 ? Number(rawPos[0]) : Number.NaN;
+    const y = rawPos && rawPos.length > 1 ? Number(rawPos[1]) : Number.NaN;
+
+    return {
+      id: typeof asNode.id === "string" || typeof asNode.id === "number" ? asNode.id : null,
+      type: typeof asNode.type === "string" ? asNode.type : null,
+      title: String(asNode.title ?? ""),
+      pos: Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null
+    };
+  }
+}
+
 export function registerRuntimeMethodsGroup04(
   FactSimRuntimeClass: typeof FactSimRuntime,
   helpers: {
@@ -360,66 +420,10 @@ export function registerRuntimeMethodsGroup04(
 
   (FactSimRuntimeClass.prototype as any).getGraphOverview = async function (this: any, includeNodes?: boolean, maxNodes?: number): Promise<GraphOverviewOutput> {
       const page = await this.ensureReady();
-      return page.evaluate(
-        ({ requestedIncludeNodes, requestedMaxNodes }: { requestedIncludeNodes: boolean; requestedMaxNodes: number | null }) => {
-          const w = window as unknown as Record<string, unknown>;
-          const app = w.App as
-            | {
-                graph?: { _nodes?: unknown[]; links?: Record<string, unknown> };
-              }
-            | undefined;
-  
-          const graph = app?.graph;
-          if (!graph) {
-            throw new Error("App.graph is not available");
-          }
-  
-          const nodes = Array.isArray(graph._nodes) ? graph._nodes : [];
-          const links = graph.links && typeof graph.links === "object" ? graph.links : {};
-          const nodeTypeCounts: Record<string, number> = {};
-  
-          for (const node of nodes) {
-            const type = String((node as { type?: unknown })?.type ?? "").trim() || "unknown";
-            nodeTypeCounts[type] = (nodeTypeCounts[type] ?? 0) + 1;
-          }
-  
-          if (!requestedIncludeNodes) {
-            return {
-              nodeCount: nodes.length,
-              linkCount: Object.keys(links).length,
-              nodeTypeCounts
-            };
-          }
-  
-          const limitRaw = requestedMaxNodes ?? 200;
-          const limit = Math.max(1, Math.min(1000, Math.floor(limitRaw)));
-          const mapped: GraphOverviewNode[] = nodes.slice(0, limit).map((node) => {
-            const asNode = node as { id?: unknown; type?: unknown; title?: unknown; pos?: unknown };
-            const rawPos = Array.isArray(asNode.pos) ? asNode.pos : null;
-            const x = rawPos && rawPos.length > 0 ? Number(rawPos[0]) : Number.NaN;
-            const y = rawPos && rawPos.length > 1 ? Number(rawPos[1]) : Number.NaN;
-  
-            return {
-              id: typeof asNode.id === "string" || typeof asNode.id === "number" ? asNode.id : null,
-              type: typeof asNode.type === "string" ? asNode.type : null,
-              title: String(asNode.title ?? ""),
-              pos: Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null
-            };
-          });
-  
-          return {
-            nodeCount: nodes.length,
-            linkCount: Object.keys(links).length,
-            nodeTypeCounts,
-            nodes: mapped,
-            truncated: nodes.length > limit
-          };
-        },
-        {
-          requestedIncludeNodes: !!includeNodes,
-          requestedMaxNodes: typeof maxNodes === "number" && Number.isFinite(maxNodes) ? maxNodes : null
-        }
-      );
+      return page.evaluate(readGraphOverview, {
+        requestedIncludeNodes: !!includeNodes,
+        requestedMaxNodes: typeof maxNodes === "number" && Number.isFinite(maxNodes) ? maxNodes : null
+      });
     };
 }
 
