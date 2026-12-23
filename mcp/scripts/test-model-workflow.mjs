@@ -55,6 +55,35 @@ try{
     await wait(()=>App.graph._nodes.find(n=>n.properties.role==='equipment').properties.flow.nodes.find(n=>n.kind==='process').config.seconds===3.2);
     await shot('node-settings');
   });
+  await check('equipment state fills stay the same across Model zoom levels',async()=>{
+    const samples=await page.evaluate(()=>{
+      const node=LiteGraph.createNode('factory/basic');
+      node.title='設備';
+      const renderer=Object.create(App.canvas);
+      const surface=document.createElement('canvas');
+      surface.width=500;
+      surface.height=270;
+      const ctx=surface.getContext('2d');
+      const scales=[.42,.62,.77,.78,1,1.28];
+      function draw(scale){
+        renderer.ds={scale};
+        ctx.setTransform(scale,0,0,scale,8,50);
+        renderer.drawNodeShape(node,ctx,node.size,LiteGraph.NODE_DEFAULT_COLOR,LiteGraph.NODE_DEFAULT_BGCOLOR,false,false);
+        const sample=y=>Array.from(ctx.getImageData(Math.floor(8+(node.size[0]-24)*scale),Math.floor(50+y*scale),1,1).data);
+        return [sample(-14),sample(node.size[1]-16)];
+      }
+      return ['IDLE','PROCESS','WAIT','RECOVERY','ERROR'].map(state=>{
+        node._state=state;
+        return scales.map(draw);
+      });
+    });
+    for(const colors of samples){
+      for(const color of colors)assert.deepEqual(color,colors[0]);
+    }
+    for(const index of [0,1]){
+      assert.equal(new Set(samples.map(colors=>String(colors[0][index]))).size,samples.length);
+    }
+  });
   await check('double-click opens the selected node details directly in a separate window',async()=>{
     await page.evaluate(()=>{
       const create=App.createFlowView;

@@ -129,12 +129,30 @@ function applyGraphVisualTheme(){
 
   if(!LGraphCanvas.prototype.__factZoomContrastPatched){
     const prevDrawNodeShape = LGraphCanvas.prototype.drawNodeShape;
+    const equipmentFills = new WeakMap();
     LGraphCanvas.prototype.drawNodeShape = function(node, ctx, size, fgcolor, bgcolor, selected, mouse_over){
       const scale = Number(this && this.ds && this.ds.scale) || 1;
+      const compact = scale < 0.78;
+      const strength = compact ? clamp01((0.78 - scale) / 0.38) : 0;
+      const stateAccent = node?.type === 'factory/basic'
+        ? _getNodeStatePalette(node._flowRuntime?.error ? 'ERROR' : node._state).accent
+        : null;
       let nextFg = fgcolor;
       let nextBg = bgcolor;
-      if(scale < 0.78){
-        const strength = clamp01((0.78 - scale) / 0.38);
+      if(stateAccent){
+        // Zoom changes the visible detail, while the equipment keeps its state colours.
+        let fills = equipmentFills.get(node);
+        if(!fills || fills.accent !== stateAccent || fills.fg !== fgcolor || fills.bg !== bgcolor){
+          fills = {
+            accent:stateAccent, fg:fgcolor, bg:bgcolor,
+            title:mixColor(fgcolor, stateAccent, 0.38),
+            body:mixColor(bgcolor, stateAccent, 0.2)
+          };
+          equipmentFills.set(node, fills);
+        }
+        nextFg = fills.title;
+        nextBg = fills.body;
+      }else if(compact){
         const accent = (node && (node.boxcolor || node.color)) || fgcolor || '#111111';
         nextFg = mixColor(fgcolor, accent, 0.18 + strength * 0.28);
         nextBg = mixColor(bgcolor, accent, 0.08 + strength * 0.18);
@@ -142,8 +160,7 @@ function applyGraphVisualTheme(){
 
       const result = prevDrawNodeShape.call(this, node, ctx, size, nextFg, nextBg, selected, mouse_over);
 
-      if(scale < 0.78 && node && !(node.flags && node.flags.collapsed)){
-        const strength = clamp01((0.78 - scale) / 0.38);
+      if(compact && node && !(node.flags && node.flags.collapsed)){
         const titleMode = node.constructor && node.constructor.title_mode;
         const showTitle = !(titleMode === LiteGraph.TRANSPARENT_TITLE || titleMode === LiteGraph.NO_TITLE) ||
           (titleMode === LiteGraph.AUTOHIDE_TITLE && mouse_over);
@@ -151,8 +168,9 @@ function applyGraphVisualTheme(){
         const top = showTitle ? -titleHeight : 0;
         const totalHeight = (Number(size && size[1]) || 0) + titleHeight;
         ctx.save();
-        ctx.strokeStyle = mixColor((node.boxcolor || nextFg || '#111111'), '#111111', 0.12);
-        ctx.globalAlpha = 0.26 + strength * 0.34 + (selected ? 0.1 : 0);
+        ctx.strokeStyle = stateAccent || mixColor((node.boxcolor || nextFg || '#111111'), '#111111', 0.12);
+        const opacity = 0.26 + strength * 0.34 + (selected ? 0.1 : 0);
+        ctx.globalAlpha = stateAccent ? opacity * strength : opacity;
         ctx.lineWidth = Math.min(3.2, 1.15 / Math.max(scale, 0.42));
         ctx.strokeRect(0.5, top + 0.5, (Number(size && size[0]) || 0), Math.max(0, totalHeight - 1));
         ctx.restore();
