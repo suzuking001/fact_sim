@@ -409,18 +409,11 @@ function encodeRequestPath(path){
 }
 
 function _nextGraphLoadToken(){
-  if(typeof App.bumpGraphLoadRevision === 'function'){
-    return App.bumpGraphLoadRevision();
-  }
-  App._graphLoadRevision = (Number(App._graphLoadRevision) || 0) + 1;
-  return App._graphLoadRevision;
+  return App.bumpGraphLoadRevision();
 }
 
 function _isLatestGraphLoadToken(token){
-  const current = (typeof App.getGraphLoadRevision === 'function')
-    ? App.getGraphLoadRevision()
-    : (Number(App._graphLoadRevision) || 0);
-  return token === current;
+  return token === App.getGraphLoadRevision();
 }
 
 function makeExample(kind){

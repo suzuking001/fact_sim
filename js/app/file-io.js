@@ -207,9 +207,7 @@ function _applyGraphData(data, options){
   const opts = options || {};
   const expectedRevision = Number(opts.expectedRevision);
   if(isFinite(expectedRevision)){
-    const currentRevision = (typeof App.getGraphLoadRevision === 'function')
-      ? App.getGraphLoadRevision()
-      : (Number(App._graphLoadRevision) || 0);
+    const currentRevision = App.getGraphLoadRevision();
     if(currentRevision !== expectedRevision){
       return false;
     }
@@ -760,9 +758,7 @@ App.buildEmbeddedExportHtml = async function(){
 };
 
 App.loadSharedGraphFromUrl = async function(){
-  const loadRevision = (typeof App.bumpGraphLoadRevision === 'function')
-    ? App.bumpGraphLoadRevision()
-    : ((App._graphLoadRevision = (Number(App._graphLoadRevision) || 0) + 1));
+  const loadRevision = App.bumpGraphLoadRevision();
   const embeddedToken = _embeddedShareTokenFromHtml();
   if(embeddedToken){
     try{
