@@ -30,6 +30,16 @@
 | Engine Test・benchmark | `js/app/engine-test.js`, `js/app/benchmark.js` | runtime group 01、`docs/agent-operations.md` の Engine Test 節、`mcp/scripts/test-engine-selection.mjs`（3エンジン登録・旧設定の移行・MCP・全 engine parity）、`mcp/scripts/test-engine-fast-flow.mjs`（Flow 同期・全 engine parity、`--hot-paths` / `--topology` / `--scheduling` で追加高速化も検証）、`mcp/scripts/test-engine-fast-hot-paths.cjs`（境界時刻・履歴の重複/退避/復元）、`mcp/scripts/test-engine-fast-topology.cjs`（配線変更・動的設定・空き確認・復元・Reset）、`mcp/scripts/test-engine-fast-scheduling.cjs`（Source 数量・順序・内容・編集・復元・Reset）、`mcp/scripts/benchmark-engine-fast-flow.mjs`（各5回、追加オプションで方式を比較。`--scheduling` は数量10万の Source も測定） |
 | タイミングチャート・設備比較 | `js/app/timeline-init.js`, `js/timeline.js` | `js/app/timeline-comparison.js`、runtime group 01 / 05 の CSV 処理 |
 
+### 状態の所有者と読み取り先
+
+| データ | 所有者と参照方法 |
+| --- | --- |
+| モデル、接続、編集履歴 | モデルの正本は `App.graph`。通常の保存は `App.serializeGraphDataForSave`、読み込みは `App.applyGraphData` を使う。非同期読込の順序は `state.js` の `bumpGraphLoadRevision` と `getGraphLoadRevision` が管理する。`history.last` は Undo スタックの末尾から得る。 |
+| シミュレーション時刻と実行状態 | `core.js` の `simNow` と `isSimRunning` を参照する。`App.graph.status` は LiteGraph に実行状態を伝える。`sim.js` がエンジンを実行し、時刻が進んだ後のモデル再描画は `graph-init.js` の `App.redrawModelAfterSimulationStep` が行う。 |
+| 設備、ワーク、生産実績 | 実行中の工程は `App.FlowRuntime`、ワークのインスタンスは `App.runtimeInstancesForGraph(graph)` が管理する。設備の表示状態と生産実績はシミュレーション結果を参照する。タイミングチャートは結果の記録と表示を担う。 |
+| 選択、3D配置と描画 | モデルの選択は LiteGraph のキャンバスが管理する。設備やワークの状態と時刻は `VisualizationAdapter` から3D側へ渡す。`factory3d` は配置・経路形状を保持する。計算に使う工程や接続は `App.graph` が決める。 |
+| AI会話とモデル操作 | `js/ai/providers/` が通信を担当する。会話とツール呼び出しは `factsim-agent.js`、モデル操作は `js/ai/tools/` が担当する。MCP は別の入口として `FactSimRuntime` を介し、ブラウザのモデルを操作する。 |
+
 ## MCP・自動運用
 
 | 機能 | 入口 | 必要時の関連ファイル |
@@ -68,6 +78,8 @@ rg -n 'runEngineTests' mcp/src/runtime/runtime-methods-group-01.ts
 rg -n 'キーワード' js/app -g 'engine-fast*.js'
 ```
 
-必須検証は root の `AGENTS.md` に従う。MCP の型チェックは `mcp/` で `npm run check`、build は `npm run build`。engine/parity は MCP の `engine_test` で quick を実行する。フロー専用の確認スクリプトは `mcp/scripts/test-flow-{view,program,ports,engines}.mjs` にあるため、使用時は該当スクリプトの実行条件を確認する。
+必須検証は root の `AGENTS.md` に従う。MCP の型チェックは `mcp/` で `npm run check`、build は `npm run build`。engine/parity は MCP の `engine_test` で quick を実行する。フローの実行・合流・配線は `mcp/scripts/test-flow-v2-{runtime,join,wiring}.cjs` で確認できる。
+
+モデルの編集・保存・再読込と画面切り替えは `node mcp/scripts/test-model-workflow.mjs` で確認できる。`mcp/` の `npm run test:3d` は、設備・ワークの表示と同一モデルの3D表示有無による固定ステップ実行結果を検証する。AIの模擬接続は `node mcp/scripts/test-ai-assistant.mjs` で確認できる。Edge がない環境では `FACTSIM_AI_TEST_BROWSER` に Chromium の実行ファイルを指定する。
 
 `index.html` は script を直接参照する。ファイル移動時は読込順・export 内の参照・この案内を確認する。通常の修正でフォルダ全体を再編しない。
