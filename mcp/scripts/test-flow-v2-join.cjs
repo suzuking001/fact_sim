@@ -40,6 +40,43 @@ test('Input 2 waits for Process 1, then Process 2 animates on the input 2 connec
  at(e.g,2000);const active=e.m._flowRuntime.cells[0],moving=WorkLinkAnimator.sample(e.g).find(row=>row.entityId===`a:${e.s1.id}:1`);assert.equal(e.s2._sent,1);assert.equal(active.nodeId,e.p2.id);assert.equal(active.startedAt,2000);assert.equal(active.until,7000);assert.equal(moving.linkId,secondLink);assert.equal(moving.progress,0);
  at(e.g,4500);const halfway=WorkLinkAnimator.sample(e.g).find(row=>row.entityId===`a:${e.s1.id}:1`);assert.equal(halfway.linkId,secondLink);assert.equal(halfway.progress,.5);
 });
+test('The model marker follows the second copy forward when the Join keeps input 1 identity',()=>{
+  const e=setup();
+  e.p2.config.seconds=5;
+  e.s1.pos=[80,80];e.s2.pos=[80,380];e.m.pos=[440,200];
+  const canvas={graph:e.g,ds:{scale:.5}};
+  const noop=()=>{};
+  const markers=[];
+  const ctx={save:noop,restore:noop,beginPath:noop,fill:noop,stroke:noop,
+    arc:(x,y)=>markers.push([x,y])};
+  const id=`a:${e.s1.id}:1`;
+  function drawAt(time){
+    at(e.g,time);
+    markers.length=0;
+    WorkLinkAnimator.draw(canvas,ctx);
+    const index=WorkLinkAnimator.animations.findIndex(row=>row.entityId===id);
+    return {row:WorkLinkAnimator.animations[index],point:markers[index]};
+  }
+  const realNow=performance.now,wasRunning=global.isSimRunning;
+  global.isSimRunning=()=>true;
+  performance.now=()=>simNow();
+  try{
+    drawAt(0);
+    const before=drawAt(1999);
+    assert.equal(before.row.linkId,e.s1.outputs[0].links[0]);
+    assert.deepEqual(before.point,WorkLinkAnimator.position(canvas,before.row));
+    const joined=drawAt(2000);
+    assert.equal(joined.row.linkId,e.s2.outputs[0].links[0]);
+    assert.deepEqual(joined.point,Array.from(e.s2.getConnectionPos(false,0)));
+    const advancing=drawAt(2050);
+    assert.deepEqual(advancing.point,WorkLinkAnimator.position(canvas,advancing.row));
+    assert.ok(advancing.point[0]>joined.point[0]);
+  }finally{
+    performance.now=realNow;
+    global.isSimRunning=wasRunning;
+    WorkLinkAnimator.clear();
+  }
+});
 test('Different IDs of the same Type wait without consuming either work',()=>{
  const e=setup(),s=App.runtimeInstancesForGraph(e.g);s.destroy(s.create('a',{creationNodeId:e.s2.id}));at(e.g,0);at(e.g,2000);at(e.g,9000);
  assert.equal(e.sink._recv.length,0);assert.equal(s.instances.size,2);assert.equal(e.m._flowRuntime.merged||0,0);assert.equal(e.s2._sent,0);

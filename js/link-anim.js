@@ -68,10 +68,16 @@
     let handoff=previous?.handoff;
     if(changed){
       const nextLink=canvas.graph.links[linkId];
-      // Use the actual outgoing port as the join to the next connection.
-      const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
-      const startsAtEntrance=entrance && Math.hypot(entrance[0]-previous.point[0],entrance[1]-previous.point[1])<0.01;
-      handoff={from:previous.point,entrance,startsAtEntrance,port:previous.port || handoff?.port,at:now};
+      const switchesInput=previous.nodeId===row.nodeId && previous.linkId!==linkId &&
+        nextLink?.target_id===row.nodeId && nextLink.origin_id!==row.nodeId;
+      if(switchesInput){
+        // A Join keeps one entity ID, but its next visual can follow a different arriving copy.
+        handoff=null;
+      }else{
+        const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
+        const startsAtEntrance=entrance && Math.hypot(entrance[0]-previous.point[0],entrance[1]-previous.point[1])<0.01;
+        handoff={from:previous.point,entrance,startsAtEntrance,port:previous.port || handoff?.port,at:now};
+      }
     }
     if(handoff){
       const t=Math.min(1,(now-handoff.at)/handoffMs);
