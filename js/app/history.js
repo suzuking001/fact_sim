@@ -25,7 +25,6 @@ function _captureHistory(){
   App.history.undo.push(snap);
   if(App.history.undo.length > App.history.max) App.history.undo.shift();
   App.history.redo = [];
-  App.history.last = snap;
   syncHistoryButtons();
 }
 
@@ -68,7 +67,6 @@ function resetHistory(){
     const snap = JSON.stringify(data);
     App.history.undo = [snap];
     App.history.redo = [];
-    App.history.last = snap;
   }finally{
     App.history.lock = false;
     syncHistoryButtons();
@@ -109,7 +107,6 @@ function undo(){
   const cur = App.history.undo.pop();
   App.history.redo.push(cur);
   const prev = App.history.undo[App.history.undo.length - 1];
-  App.history.last = prev;
   applySnapshot(prev);
   return true;
 }
@@ -119,7 +116,6 @@ function redo(){
   if(App.history.lock || App.history.redo.length === 0) return;
   const snap = App.history.redo.pop();
   App.history.undo.push(snap);
-  App.history.last = snap;
   applySnapshot(snap);
   return true;
 }

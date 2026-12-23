@@ -61,7 +61,7 @@ App.history = {
   undo: [],
   redo: [],
   lock: false,
-  last: null,
+  get last(){ return this.undo.at(-1) ?? null; },
   max: 50,
   debounceMs: 150,
   _timer: null
