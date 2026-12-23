@@ -386,6 +386,54 @@ try{
       {waiting:true,atPort:true,layers:{front:1,back:0}}
     ]);
   });
+  await check('moving work follows the sampled connections at 128x speed',async()=>{
+    await runtime.loadExample('sample_line2');
+    await runtime.setSimulationMode('dt');
+    const speed=128;
+    await runtime.setPlaybackSpeed(speed);
+    const motion=await page.evaluate(speed=>{
+      const canvas=App.canvas,ctx=document.createElement('canvas').getContext('2d');
+      const registry=App.entityModelForGraph(canvas.graph);
+      const realNow=performance.now;
+      let wall=performance.now(),maxOffset=0,movingSamples=0,linkChanges=0;
+      const markers=[],previousLinks=new Map();
+      const arc=ctx.arc;
+      ctx.arc=function(x,y,radius,...angles){
+        if(radius>3)markers.push([x,y]);
+        arc.call(this,x,y,radius,...angles);
+      };
+      startSimulation();
+      performance.now=()=>wall;
+      try{
+        for(let frame=0;frame<35;frame++){
+          wall+=16;
+          App.engine.update(16*speed);
+          markers.length=0;
+          WorkLinkAnimator.draw(canvas,ctx);
+          let index=0;
+          for(const row of WorkLinkAnimator.animations){
+            if(registry.get(row.entity.typeId).appearance.shape!=='circle')continue;
+            const target=WorkLinkAnimator.position(canvas,row);
+            if(!target)continue;
+            const point=markers[index++];
+            if(row.waiting || row.waitingInputSlot!==undefined)continue;
+            const previous=previousLinks.get(row.entityId);
+            if(previous!==undefined && previous!==row.linkId)linkChanges++;
+            previousLinks.set(row.entityId,row.linkId);
+            movingSamples++;
+            maxOffset=Math.max(maxOffset,Math.hypot(point[0]-target[0],point[1]-target[1]));
+          }
+        }
+      }finally{
+        performance.now=realNow;
+        stopSimulation();
+      }
+      return {movingSamples,linkChanges,maxOffset};
+    },speed);
+    assert.ok(motion.movingSamples>0 && motion.linkChanges>0,JSON.stringify(motion));
+    assert.ok(motion.maxOffset<.001,JSON.stringify(motion));
+    result.highSpeedMotion=motion;
+  });
   assert.deepEqual(errors,[]);
 }catch(error){
   result.failure=error.stack;

@@ -84,12 +84,12 @@
   function interpolate(a,b,t){
     return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   }
-  function displayPoint(canvas,row,point,previous,now){
+  function displayPoint(canvas,row,point,previous,now,smoothHandoff){
     const linkId=row.stationary || row.waitingInputSlot!==undefined || row.waitingOutputSlot!==undefined ? null : row.linkId;
     const changed=previous && (previous.linkId!==linkId || previous.nodeId!==row.nodeId ||
       previous.waitingInputSlot!==row.waitingInputSlot || previous.waitingOutputSlot!==row.waitingOutputSlot ||
       row.progress<previous.progress);
-    let handoff=previous?.handoff;
+    let handoff=smoothHandoff ? previous?.handoff : null;
     let mergingInputSlot=row.mergingInputSlot;
     if(mergingInputSlot===undefined && previous?.nodeId===row.nodeId && previous.linkId===linkId &&
       row.progress>=previous.progress && row.progress<1)mergingInputSlot=previous.mergingInputSlot;
@@ -97,14 +97,15 @@
       const nextLink=canvas.graph.links[linkId];
       const switchesInput=previous.nodeId===row.nodeId && previous.linkId!==linkId &&
         nextLink?.target_id===row.nodeId && nextLink.origin_id!==row.nodeId;
+      handoff=null;
       if(switchesInput){
         // A Join keeps one entity ID, but its next visual can follow a different arriving copy.
-        handoff=null;
         if(row.progress<1 && previous.waitingInputSlot!==nextLink.target_slot)mergingInputSlot ??= previous.waitingInputSlot;
-      }else{
-        const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
+      }else if(smoothHandoff && previous.linkId!==linkId){
+        const adjacent=nextLink?.origin_id===previous.nodeId;
+        const entrance=adjacent ? linkPosition(canvas,linkId,0) : null;
         const startsAtEntrance=entrance && Math.hypot(entrance[0]-previous.point[0],entrance[1]-previous.point[1])<0.01;
-        handoff={from:previous.point,entrance,startsAtEntrance,at:now};
+        if(entrance || previous.nodeId===row.nodeId)handoff={from:previous.point,entrance,startsAtEntrance,at:now};
       }
     }
     if(handoff){
@@ -158,6 +159,8 @@
     const last=canvasMotion.get(canvas);
     const running=root.isSimRunning?.();
     const previous=running && last?.graph===canvas.graph && time>=last.time && now-last.now<=250 ? last.works : null;
+    // A coarse simulation step can pass whole links between two paints.
+    const smoothHandoff=previous && time-last.time<=handoffMs;
     const works=running && rows.length ? new Map() : null;
     let moving=false;
     let mergeMarkers;
@@ -174,7 +177,7 @@
       if(node && !port)point=[point[0],point[1]+node.size[1]+radius+5];
       let mergingInputSlot=row.mergingInputSlot;
       if(works){
-        const display=displayPoint(canvas,row,point,previous?.get(row.entityId),now);
+        const display=displayPoint(canvas,row,point,previous?.get(row.entityId),now,smoothHandoff);
         works.set(row.entityId,display);
         moving ||= !!display.handoff;
         point=display.point;
