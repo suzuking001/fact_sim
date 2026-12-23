@@ -341,17 +341,21 @@ try{
       await shot(flip ? 'port-wait-flipped' : 'port-wait');
     }
   });
-  await check('work waiting at an input is drawn in front of the node',async()=>{
+  await check('moving and waiting work are drawn in front of nodes',async()=>{
     await runtime.loadExample('sample_line2');
     await runtime.setSimulationMode('dt');
     const frames=await page.evaluate(()=>{
       const canvas=App.canvas,node=App.graph.getNodeById(239);
+      const crossing=App.graph.getNodeById(243);
+      App.graph.getNodeById(228).pos[0]+=360;
       const radius=Math.min(window.NODES_CONFIG?.animations?.radius || 22.5,14);
       canvas.draw(true,true);
       const frames=[];
       function recordFrame(){
         const row=WorkLinkAnimator.sample(App.graph).find(row=>row.nodeId===node.id && row.entity.typeId==='type-carrier-1');
         const point=WorkLinkAnimator.position(canvas,row);
+        // Route the moving work behind the body of another node.
+        if(!row.waiting)crossing.pos=[point[0]-45,point[1]-55];
         const slot=App.graph.links[row.linkId].target_slot;
         const port=node.getConnectionPos(true,slot);
         const atPort=point.every((value,i)=>value===port[i]);
@@ -378,7 +382,7 @@ try{
       return frames;
     });
     assert.deepEqual(frames,[
-      {waiting:false,atPort:false,layers:{front:0,back:1}},
+      {waiting:false,atPort:false,layers:{front:1,back:0}},
       {waiting:true,atPort:true,layers:{front:1,back:0}}
     ]);
   });

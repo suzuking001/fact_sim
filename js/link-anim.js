@@ -84,7 +84,7 @@
   function interpolate(a,b,t){
     return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   }
-  function displayPoint(canvas,row,point,port,previous,now){
+  function displayPoint(canvas,row,point,previous,now){
     const linkId=row.stationary || row.waitingInputSlot!==undefined || row.waitingOutputSlot!==undefined ? null : row.linkId;
     const changed=previous && (previous.linkId!==linkId || previous.nodeId!==row.nodeId ||
       previous.waitingInputSlot!==row.waitingInputSlot || previous.waitingOutputSlot!==row.waitingOutputSlot ||
@@ -104,7 +104,7 @@
       }else{
         const entrance=nextLink?.origin_id===previous.nodeId ? linkPosition(canvas,linkId,0) : null;
         const startsAtEntrance=entrance && Math.hypot(entrance[0]-previous.point[0],entrance[1]-previous.point[1])<0.01;
-        handoff={from:previous.point,entrance,startsAtEntrance,port:previous.port || handoff?.port,at:now};
+        handoff={from:previous.point,entrance,startsAtEntrance,at:now};
       }
     }
     if(handoff){
@@ -117,7 +117,6 @@
     }
     const display=previous || {};
     display.point=point;
-    display.port=port;
     display.handoff=handoff;
     display.nodeId=row.nodeId;
     display.linkId=linkId;
@@ -153,7 +152,7 @@
     else if(left)labelCenter=Math.min(x,portNode.pos[0]+6-width/2);
     ctx.beginPath();ctx.roundRect(labelCenter-width/2,top,width,height,9);ctx.fillStyle='rgba(15,23,42,.88)';ctx.fill();ctx.fillStyle='#f8fafc';ctx.fillText(label,labelCenter,top+height/2,180);
   }
-  function draw(canvas,ctx,foreground){
+  function draw(canvas,ctx){
     const time=Number(root.simNow?.()) || 0,now=performance.now();
     const rows=sample(canvas.graph,time,true),registry=root.App.entityModelForGraph(canvas.graph),store=root.App.runtimeInstancesForGraph(canvas.graph);animator.animations=rows;
     const last=canvasMotion.get(canvas);
@@ -165,10 +164,6 @@
     const scale=canvas.ds?.scale || 1;
     const radius=Math.min(root.NODES_CONFIG?.animations?.radius || 22.5,14);
     const style={radius,scale,registry,store};
-    if(foreground){
-      foreground.items.length=0;
-      foreground.style=style;
-    }
     ctx.save();for(const row of rows){
       let point=position(canvas,row);if(!point)continue;
       const atInput=row.waitingInputSlot!==undefined;
@@ -177,32 +172,25 @@
       const node=parked || arrived ? canvas.graph.getNodeById(arrived?.target_id ?? row.nodeId) : null;
       const port=atInput || arrived || node?.outputs?.length ? point : null;
       if(node && !port)point=[point[0],point[1]+node.size[1]+radius+5];
-      let departingPort=null;
       let mergingInputSlot=row.mergingInputSlot;
       if(works){
-        const display=displayPoint(canvas,row,point,port,previous?.get(row.entityId),now);
+        const display=displayPoint(canvas,row,point,previous?.get(row.entityId),now);
         works.set(row.entityId,display);
         moving ||= !!display.handoff;
         point=display.point;
-        departingPort=display.handoff?.port;
         mergingInputSlot=display.mergingInputSlot;
       }
       const atPort=nearPort(point,port,radius);
       const portNode=atPort ? node : null;
       const inputStatus=atPort && atInput ? 'Waiting to merge' : undefined;
-      if(foreground && (row.waiting || atPort || nearPort(point,departingPort,radius))){
-        foreground.items.push({row,point,portNode,inputStatus});
-      }else drawMarker(ctx,row,point,portNode,style,inputStatus);
+      drawMarker(ctx,row,point,portNode,style,inputStatus);
       if(mergingInputSlot!==undefined){
         const portNode=canvas.graph.getNodeById(row.nodeId);
         const input=portNode.getConnectionPos(true,mergingInputSlot);
         (mergeMarkers ||= []).push({row,point:input,portNode,inputStatus:'Merging'});
       }
     }
-    if(mergeMarkers){
-      if(foreground)foreground.items.push(...mergeMarkers);
-      else for(const {row,point,portNode,inputStatus} of mergeMarkers)drawMarker(ctx,row,point,portNode,style,inputStatus);
-    }
+    if(mergeMarkers)for(const {row,point,portNode,inputStatus} of mergeMarkers)drawMarker(ctx,row,point,portNode,style,inputStatus);
     ctx.restore();
     if(works)canvasMotion.set(canvas,{graph:canvas.graph,works,time,now});
     else canvasMotion.delete(canvas);
@@ -212,27 +200,11 @@
   root.installWorkLinkAnimationLayer=canvas=>{
     if(canvas.__flowAnimationInstalled)return;
     canvas.__flowAnimationInstalled=true;
-    const drawConnections=canvas.drawConnections,drawBackCanvas=canvas.drawBackCanvas,drawForeground=canvas.onDrawForeground;
-    const foreground={items:[],style:null};
-    let moving=false;
-    canvas.drawBackCanvas=function(){
-      moving=false;
-      foreground.items.length=0;
-      drawBackCanvas.call(this);
-      // Continue within LiteGraph's existing render loop when the model clock stays on the same tick.
-      if(moving)this.dirty_bgcanvas=true;
-    };
-    // Work follows wires behind equipment and is visible in front at a waiting port.
-    canvas.drawConnections=function(ctx){
-      drawConnections.call(this,ctx);
-      moving=draw(this,ctx,foreground);
-    };
+    const drawForeground=canvas.onDrawForeground;
     canvas.onDrawForeground=function(ctx,area){
       drawForeground?.call(this,ctx,area);
-      if(!foreground.items.length)return;
-      ctx.save();
-      for(const {row,point,portNode,inputStatus} of foreground.items)drawMarker(ctx,row,point,portNode,foreground.style,inputStatus);
-      ctx.restore();
+      // Keep handoffs moving on foreground repaints while the simulation clock stays on the same tick.
+      if(!this.live_mode && draw(this,ctx))this.dirty_canvas=true;
     };
   };
 })(window);
