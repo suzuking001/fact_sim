@@ -68,9 +68,48 @@ test('The model marker follows the second copy forward when the Join keeps input
     const joined=drawAt(2000);
     assert.equal(joined.row.linkId,e.s2.outputs[0].links[0]);
     assert.deepEqual(joined.point,Array.from(e.s2.getConnectionPos(false,0)));
+    assert.deepEqual(markers.at(-1),Array.from(e.m.getConnectionPos(true,0)));
     const advancing=drawAt(2050);
     assert.deepEqual(advancing.point,WorkLinkAnimator.position(canvas,advancing.row));
     assert.ok(advancing.point[0]>joined.point[0]);
+  }finally{
+    performance.now=realNow;
+    global.isSimRunning=wasRunning;
+    WorkLinkAnimator.clear();
+  }
+});
+test('A Join without a preceding timer holds its work on the input port',()=>{
+  const e=setup({delay:5000});
+  e.f.links=e.f.links.filter(link=>link.from!==e.p1.id && link.to!==e.p1.id);
+  e.f.nodes=e.f.nodes.filter(item=>item!==e.p1);
+  model.connect(e.f,e.j1,e.j2);
+  e.p2.config.seconds=5;
+  assert.deepEqual(model.validate(e.f,e.m),[]);
+
+  const canvas={graph:e.g,ds:{scale:.5}};
+  const noop=()=>{},markers=[];
+  const ctx={save:noop,restore:noop,beginPath:noop,fill:noop,stroke:noop,arc:(x,y)=>markers.push([x,y])};
+  const id=`a:${e.s1.id}:1`,input=Array.from(e.m.getConnectionPos(true,0));
+  const realNow=performance.now,wasRunning=global.isSimRunning;
+  global.isSimRunning=()=>true;
+  performance.now=()=>simNow();
+  try{
+    at(e.g,4999);
+    WorkLinkAnimator.draw(canvas,ctx);
+    const row=WorkLinkAnimator.animations.find(row=>row.entityId===id);
+    assert.equal(row.waitingInputSlot,0);
+    assert.deepEqual(markers[WorkLinkAnimator.animations.indexOf(row)],input);
+    assert.equal(WorkLinkAnimator.sample(e.g).find(row=>row.entityId===id).waitingInputSlot,undefined);
+
+    at(e.g,5000);
+    markers.length=0;
+    WorkLinkAnimator.draw(canvas,ctx);
+    assert.deepEqual(markers.at(-1),input);
+    at(e.g,10000);
+    markers.length=0;
+    WorkLinkAnimator.draw(canvas,ctx);
+    assert.ok(!markers.some(([x,y])=>x===input[0] && y===input[1]));
+    assert.equal(e.sink._recv.length,1);
   }finally{
     performance.now=realNow;
     global.isSimRunning=wasRunning;
@@ -93,7 +132,11 @@ test('Downstream blocking does not start Recovery or consume the same copy twice
 });
 test('Three work inputs wait for the third matching copy',()=>{
  const e=setup();e.m.addInput('inPort3','entity');App.ensureBasicNodePortIds(e.m);const i3=model.add(e.f,'inPort',{portId:e.m.inputs[2].portId});e.j2.inputs.push({id:'inPort3'});model.connect(e.f,i3,e.j2,0,2);const s3=source(e.g,'a',1);s3.connect(0,e.m,2);App.FlowRuntime.runtime(s3).nextAt=4000;
- at(e.g,0);at(e.g,2000);assert.equal(e.sink._recv.length,0);at(e.g,4000);assert.equal(e.sink._recv.length,1);assert.equal(e.m._flowRuntime.merged,2);
+ at(e.g,0);at(e.g,2000);assert.equal(e.sink._recv.length,0);
+ const waiting=WorkLinkAnimator.sample(e.g,simNow(),true).filter(row=>row.nodeId===e.m.id);
+ assert.deepEqual(waiting.map(row=>row.waitingInputSlot).sort(),[0,1]);
+ for(const row of waiting)assert.deepEqual(WorkLinkAnimator.position({graph:e.g},row),e.m.getConnectionPos(true,row.waitingInputSlot));
+ at(e.g,4000);assert.equal(e.sink._recv.length,1);assert.equal(e.m._flowRuntime.merged,2);
 });
 test('Fork copies preserve display ID and unique instance IDs, including repeated direct Join deliveries',()=>{
  const e=fanoutSetup();at(e.g,0);const copies=App.runtimeInstancesForGraph(e.g).rootsAt(e.m.id);assert.equal(copies.length,2);assert.equal(new Set(copies.map(c=>c.instanceId)).size,2);assert.equal(new Set(copies.map(c=>c.id)).size,1);

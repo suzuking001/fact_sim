@@ -1,6 +1,7 @@
 // English source text -> Japanese display text. Add shared UI phrases here.
 window.FactSimTranslations = [
   ['Language','言語'],
+  ['Waiting to merge','合流待ち'],['Merging','合流中'],
   ['FACT SIM - Browser-Based Discrete Event Simulation','FACT SIM - ブラウザで使える離散事象シミュレーション'],
   ['FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems.','FACT SIMは、工場・AGV・物流・交通などをブラウザ上で再現する離散事象シミュレーターです。'],
   ['Skip to start options','開始方法の選択へ'],['FACT SIM landing top','FACT SIM トップ'],['Landing sections','ページ内の案内'],
