@@ -77,6 +77,48 @@ import type {
 } from "./runtime-types.js";
 import type { FactSimRuntime } from "../fact-sim-runtime.js";
 
+function validateGraphStructure(candidate: { nodes?: unknown; _nodes?: unknown; links?: unknown }): ValidateGraphJsonOutput {
+  const warnings: string[] = [];
+  const nodesRaw = Array.isArray(candidate.nodes)
+    ? candidate.nodes
+    : Array.isArray(candidate._nodes)
+      ? candidate._nodes
+      : null;
+
+  if (!Array.isArray(candidate.nodes)) {
+    warnings.push('"nodes" array is missing (used fallback check).');
+  }
+
+  let linkCount = 0;
+  let hasValidLinks = false;
+  if (Array.isArray(candidate.links)) {
+    linkCount = candidate.links.length;
+    hasValidLinks = true;
+  } else if (candidate.links && typeof candidate.links === "object") {
+    linkCount = Object.keys(candidate.links as Record<string, unknown>).length;
+    hasValidLinks = true;
+  } else {
+    warnings.push('"links" should be an object or array.');
+  }
+
+  const nodeCount = nodesRaw ? nodesRaw.length : 0;
+  if (!nodesRaw) {
+    warnings.push("No node list found in graph JSON.");
+  } else {
+    const nonObjectNodes = nodesRaw.filter((node) => !node || typeof node !== "object").length;
+    if (nonObjectNodes > 0) {
+      warnings.push(String(nonObjectNodes) + " node entries are not JSON objects.");
+    }
+  }
+
+  return {
+    valid: !!nodesRaw && hasValidLinks,
+    nodeCount,
+    linkCount,
+    warnings
+  };
+}
+
 export function registerRuntimeMethodsGroup05(
   FactSimRuntimeClass: typeof FactSimRuntime,
   helpers: {
@@ -195,51 +237,7 @@ export function registerRuntimeMethodsGroup05(
         throw new Error("graphJson root must be a JSON object");
       }
   
-      const candidate = parsed as {
-        nodes?: unknown;
-        _nodes?: unknown;
-        links?: unknown;
-      };
-  
-      const warnings: string[] = [];
-      const nodesRaw = Array.isArray(candidate.nodes)
-        ? candidate.nodes
-        : Array.isArray(candidate._nodes)
-          ? candidate._nodes
-          : null;
-  
-      if (!Array.isArray(candidate.nodes)) {
-        warnings.push('"nodes" array is missing (used fallback check).');
-      }
-  
-      let linkCount = 0;
-      let hasValidLinks = false;
-      if (Array.isArray(candidate.links)) {
-        linkCount = candidate.links.length;
-        hasValidLinks = true;
-      } else if (candidate.links && typeof candidate.links === "object") {
-        linkCount = Object.keys(candidate.links as Record<string, unknown>).length;
-        hasValidLinks = true;
-      } else {
-        warnings.push('"links" should be an object or array.');
-      }
-  
-      const nodeCount = nodesRaw ? nodesRaw.length : 0;
-      if (!nodesRaw) {
-        warnings.push("No node list found in graph JSON.");
-      } else {
-        const nonObjectNodes = nodesRaw.filter((node) => !node || typeof node !== "object").length;
-        if (nonObjectNodes > 0) {
-          warnings.push(String(nonObjectNodes) + " node entries are not JSON objects.");
-        }
-      }
-  
-      return {
-        valid: !!nodesRaw && hasValidLinks,
-        nodeCount,
-        linkCount,
-        warnings
-      };
+      return validateGraphStructure(parsed);
     };
 
   (FactSimRuntimeClass.prototype as any).saveKpiSummaryJson = async function (this: any, fileName?: string, pretty?: boolean): Promise<SaveKpiSummaryOutput> {
