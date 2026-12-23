@@ -22,13 +22,23 @@
       if(options?.tools?.length){body.tools=AI.toOpenAITools(options.tools);body.tool_choice='auto';}
       return body;
     }
+    _requestControl(signal){
+      const controller=new AbortController();
+      const abort=()=>controller.abort();
+      this._controller=controller;
+      signal?.addEventListener('abort',abort,{once:true});
+      return {controller,close:()=>{
+        signal?.removeEventListener('abort',abort);
+        this._controller=null;
+      }};
+    }
     async chat(messages,options={}){
-      const controller=new AbortController();this._controller=controller;options.signal?.addEventListener('abort',()=>controller.abort(),{once:true});
+      const {controller,close}=this._requestControl(options.signal);
       try{const response=await fetch(this._url('/chat/completions'),{method:'POST',headers:this._headers(),body:JSON.stringify(this._body(messages,options,false)),signal:controller.signal});if(!response.ok)throw new Error(`HTTP ${response.status}: ${await response.text()}`);return AI.normalizeOpenAIResponse(await response.json());}
-      catch(error){throw AI.providerError(error,'OpenAI-compatible request failed');}finally{this._controller=null;}
+      catch(error){throw AI.providerError(error,'OpenAI-compatible request failed');}finally{close();}
     }
     async *streamChat(messages,options={}){
-      const controller=new AbortController();this._controller=controller;options.signal?.addEventListener('abort',()=>controller.abort(),{once:true});
+      const {controller,close}=this._requestControl(options.signal);
       const calls=[];let content='',finishReason=null,usage=null;
       try{
         const response=await fetch(this._url('/chat/completions'),{method:'POST',headers:this._headers(),body:JSON.stringify(this._body(messages,options,true)),signal:controller.signal});
@@ -36,7 +46,7 @@
         const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
         while(true){const {value,done}=await reader.read();buffer+=decoder.decode(value || new Uint8Array(),{stream:!done});const events=buffer.split('\n\n');buffer=done ? '' : events.pop();for(const event of events){for(const line of event.split('\n')){if(!line.startsWith('data:'))continue;const payload=line.slice(5).trim();if(!payload || payload==='[DONE]')continue;const data=JSON.parse(payload),choice=data.choices?.[0] || {},delta=choice.delta || {};if(delta.content){content+=delta.content;yield {type:'delta',delta:delta.content};}AI.mergeToolCallDeltas(calls,delta.tool_calls);finishReason=choice.finish_reason || finishReason;usage=data.usage || usage;}}if(done)break;}
         yield {type:'done',response:{message:{role:'assistant',content,toolCalls:AI.normalizeToolCalls(calls)},finishReason,usage}};
-      }catch(error){throw AI.providerError(error,'OpenAI-compatible request failed');}finally{this._controller=null;}
+      }catch(error){throw AI.providerError(error,'OpenAI-compatible request failed');}finally{close();}
     }
     abort(){this._controller?.abort();}
     async dispose(){this.apiKey='';this._controller?.abort();await super.dispose();}

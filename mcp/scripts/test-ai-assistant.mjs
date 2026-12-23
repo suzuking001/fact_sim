@@ -566,12 +566,23 @@ try{
   check('image attachments are bounded, validated, cleared, and never sent to text-only models',Object.values(attachmentSafety).every(Boolean),attachmentSafety);
 
   const providerResults=await page.evaluate(async origin=>{
-    async function collect(provider){let text='',done=null;for await(const item of provider.streamChat([{role:'user',content:'hello'}],{})){if(item.type==='delta')text+=item.delta;if(item.type==='done')done=item.response;}return {text,content:done?.message?.content};}
-    const openai=new App.AI.OpenAICompatibleProvider();await openai.initialize({baseUrl:`${origin}/mock-openai`,modelId:'mock-model',apiKey:'temporary-test-key'});const openaiModels=await openai.getModels(),openaiChat=await openai.chat([{role:'user',content:'hello'}]),openaiStream=await collect(openai);await openai.dispose();
+    async function collect(provider,options={}){let text='',done=null;for await(const item of provider.streamChat([{role:'user',content:'hello'}],options)){if(item.type==='delta')text+=item.delta;if(item.type==='done')done=item.response;}return {text,content:done?.message?.content};}
+    const openai=new App.AI.OpenAICompatibleProvider();await openai.initialize({baseUrl:`${origin}/mock-openai`,modelId:'mock-model',apiKey:'temporary-test-key'});
+    const {signal}=new AbortController(),listeners=new Set();
+    const add=signal.addEventListener.bind(signal),remove=signal.removeEventListener.bind(signal);
+    signal.addEventListener=(type,listener,options)=>{if(type==='abort')listeners.add(listener);add(type,listener,options);};
+    signal.removeEventListener=(type,listener,options)=>{if(type==='abort')listeners.delete(listener);remove(type,listener,options);};
+    const openaiModels=await openai.getModels();
+    const openaiChat=await openai.chat([{role:'user',content:'hello'}],{signal});
+    const afterChat=listeners.size;
+    const openaiStream=await collect(openai,{signal});
+    const afterStream=listeners.size;
+    await openai.dispose();
     const ollama=new App.AI.OllamaProvider();ollama.endpoint=`${origin}/mock-ollama`;const ollamaModels=await ollama.getModels();await ollama.initialize({endpoint:`${origin}/mock-ollama`,modelId:'mock-ollama'});const ollamaChat=await ollama.chat([{role:'user',content:'hello'}]),ollamaStream=await collect(ollama);
-    return {openaiModels,openaiChat,openaiStream,openaiKeyCleared:openai.apiKey==='',ollamaModels,ollamaChat,ollamaStream};
+    return {openaiModels,openaiChat,openaiStream,openaiKeyCleared:openai.apiKey==='',afterChat,afterStream,ollamaModels,ollamaChat,ollamaStream};
   },`http://127.0.0.1:${server.address().port}`);
   check('OpenAI-compatible adapter supports models, chat, and SSE streaming',providerResults.openaiModels[0].id==='mock-model' && providerResults.openaiChat.message.content==='OpenAI reply' && providerResults.openaiStream.text==='OpenAI stream' && providerResults.openaiKeyCleared,providerResults);
+  check('OpenAI-compatible chat and SSE release the request abort listener',providerResults.afterChat===0 && providerResults.afterStream===0);
   check('Ollama adapter supports discovery, chat, and NDJSON streaming',providerResults.ollamaModels[0].id==='mock-ollama' && providerResults.ollamaChat.message.content==='Ollama reply' && providerResults.ollamaStream.text==='Ollama stream',providerResults);
 
   const timeoutResults=await page.evaluate(async origin=>{
