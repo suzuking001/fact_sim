@@ -25,6 +25,10 @@
     async dispose(){this.status='idle';this.modelId='';}
   }
 
+  function normalizeProviderEndpoint(value,fallback=''){
+    return String(value || fallback).trim().replace(/\/+$/,'');
+  }
+
   function safeJson(value,fallback={}){
     if(value && typeof value==='object')return value;
     try{return JSON.parse(String(value || '{}'));}catch(_e){return fallback;}
@@ -68,6 +72,7 @@
   }
 
   AI.AIProvider=AIProvider;
+  AI.normalizeProviderEndpoint=normalizeProviderEndpoint;
   AI.safeJson=safeJson;
   AI.normalizeToolCalls=normalizeToolCalls;
   AI.normalizeOpenAIResponse=normalizeOpenAIResponse;

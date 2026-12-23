@@ -1,7 +1,6 @@
 (function(root){
   'use strict';
   const App=root.App=root.App || {},AI=App.AI=App.AI || {};
-  function endpoint(value){return String(value || 'http://localhost:11434').trim().replace(/\/+$/,'');}
   function ollamaMessages(messages){return messages.map(message=>{
     const next={role:message.role,content:String(message.content || '')};
     if(message.tool_calls)next.tool_calls=message.tool_calls.map(call=>({function:{name:call.function?.name || '',arguments:AI.safeJson(call.function?.arguments,{})}}));
@@ -12,7 +11,7 @@
   class OllamaProvider extends AI.AIProvider{
     constructor(){super({id:'ollama',name:'Ollama',supportsTools:true,supportsStreaming:true});this.endpoint='http://localhost:11434';this.requestTimeoutMs=90000;this.generationOptions={};}
     async initialize(config={}){
-      this.endpoint=endpoint(config.endpoint);this.modelId=String(config.modelId || '').trim();
+      this.endpoint=AI.normalizeProviderEndpoint(config.endpoint,'http://localhost:11434');this.modelId=String(config.modelId || '').trim();
       const timeout=Number(config.requestTimeoutMs ?? 90000);
       this.requestTimeoutMs=Number.isFinite(timeout) && timeout>=0 && timeout<=2147483647 ? timeout : 90000;this.think=config.think ?? false;this.generationOptions=config.generationOptions || {};
       if(!this.modelId)throw new Error('Choose or enter an Ollama model.');

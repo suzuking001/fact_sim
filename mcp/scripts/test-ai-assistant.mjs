@@ -567,7 +567,7 @@ try{
 
   const providerResults=await page.evaluate(async origin=>{
     async function collect(provider,options={}){let text='',done=null;for await(const item of provider.streamChat([{role:'user',content:'hello'}],options)){if(item.type==='delta')text+=item.delta;if(item.type==='done')done=item.response;}return {text,content:done?.message?.content};}
-    const openai=new App.AI.OpenAICompatibleProvider();await openai.initialize({baseUrl:`${origin}/mock-openai`,modelId:'mock-model',apiKey:'temporary-test-key'});
+    const openai=new App.AI.OpenAICompatibleProvider();await openai.initialize({baseUrl:` ${origin}/mock-openai/ `,modelId:'mock-model',apiKey:'temporary-test-key'});
     const {signal}=new AbortController(),listeners=new Set();
     const add=signal.addEventListener.bind(signal),remove=signal.removeEventListener.bind(signal);
     signal.addEventListener=(type,listener,options)=>{if(type==='abort')listeners.add(listener);add(type,listener,options);};
@@ -578,7 +578,7 @@ try{
     const openaiStream=await collect(openai,{signal});
     const afterStream=listeners.size;
     await openai.dispose();
-    const ollama=new App.AI.OllamaProvider();ollama.endpoint=`${origin}/mock-ollama`;const ollamaModels=await ollama.getModels();await ollama.initialize({endpoint:`${origin}/mock-ollama`,modelId:'mock-ollama'});const ollamaChat=await ollama.chat([{role:'user',content:'hello'}]),ollamaStream=await collect(ollama);
+    const ollama=new App.AI.OllamaProvider();ollama.endpoint=`${origin}/mock-ollama`;const ollamaModels=await ollama.getModels();await ollama.initialize({endpoint:` ${origin}/mock-ollama/ `,modelId:'mock-ollama'});const ollamaChat=await ollama.chat([{role:'user',content:'hello'}]),ollamaStream=await collect(ollama);
     return {openaiModels,openaiChat,openaiStream,openaiKeyCleared:openai.apiKey==='',afterChat,afterStream,ollamaModels,ollamaChat,ollamaStream};
   },`http://127.0.0.1:${server.address().port}`);
   check('OpenAI-compatible adapter supports models, chat, and SSE streaming',providerResults.openaiModels[0].id==='mock-model' && providerResults.openaiChat.message.content==='OpenAI reply' && providerResults.openaiStream.text==='OpenAI stream' && providerResults.openaiKeyCleared,providerResults);

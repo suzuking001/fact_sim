@@ -1,11 +1,10 @@
 (function(root){
   'use strict';
   const App=root.App=root.App || {},AI=App.AI=App.AI || {};
-  function baseUrl(value){return String(value || '').trim().replace(/\/+$/,'');}
   class OpenAICompatibleProvider extends AI.AIProvider{
     constructor(){super({id:'openai-compatible',name:'OpenAI-compatible',supportsTools:true,supportsStreaming:true});this.baseUrl='';this.apiKey='';}
     async initialize(config={}){
-      this.baseUrl=baseUrl(config.baseUrl);this.apiKey=String(config.apiKey || '');this.modelId=String(config.modelId || '').trim();
+      this.baseUrl=AI.normalizeProviderEndpoint(config.baseUrl);this.apiKey=String(config.apiKey || '');this.modelId=String(config.modelId || '').trim();
       if(!this.baseUrl)throw new Error('Enter the API base URL.');if(!this.modelId)throw new Error('Enter a model name.');
       this.status='ready';
     }
