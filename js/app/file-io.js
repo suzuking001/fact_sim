@@ -879,9 +879,11 @@ if(btnSave){
   };
 }
 
-const btnLoad = document.getElementById('btnLoad');
-if(btnLoad){
-  btnLoad.onclick = ()=> document.getElementById('fileInput').click();
+{
+  const btnLoad = document.getElementById('btnLoad');
+  if(btnLoad){
+    btnLoad.onclick = ()=> document.getElementById('fileInput').click();
+  }
 }
 
 const btnShareUrl = document.getElementById('btnShareUrl');

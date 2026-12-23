@@ -199,7 +199,9 @@ try{
     const downloadPromise=page.waitForEvent('download');
     await click('#btnSave');const download=await downloadPromise;
     await download.saveAs(path.join(screenshots,'roundtrip.json'));
-    await loc('#fileInput').setInputFiles(path.join(screenshots,'roundtrip.json'));
+    const chooserPromise=page.waitForEvent('filechooser');
+    await click('#btnLoad');const chooser=await chooserPromise;
+    await chooser.setFiles(path.join(screenshots,'roundtrip.json'));
     await wait(()=>document.getElementById('simulationRunState').dataset.state==='ready');
     assert.equal(await page.evaluate(()=>App.graph._nodes.length),4);
   });
