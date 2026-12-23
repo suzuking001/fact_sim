@@ -4,8 +4,6 @@ import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { AddressInfo } from "node:net";
 import path from "node:path";
 
-import { Browser, BrowserContext, Page, chromium } from "playwright";
-
 import type {
   BenchmarkOutput,
   SimulationStatus,
