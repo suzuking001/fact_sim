@@ -146,7 +146,7 @@
     const label=inputStatus ? name+' · '+(root.App.i18n?.t(inputStatus) || inputStatus) : name;
     const width=Math.min(180,ctx.measureText(label).width)+(inputStatus ? 12 : 18),height=inputStatus ? 15 : 19;
     const top=inputStatus ? y-height/2 : y+radius+5;
-    // A left-side output sits next to the equipment's state text.
+    // A left-side port sits next to the equipment's state text.
     const left=portNode && x<portNode.pos[0]+portNode.size[0]/2;
     let labelCenter=x;
     if(inputStatus)labelCenter+=(left ? -1 : 1)*(width/2+radius+4);
@@ -172,8 +172,10 @@
     ctx.save();for(const row of rows){
       let point=position(canvas,row);if(!point)continue;
       const atInput=row.waitingInputSlot!==undefined;
-      const node=atInput || row.stationary || row.waitingOutputSlot!==undefined ? canvas.graph.getNodeById(row.nodeId) : null;
-      const port=atInput || node?.outputs?.length ? point : null;
+      const parked=atInput || row.stationary || row.waitingOutputSlot!==undefined;
+      const arrived=!parked && row.waiting && row.progress===1 ? canvas.graph.links[row.linkId] : null;
+      const node=parked || arrived ? canvas.graph.getNodeById(arrived?.target_id ?? row.nodeId) : null;
+      const port=atInput || arrived || node?.outputs?.length ? point : null;
       if(node && !port)point=[point[0],point[1]+node.size[1]+radius+5];
       let departingPort=null;
       let mergingInputSlot=row.mergingInputSlot;
@@ -188,7 +190,7 @@
       const atPort=nearPort(point,port,radius);
       const portNode=atPort ? node : null;
       const inputStatus=atPort && atInput ? 'Waiting to merge' : undefined;
-      if(foreground && (atPort || nearPort(point,departingPort,radius))){
+      if(foreground && (row.waiting || atPort || nearPort(point,departingPort,radius))){
         foreground.items.push({row,point,portNode,inputStatus});
       }else drawMarker(ctx,row,point,portNode,style,inputStatus);
       if(mergingInputSlot!==undefined){

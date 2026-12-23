@@ -341,6 +341,47 @@ try{
       await shot(flip ? 'port-wait-flipped' : 'port-wait');
     }
   });
+  await check('work waiting at an input is drawn in front of the node',async()=>{
+    await runtime.loadExample('sample_line2');
+    await runtime.setSimulationMode('dt');
+    const frames=await page.evaluate(()=>{
+      const canvas=App.canvas,node=App.graph.getNodeById(239);
+      const radius=Math.min(window.NODES_CONFIG?.animations?.radius || 22.5,14);
+      canvas.draw(true,true);
+      const frames=[];
+      function recordFrame(){
+        const row=WorkLinkAnimator.sample(App.graph).find(row=>row.nodeId===node.id && row.entity.typeId==='type-carrier-1');
+        const point=WorkLinkAnimator.position(canvas,row);
+        const slot=App.graph.links[row.linkId].target_slot;
+        const port=node.getConnectionPos(true,slot);
+        const atPort=point.every((value,i)=>value===port[i]);
+        const layers={front:0,back:0};
+        const restore=Object.entries({front:canvas.ctx,back:canvas.bgctx}).map(([layer,ctx])=>{
+          const roundRect=ctx.roundRect;
+          ctx.roundRect=function(x,y,w,h,...args){
+            if(w===2*radius && h===2*radius && Math.abs(x+radius-point[0])<.001 && Math.abs(y+radius-point[1])<.001)layers[layer]++;
+            roundRect.call(this,x,y,w,h,...args);
+          };
+          return ()=>{ctx.roundRect=roundRect;};
+        });
+        try{canvas.draw(true,true);}
+        finally{restore.forEach(reset=>reset());}
+        return {waiting:row.waiting,atPort,layers};
+      }
+      startSimulation();
+      try{
+        for(let step=1;step<=81;step++){
+          App.engine.update(100);
+          if(step===75 || step===81)frames.push(recordFrame());
+        }
+      }finally{stopSimulation();}
+      return frames;
+    });
+    assert.deepEqual(frames,[
+      {waiting:false,atPort:false,layers:{front:0,back:1}},
+      {waiting:true,atPort:true,layers:{front:1,back:0}}
+    ]);
+  });
   assert.deepEqual(errors,[]);
 }catch(error){
   result.failure=error.stack;
