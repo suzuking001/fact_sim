@@ -1,80 +1,12 @@
 import { createReadStream } from "node:fs";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { AddressInfo } from "node:net";
 import path from "node:path";
 
-import { Browser, BrowserContext, Page, chromium } from "playwright";
+import { Page, chromium } from "playwright";
 
-import type {
-  BenchmarkOutput,
-  SimulationStatus,
-  SinkKpi,
-  KpiSummary,
-  ScenarioBenchmarkSummary,
-  ScenarioMatrixItem,
-  ScenarioMatrixOutput,
-  ExampleListOutput,
-  SetSimulationModeOutput,
-  PlaybackSpeedOutput,
-  ResetSimulationClockOutput,
-  SnapshotOutput,
-  ExportGraphJsonOutput,
-  ImportGraphJsonOutput,
-  SetSimulationTimeOutput,
-  GraphOverviewNode,
-  GraphOverviewOutput,
-  ExportEmbeddedHtmlOutput,
-  SaveTimelineCsvOutput,
-  SaveGraphJsonOutput,
-  LoadGraphJsonFileOutput,
-  SaveScenarioReportOutput,
-  ValidateGraphJsonOutput,
-  SaveKpiSummaryOutput,
-  SaveGraphOverviewOutput,
-  OptimizationObjective,
-  CandidateEvaluationOutput,
-  CandidateRankingItem,
-  CandidateRankingOutput,
-  TopologySuggestion,
-  TopologyImprovementOutput,
-  NodeTypesOutput,
-  AddNodeOutput,
-  NodePortInfo,
-  NodePortsOutput,
-  ConnectNodesOutput,
-  DisconnectNodesOutput,
-  RemoveNodeOutput,
-  UpdateNodeOutput,
-  PortKind,
-  PortKindSlot,
-  PortKindSlotsOutput,
-  ConnectByPortKindOutput,
-  ClearGraphOutput,
-  RepairGraphLinksOutput,
-  RunSimulationForOutput,
-  BottleneckNodeReport,
-  BottleneckReportOutput,
-  NodeTypeDescriptionOutput,
-  BlueprintNodeInput,
-  BlueprintEdgeInput,
-  BuildGraphFromBlueprintOutput,
-  LineOptimizationStep,
-  OptimizeLineByBottleneckOutput,
-  BlueprintBuildOptions,
-  OptimizeLineOptions,
-  ObjectiveWeights,
-  SetTaktTargetOutput,
-  LayoutDistanceViolation,
-  ForbiddenAdjacencyViolation,
-  LayoutValidationOutput,
-  DoeParameterInput,
-  DoeParamGridInput,
-  DoeExperimentRow,
-  DesignOfExperimentsOutput,
-  SetRandomSeedOutput,
-  GetRandomSeedOutput,
-} from "./runtime-types.js";
+import type { BenchmarkOutput, ScenarioBenchmarkSummary } from "./runtime-types.js";
 import type { FactSimRuntime } from "../fact-sim-runtime.js";
 
 export function registerRuntimeMethodsGroup13(
