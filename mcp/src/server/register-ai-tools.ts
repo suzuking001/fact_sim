@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 
-import { FactSimRuntime } from "../fact-sim-runtime.js";
+import type { FactSimRuntime } from "../fact-sim-runtime.js";
 import { errorMessage, failure, log, success } from "./tool-helpers.js";
 
 const nodeIdSchema = z.union([z.string().min(1), z.number()]);
