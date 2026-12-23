@@ -424,6 +424,13 @@ function disposeGraphCanvas(canvas){
 }
 App.disposeGraphCanvas = disposeGraphCanvas;
 
+App.redrawModelAfterSimulationStep = function(){
+  if(!App.canvas || App.isRenderSuppressed?.()) return;
+  // Render the new state even when LiteGraph left the canvas clean.
+  App.canvas.setDirty(true, true);
+  App.canvas.draw();
+};
+
 function initGraph(){
   applyGraphVisualTheme();
   if(App.graph) stopSimulation();

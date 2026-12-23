@@ -59,13 +59,7 @@ function startSimulation(){
         return;
       }
       const afterMs = (typeof window.simNow === 'function') ? window.simNow() : NaN;
-      if(afterMs !== beforeMs && App.canvas && !App.isRenderSuppressed?.()){
-        // LiteGraph can leave the canvas clean while entity positions advance.
-        // Render the new state now; otherwise it may only appear on Stop's
-        // forced draw or on an unrelated node change several seconds later.
-        App.canvas.setDirty(true, true);
-        App.canvas.draw();
-      }
+      if(afterMs !== beforeMs) App.redrawModelAfterSimulationStep?.();
     }
   });
   setStateLegendVisible(true);
