@@ -132,16 +132,14 @@
   }
   function drawMarker(ctx,row,point,portNode,{radius,scale,registry,store},inputStatus){
     const [x,y]=point,type=registry.get(row.entity.typeId),appearance=type?.appearance || {},color=colors[appearance.colorTheme] || '#63666a';
-    if(inputStatus)radius=Math.min(radius,8);
     shape(ctx,x,y,radius,appearance.shape);ctx.fillStyle='#ffffff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
     if(scale < .72)return;
     const children=store.childrenOf(row.entity);
-    const spacing=inputStatus ? 5 : 9;
     for(let i=0;i<Math.min(children.length,4);i++){
-      const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*spacing,cy=y+(Math.floor(i/2)-.5)*spacing;
-      shape(ctx,cx,cy,inputStatus ? 2 : 3,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
+      const childType=registry.get(children[i].typeId),cx=x+(i%2-.5)*9,cy=y+(Math.floor(i/2)-.5)*9;
+      shape(ctx,cx,cy,3,childType?.appearance?.shape);ctx.fillStyle=colors[childType?.appearance?.colorTheme] || color;ctx.fill();
     }
-    if(children.length>4){ctx.fillStyle=color;ctx.font=inputStatus ? 'bold 8px sans-serif' : 'bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('+'+(children.length-4),x,y+(inputStatus ? 3 : 5));}
+    if(children.length>4){ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('+'+(children.length-4),x,y+5);}
     if(!inputStatus && !row.waiting && (row.progress < .12 || row.progress > .88))return;
     ctx.font='600 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     const name=String(row.entity.id || type?.name || 'Entity');

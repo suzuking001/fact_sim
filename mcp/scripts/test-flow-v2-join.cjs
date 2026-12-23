@@ -88,7 +88,8 @@ test('A Join without a preceding timer holds its work on the input port',()=>{
 
   const canvas={graph:e.g,ds:{scale:.5}};
   const noop=()=>{},markers=[];
-  const ctx={save:noop,restore:noop,beginPath:noop,fill:noop,stroke:noop,arc:(x,y)=>markers.push([x,y])};
+  const ctx={save:noop,restore:noop,beginPath:noop,fill:noop,stroke:noop,
+    arc:(x,y,radius)=>markers.push({point:[x,y],radius})};
   const id=`a:${e.s1.id}:1`,input=Array.from(e.m.getConnectionPos(true,0));
   const realNow=performance.now,wasRunning=global.isSimRunning;
   global.isSimRunning=()=>true;
@@ -98,17 +99,21 @@ test('A Join without a preceding timer holds its work on the input port',()=>{
     WorkLinkAnimator.draw(canvas,ctx);
     const row=WorkLinkAnimator.animations.find(row=>row.entityId===id);
     assert.equal(row.waitingInputSlot,0);
-    assert.deepEqual(markers[WorkLinkAnimator.animations.indexOf(row)],input);
+    const waiting=markers[WorkLinkAnimator.animations.indexOf(row)];
+    assert.deepEqual(waiting.point,input);
     assert.equal(WorkLinkAnimator.sample(e.g).find(row=>row.entityId===id).waitingInputSlot,undefined);
 
     at(e.g,5000);
     markers.length=0;
     WorkLinkAnimator.draw(canvas,ctx);
-    assert.deepEqual(markers.at(-1),input);
+    const joined=WorkLinkAnimator.animations.find(row=>row.entityId===id);
+    const moving=markers[WorkLinkAnimator.animations.indexOf(joined)];
+    assert.deepEqual(markers.at(-1),{point:input,radius:moving.radius});
+    assert.equal(waiting.radius,moving.radius);
     at(e.g,10000);
     markers.length=0;
     WorkLinkAnimator.draw(canvas,ctx);
-    assert.ok(!markers.some(([x,y])=>x===input[0] && y===input[1]));
+    assert.ok(!markers.some(({point:[x,y]})=>x===input[0] && y===input[1]));
     assert.equal(e.sink._recv.length,1);
   }finally{
     performance.now=realNow;
