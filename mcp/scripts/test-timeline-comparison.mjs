@@ -46,6 +46,43 @@ try{
     assert.equal(await dialog.isVisible(),false);
     await compare.evaluate(element=>{ if(element.ownerDocument.activeElement!==element) throw new Error('Compare button lost focus'); });
   });
+  await check('recording preserves history without sorting established rows at each event',async()=>{
+    const result=await page.evaluate(()=>{
+      const nodes=[1,2,3].map(id=>({id,title:'Machine '+id,properties:{timelineOrder:4-id},_state:'IDLE'}));
+      let now=0,sorts=0;
+      const graph={_nodes:nodes};
+      const recording=Object.create(App.timelineChart),reference=Object.create(App.timelineChart);
+      for(const chart of [recording,reference]){
+        chart.graph=graph;
+        chart.entries=new Map();
+        chart._nowSec=()=>now;
+        chart.draw=()=>{};
+      }
+      const sorted=recording._nodeList.bind(recording);
+      recording._nodeList=()=>{sorts++;return sorted();};
+      function step(time){
+        now=time;
+        recording.onStep(false);
+        reference.capture();
+      }
+      step(0);
+      sorts=0;
+      nodes[0]._state='PROCESS';
+      nodes[0]._currentWork={id:'A'};
+      step(1);
+      nodes[2]._state='WAIT';
+      step(2);
+      const steadySorts=sorts;
+      nodes.push({id:4,title:'Extra',properties:{timelineOrder:0}});
+      nodes[0].title='Renamed';
+      step(3);
+      nodes[1].properties.timelineOrder=5;
+      step(605);
+      return {steadySorts,recorded:[...recording.entries],expected:[...reference.entries]};
+    });
+    assert.equal(result.steadySorts,0);
+    assert.deepEqual(result.recorded,result.expected);
+  });
   const sampled = await page.evaluate(()=>{
     startSimulation();
     for(let step=0;step<600;step++) App.engine.update(100);

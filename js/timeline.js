@@ -141,9 +141,19 @@
       if(!this.graph) return;
       const now = this._nowSec();
       this._lastNow = now;
-      const nodes = this._nodeList();
-      for(const n of nodes){
-        this._recordNode(n, now);
+      // Multiple events can be recorded between paints. Existing rows are
+      // independent of display order, even while the model is being edited.
+      let newRows = false;
+      for(const node of this.graph._nodes || []){
+        if(!this._isTimelineNode(node)) continue;
+        if(this.entries.has(this._nodeKey(node))) this._recordNode(node, now);
+        else newRows = true;
+      }
+      // Preserve the original insertion order for new rows and after Reset.
+      if(newRows){
+        for(const node of this._nodeList()){
+          if(!this.entries.has(this._nodeKey(node))) this._recordNode(node, now);
+        }
       }
       this._prune(now);
       if(shouldDraw !== false) this.draw();
