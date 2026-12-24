@@ -157,15 +157,12 @@
       this.__sensorChartRect = null;
       this.__factInspectorDetailActionRect = null;
       this.__factInspectorDetailCardRect = null;
-      if(this.flags.collapsed) return;
+      if(this.flags.collapsed || this.properties.overlayCompactDisabled) return;
       const scale = canvas?.ds?.scale || 1;
-      const time = Number(root.simNow?.()) || 0;
       const width = this.size[0] - 24;
       const portBottom = root._measureOverlayPortBottom?.(this) || 22;
       const top = Math.max(34, portBottom + 9);
-      const steps = this.properties.flow.nodes;
-      const sensorItems = steps.filter(item=>item.kind === 'sensor');
-      if(this.properties.overlayCompactDisabled || top > this.size[1] - 6) return;
+      if(top > this.size[1] - 6) return;
       const state = this._flowRuntime?.error ? 'ERROR' : this._state || 'IDLE';
       const palette = root._getNodeStatePalette(state);
       ctx.save();
@@ -175,13 +172,16 @@
       ctx.font = '650 14px ' + graphFont;
       const status = stateSymbols[state] || '•';
       ctx.fillText(scale < .45 ? status : App.equipmentStateLabel(state),12,top,width);
-      if(sensorItems.length && scale >= .72){
-        this._drawSensorNode(ctx, sensorItems, time, top + 14);
-      }else if(scale >= .72 && top + 18 < this.size[1] - 4){
-        this._drawNodeMetrics(ctx, steps, state, time, top, width);
-      }
-      if(!sensorItems.length && scale >= .6 && (this.is_selected || this.mouseOver) && this.size[1] - top >= 54){
-        this._drawDetailsAction(ctx, width);
+      const showAction = scale >= .6 && (this.is_selected || this.mouseOver) && this.size[1] - top >= 54;
+      if(scale >= .72 || showAction){
+        const steps = this.properties.flow.nodes;
+        const sensorItems = steps.filter(item=>item.kind === 'sensor');
+        if(scale >= .72){
+          const time = Number(root.simNow?.()) || 0;
+          if(sensorItems.length) this._drawSensorNode(ctx, sensorItems, time, top + 14);
+          else if(top + 18 < this.size[1] - 4) this._drawNodeMetrics(ctx, steps, state, time, top, width);
+        }
+        if(showAction && !sensorItems.length) this._drawDetailsAction(ctx, width);
       }
       ctx.restore();
     }

@@ -426,8 +426,9 @@ App.disposeGraphCanvas = disposeGraphCanvas;
 
 App.redrawModelAfterSimulationStep = function(){
   if(!App.canvas || App.isRenderSuppressed?.()) return;
-  // Render the new state even when LiteGraph left the canvas clean.
-  App.canvas.setDirty(true, true);
+  // Equipment and work move in the foreground. LiteGraph retains any pending
+  // background invalidation from editing, selection, panning or zooming.
+  App.canvas.setDirty(true, false);
   App.canvas.draw();
 };
 
@@ -459,7 +460,11 @@ function initGraph(){
   App.canvas = new LGraphCanvas(graphElement, App.graph);
   App.canvas.render_canvas_border = false;
   App.canvas.render_shadows = false;
-  App.canvas.onSelectionChange = ()=>App.updateWorkspaceContext?.();
+  App.canvas.onSelectionChange = function(){
+    // LiteGraph only dirties the foreground here, but selected links live behind the nodes.
+    this.setDirty(true, true);
+    App.updateWorkspaceContext?.();
+  };
   if(graphElement && graphElement.style){
     graphElement.style.touchAction = 'none';
   }

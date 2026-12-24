@@ -343,6 +343,46 @@ try{
       await shot(flip ? 'port-wait-flipped' : 'port-wait');
     }
   });
+  await check('simulation reuses static wiring and redraws it after selection or navigation',async()=>{
+    await runtime.loadExample('sample_line2');
+    const paints=await page.evaluate(()=>{
+      const canvas=App.canvas;
+      const front=canvas.drawFrontCanvas,back=canvas.drawBackCanvas;
+      const draws={front:0,back:0};
+      canvas.drawFrontCanvas=function(...args){draws.front++;return front.apply(this,args);};
+      canvas.drawBackCanvas=function(...args){draws.back++;return back.apply(this,args);};
+      const paint=()=>{
+        App.resetRenderBudget();
+        App.redrawModelAfterSimulationStep();
+        return {...draws};
+      };
+      startSimulation();
+      try{
+        canvas.draw(true,true);
+        draws.front=draws.back=0;
+        for(let step=0;step<4;step++){
+          App.engine.update(100);
+          paint();
+        }
+        const steady={...draws};
+        canvas.selectNode(App.graph.getNodeById(239));
+        const selected=paint();
+        canvas.deselectAllNodes();
+        const cleared=paint();
+        canvas.setZoom(canvas.ds.scale*1.2);
+        const zoomed=paint();
+        return {steady,selected,cleared,zoomed};
+      }finally{
+        canvas.drawFrontCanvas=front;
+        canvas.drawBackCanvas=back;
+        stopSimulation();
+      }
+    });
+    assert.deepEqual(paints,{
+      steady:{front:4,back:0},selected:{front:5,back:1},
+      cleared:{front:6,back:2},zoomed:{front:7,back:3}
+    });
+  });
   await check('moving and waiting work are drawn in front of nodes',async()=>{
     await runtime.loadExample('sample_line2');
     await runtime.setSimulationMode('dt');
