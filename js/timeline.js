@@ -44,6 +44,19 @@
     return step * pow;
   }
 
+  // Resolve optional node classes once per pass, including classes loaded after startup.
+  function excludedNodeClasses(){
+    if(typeof window === 'undefined') return [];
+    return [window.SourceNode, window.SinkNode, window.NoteNode, window.CarrierConfigNode]
+      .filter(ctor => typeof ctor === 'function' && ctor.prototype);
+  }
+
+  const excludedTypes = new Set(['source', 'sink', 'note', 'carrierconfig', 'palletcarrierconfig', 'palletcarrier', 'carrierhome']);
+
+  function objectId(obj){
+    return obj && typeof obj === 'object' ? obj.id ?? null : null;
+  }
+
   class TimelineChart{
     constructor(canvas){
       this.canvas = canvas;
@@ -143,10 +156,12 @@
       this._lastNow = now;
       // Multiple events can be recorded between paints. Existing rows are
       // independent of display order, even while the model is being edited.
+      const excluded = excludedNodeClasses();
       let newRows = false;
       for(const node of this.graph._nodes || []){
-        if(!this._isTimelineNode(node)) continue;
-        if(this.entries.has(this._nodeKey(node))) this._recordNode(node, now);
+        if(!this._isTimelineNode(node, excluded)) continue;
+        const entry = this.entries.get(this._nodeKey(node));
+        if(entry) this._recordNode(node, now, entry);
         else newRows = true;
       }
       // Preserve the original insertion order for new rows and after Reset.
@@ -166,7 +181,8 @@
 
     _nodeList(){
       if(!this.graph || !Array.isArray(this.graph._nodes)) return [];
-      const nodes = this.graph._nodes.slice().filter(n => this._isTimelineNode(n));
+      const excluded = excludedNodeClasses();
+      const nodes = this.graph._nodes.filter(n => this._isTimelineNode(n, excluded));
       let needAuto = false;
       for(let i = 0; i < nodes.length; i++){
         if(this._timelineOrderOf(nodes[i]) === null){ needAuto = true; break; }
@@ -522,30 +538,16 @@
       return { rowStep, chartH, maxScroll };
     }
 
-    _isTimelineNode(node){
+    _isTimelineNode(node, excluded = excludedNodeClasses()){
       if(!node) return false;
-      // Exclude Source/Sink nodes from timeline (always waiting; not informative)
-      try{
-        const srcCtor = (typeof window !== 'undefined') ? window.SourceNode : null;
-        const sinkCtor = (typeof window !== 'undefined') ? window.SinkNode : null;
-        const noteCtor = (typeof window !== 'undefined') ? window.NoteNode : null;
-        const carrierCfgCtor = (typeof window !== 'undefined') ? window.CarrierConfigNode : null;
-        if(srcCtor && node instanceof srcCtor) return false;
-        if(sinkCtor && node instanceof sinkCtor) return false;
-        if(noteCtor && node instanceof noteCtor) return false;
-        if(carrierCfgCtor && node instanceof carrierCfgCtor) return false;
-      }catch(_e){}
-      const type = String(node.type || '').toLowerCase();
-      if(type === 'source' || type.endsWith('/source')) return false;
-      if(type === 'sink' || type.endsWith('/sink')) return false;
-      if(type === 'note' || type.endsWith('/note')) return false;
-      if(type === 'carrierconfig' || type.endsWith('/carrierconfig')) return false;
-      if(type === 'palletcarrierconfig' || type.endsWith('/palletcarrierconfig')) return false;
-      if(type === 'palletcarrier' || type.endsWith('/palletcarrier')) return false;
-      if(type === 'carrierhome' || type.endsWith('/carrierhome')) return false;
+      for(const ctor of excluded){
+        if(node instanceof ctor) return false;
+      }
+      const type = String(node.type || '');
+      const kind = type.slice(type.lastIndexOf('/') + 1).toLowerCase();
+      if(excludedTypes.has(kind)) return false;
       const title = String(node.title || '').toLowerCase();
-      if(title === 'source' || title === 'sink') return false;
-      return true;
+      return title !== 'source' && title !== 'sink';
     }
 
     _nodeKey(node){
@@ -565,6 +567,12 @@
       if(node && node._state) s = node._state;
       else if(node && typeof node._stateName === 'string') s = node._stateName;
       if(!s) return 'other';
+      switch(s){
+        case 'IDLE': return 'idle';
+        case 'PROCESS': return 'process';
+        case 'WAIT': return 'wait';
+        case 'RECOVERY': return 'recovery';
+      }
       s = String(s).toLowerCase();
       if(s.indexOf('process') === 0) return 'process';
       if(s.indexOf('wait') === 0) return 'wait';
@@ -574,31 +582,21 @@
     }
 
     _workIdFromNode(node){
-      const pick = (obj)=>{
-        if(!obj || typeof obj !== 'object') return null;
-        const id = obj.id;
-        return (id === undefined || id === null) ? null : id;
-      };
       return (
-        pick(node?._currentWork) ??
-        pick(node?._payload) ??
-        pick(node?._workOffer) ??
-        pick(node?._work1) ??
-        pick(node?._work2) ??
-        pick(node?._lastWork) ??
+        objectId(node?._currentWork) ??
+        objectId(node?._payload) ??
+        objectId(node?._workOffer) ??
+        objectId(node?._work1) ??
+        objectId(node?._work2) ??
+        objectId(node?._lastWork) ??
         null
       );
     }
 
     _agvIdFromNode(node){
-      const pick = (obj)=>{
-        if(!obj || typeof obj !== 'object') return null;
-        const id = obj.id;
-        return (id === undefined || id === null) ? null : id;
-      };
       return (
-        pick(node?._currentAgv) ??
-        pick(node?._departingAgv) ??
+        objectId(node?._currentAgv) ??
+        objectId(node?._departingAgv) ??
         null
       );
     }
@@ -825,15 +823,19 @@
       return { start, end, rows };
     }
 
-    _recordNode(node, now){
-      const key = this._nodeKey(node);
-      let entry = this.entries.get(key);
+    _recordNode(node, now, entry = this.entries.get(this._nodeKey(node))){
       if(!entry){
-        entry = { node, label: this._nodeLabel(node), segments: [], lastState: null, lastWorkId: null, lastAgvId: null };
-        this.entries.set(key, entry);
+        entry = { node, segments: [], lastState: null, lastWorkId: null, lastAgvId: null };
+        this.entries.set(this._nodeKey(node), entry);
       }
-      entry.node = node;
-      entry.label = this._nodeLabel(node);
+      // A node may be renamed in place or replaced while retaining its ID.
+      const title = node.title || node.type || 'Node';
+      if(entry.node !== node || entry.labelTitle !== title || entry.labelId !== node.id){
+        entry.node = node;
+        entry.label = this._nodeLabel(node);
+        entry.labelTitle = title;
+        entry.labelId = node.id;
+      }
       const state = this._stateFromNode(node);
       const workId = this._workIdFromNode(node);
       const agvId = this._agvIdFromNode(node);

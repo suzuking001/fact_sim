@@ -83,6 +83,39 @@ try{
     assert.equal(result.steadySorts,0);
     assert.deepEqual(result.recorded,result.expected);
   });
+  await check('timeline follows type, title and identity changes during recording',async()=>{
+    const rows=await page.evaluate(()=>{
+      const chart=Object.create(App.timelineChart);
+      const node={id:1,title:'Station',type:'factory/basic',_state:'PROCESS',_currentWork:{id:0}};
+      chart.graph={_nodes:[node]};
+      chart.entries=new Map();
+      const snapshot=time=>{
+        chart._nowSec=()=>time;
+        chart.onStep(false);
+        const entry=chart.entries.get(1);
+        return [entry.label,entry.lastState,entry.lastWorkId,entry.segments.at(-1).end];
+      };
+      const samples=[snapshot(0)];
+      node.title='SiNk';
+      node._state='WAIT';
+      samples.push(snapshot(1));
+      node.title='Renamed';
+      node.type='Factory/Note';
+      samples.push(snapshot(2));
+      node.type='factory/basic';
+      samples.push(snapshot(3));
+      chart.graph._nodes[0]={id:1,type:'Replacement',_stateName:'Recovery time',_workOffer:{id:7}};
+      samples.push(snapshot(4));
+      return samples;
+    });
+    assert.deepEqual(rows,[
+      ['Station #1','process',0,0],
+      ['Station #1','process',0,0],
+      ['Station #1','process',0,0],
+      ['Renamed #1','wait',0,3],
+      ['Replacement #1','recovery',7,4]
+    ]);
+  });
   const sampled = await page.evaluate(()=>{
     startSimulation();
     for(let step=0;step<600;step++) App.engine.update(100);
