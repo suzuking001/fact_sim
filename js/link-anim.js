@@ -56,10 +56,16 @@
         const completed=history.reduce((sum,p)=>sum+Math.max(0,p.until-p.startedAt),0),remaining=phases.filter(id=>!finished.has(id)).reduce((sum,id)=>sum+(node.properties.flow.nodes.find(n=>n.id===id)?.config.seconds || 0)*1000,0),elapsed=active ? Math.max(0,Math.min(active.until-active.startedAt,time-active.startedAt)) : 0,total=completed+remaining;
         const start=history[0]?.startedAt ?? active?.startedAt ?? time,until=active?.until ?? history.at(-1)?.until ?? time;
         const row={...visual,graph,nodeId:node.id,start,until,progress:total>0 ? Math.max(0,Math.min(1,(completed+elapsed)/total)) : 1,waiting:!active || time>=until};
-        if(!visual.signal && row.progress===1){
+        if(!visual.signal && row.waiting){
           const offer=r.offers?.find(candidate=>candidate.cellId===visual.cellId && candidate.entity.instanceId===visual.entityId);
           if(offer || cell.ready || ['fork','outPort','entityRouter'].includes(node.properties.flow.nodes.find(item=>item.id===cell.nodeId)?.kind)){
-            const slot=offer?.slot ?? waitingOutputSlot(node,cell);if(slot>=0)row.waitingOutputSlot=slot;
+            // After a Join the last incoming visual can have an empty history.
+            // The held output takes precedence over that wire's stale progress.
+            const slot=offer?.slot ?? waitingOutputSlot(node,cell);
+            if(slot>=0){
+              row.progress=1;
+              row.waitingOutputSlot=slot;
+            }
           }
         }
         const previous=byEntity.get(visual.entityId);

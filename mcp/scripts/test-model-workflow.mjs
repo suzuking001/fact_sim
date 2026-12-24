@@ -343,6 +343,52 @@ try{
       await shot(flip ? 'port-wait-flipped' : 'port-wait');
     }
   });
+  await check('a merged work waits at its actual output until the next machine accepts it',async()=>{
+    await runtime.loadExample('sample_line2');
+    await runtime.setSimulationMode('dt');
+    const frames=await page.evaluate(()=>{
+      const canvas=App.canvas,graph=canvas.graph,node=graph.getNodeById(206);
+      const downstream=graph.getNodeById(graph.links[node.outputs[0].links[0]].target_id);
+      // Hold the second input until the first is parked, then block the transfer to #63.
+      const accept=node.canAcceptEntityInput,nextAccept=downstream.canAcceptEntityInput;
+      node.canAcceptEntityInput=function(slot,entity){
+        return !(slot===1 && simNow()<72100) && accept.call(this,slot,entity);
+      };
+      downstream.canAcceptEntityInput=function(slot,entity){
+        return simNow()>=80500 && nextAccept.call(this,slot,entity);
+      };
+      startSimulation();
+      try{
+        let elapsed=0;
+        const sample=seconds=>{
+          for(;elapsed<seconds*1000;elapsed+=100)App.engine.update(100);
+          return WorkLinkAnimator.sample(graph,simNow(),true).find(row=>row.nodeId===node.id);
+        };
+        const input=sample(71);
+        const merging=sample(73);
+        const waiting=sample(78);
+        const offer=node._flowRuntime.offers.find(o=>o.entity.instanceId===waiting.entityId);
+        const point=WorkLinkAnimator.position(canvas,waiting);
+        const port=node.getConnectionPos(false,offer.slot);
+        const held=sample(80);
+        const released=sample(81);
+        return {
+          input:input.waitingInputSlot,merging:merging.mergingInputSlot,
+          sameWork:input.entityId===waiting.entityId && held.entityId===waiting.entityId,
+          slot:waiting.waitingOutputSlot,stillHeld:held.waitingOutputSlot,
+          atOutput:point[0]===port[0] && point[1]===port[1],
+          mergingAfter:waiting.mergingInputSlot,released:released?.entityId!==waiting.entityId
+        };
+      }finally{
+        node.canAcceptEntityInput=accept;
+        downstream.canAcceptEntityInput=nextAccept;
+        stopSimulation();
+      }
+    });
+    assert.deepEqual(frames,{
+      input:0,merging:0,sameWork:true,slot:0,stillHeld:0,atOutput:true,mergingAfter:undefined,released:true
+    });
+  });
   await check('simulation reuses static wiring and redraws it after selection or navigation',async()=>{
     await runtime.loadExample('sample_line2');
     const paints=await page.evaluate(()=>{
