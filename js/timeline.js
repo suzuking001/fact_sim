@@ -4,9 +4,9 @@
     return {
       stateColors: {
         process: '#2ecc71',
-        wait: '#f39c12',
+        wait: 'rgba(243,156,18,0.5)',
         recovery: '#3498db',
-        idle: '#f1c40f',
+        idle: 'rgba(241,196,15,0.5)',
         other: '#9ca3af'
       },
       background: 'rgba(255,255,255,0.08)',
