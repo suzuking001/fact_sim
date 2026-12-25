@@ -55,7 +55,7 @@ window.FactSimTranslations = [
   ['Align Left','左揃え'],['Align Right','右揃え'],['Align Top','上揃え'],['Align Bottom','下揃え'],['Align Center X','中央揃え（横）'],['Align Center Y','中央揃え（縦）'],
   ['Distribute Horizontal','横方向に均等配置'],['Distribute Vertical','縦方向に均等配置'],['Align','整列'],['Resize','サイズ変更'],['Resize selected nodes','選択ノードのサイズ変更'],['Set Size...','サイズを指定…'],['Minimum Size','最小サイズ'],
   ['Simulation','シミュレーション'],['Start / Stop','開始 / 停止'],['Sidebar buttons','サイドバーのボタン'],['Add Node / Group','ノード / グループを追加'],
-  ['File','ファイル'],['Create & edit','作成・編集'],['View & analyze','表示・分析'],['Settings','設定'],
+  ['File','ファイル'],['Settings','設定'],
   ['New','新規'],['Open','開く'],['Open a sample','サンプルを開く'],['Share & export','共有・書き出し'],
   ['Stop & sync groups','停止・同期グループ'],['Arrange & resize','配置・サイズ調整'],
   ['Fit model','全体を表示'],['Show timing chart','タイミングチャートを表示'],['Choose a node','ノードを選ぶ'],['Place on canvas','キャンバスに配置'],

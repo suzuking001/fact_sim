@@ -162,8 +162,8 @@ try {
       assert.equal(await page.locator('#btnAddNode').textContent(),language === 'ja' ? 'キャンバスに配置' : 'Place on canvas');
       const headings = await page.locator('#workspaceNodePanel h2').allTextContents();
       assert.deepEqual(headings,language === 'ja'
-        ? ['ファイル','作成・編集','表示・分析','設定']
-        : ['File','Create & edit','View & analyze','Settings']);
+        ? ['ファイル','編集','分析','設定']
+        : ['File','Edit','Analysis','Settings']);
       assert.equal(await page.evaluate(()=>{
         const control = document.getElementById('workspaceLanguageSelect').getBoundingClientRect();
         const sidebar = document.getElementById('sidebar').getBoundingClientRect();
