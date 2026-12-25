@@ -211,6 +211,27 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   border-bottom: 1px solid var(--ui-border);
 }
 #workspaceNodePanel .modelMenuExtras { border: 0; }
+#workspaceNodePanel details.modelMenuGroup { padding: 0; }
+#workspaceNodePanel details.modelMenuGroup[open] { padding-bottom: 10px; }
+#workspaceNodePanel .modelMenuGroup > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 5px 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+#workspaceNodePanel .modelMenuGroup > summary::-webkit-details-marker { display: none; }
+#workspaceNodePanel .modelMenuGroup > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid var(--ui-text-secondary);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+#workspaceNodePanel .modelMenuGroup[open] > summary::after { transform: rotate(45deg); }
+#appRoot #sidebar #workspaceNodePanel summary > h2 { margin: 0; }
 #appRoot #sidebar #workspaceNodePanel h2 {
   margin: 0 0 7px;
   font-size: var(--ui-menu-heading-size);

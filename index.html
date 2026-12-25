@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261225modelMenu" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261225modelGroups" />
   <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
@@ -221,8 +221,8 @@
     <button id="workspaceTabAI" type="button" aria-pressed="false" aria-controls="aiPanel" data-workspace-icon="bot">AI</button>
   </div>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
-    <section class="modelMenuGroup" aria-labelledby="modelFileHeading">
-      <h2 id="modelFileHeading">Open &amp; save</h2>
+    <details class="modelMenuGroup" id="modelFileGroup" open>
+      <summary><h2 id="modelFileHeading">Open &amp; save</h2></summary>
       <div id="fileControls" class="modelActions">
         <button type="button" id="btnNewModel" data-workspace-icon="newFile" title="New Model">New</button>
         <button type="button" id="btnLoad" title="Open model">Open</button>
@@ -251,9 +251,9 @@
         <button id="btnShareUrl">Copy Share Link</button>
         <button id="btnExportHtml">Export HTML</button>
       </div>
-    </section>
-    <section class="modelMenuGroup" aria-labelledby="modelEditHeading">
-      <h2 id="modelEditHeading">Create &amp; edit</h2>
+    </details>
+    <details class="modelMenuGroup" id="modelEditGroup" open>
+      <summary><h2 id="modelEditHeading">Create &amp; edit</h2></summary>
       <div id="addNodePanel">
         <div class="field">
           <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Node Type</label>
@@ -375,7 +375,7 @@
           </div>
         </details>
       </div>
-    </section>
+    </details>
     <section class="modelMenuGroup" aria-labelledby="modelReviewHeading">
       <h2 id="modelReviewHeading">Review model</h2>
       <div class="modelActions">
@@ -1064,7 +1064,7 @@ SOFTWARE.
   <script src="js/app/examples.js?v=20261224loadRevision"></script>
   <script src="js/app/file-io.js?v=20261225modelMenu"></script>
   <script src="js/app/workspace-ui.js?v=20261225modelMenu"></script>
-  <script src="js/app/ui.js?v=20261225modelMenu"></script>
+  <script src="js/app/ui.js?v=20261225modelGroups"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>

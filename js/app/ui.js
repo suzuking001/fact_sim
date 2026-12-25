@@ -1522,6 +1522,13 @@ window.beginGroupPlacement = beginGroupPlacement;
   }
 
   const collapseState = readCollapseState();
+  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup')){
+    group.open = !collapseState[group.id];
+    group.addEventListener('toggle', ()=>{
+      collapseState[group.id] = !group.open;
+      writeCollapseState(collapseState);
+    });
+  }
 
   function revealSidebarPanel(panel){
     if(!panel || nodePanel.hidden) return;
@@ -1637,6 +1644,8 @@ window.beginGroupPlacement = beginGroupPlacement;
     const panel = document.getElementById(panelId);
     if(!panel) return false;
     if(nodePanel.hidden && nodePanel.contains(panel)) App.selectWorkspaceTab?.('graph');
+    const group = panel.closest('details.modelMenuGroup');
+    if(group) group.open = true;
     if(!App.setSidebarPanelCollapsed(panelId, false)) revealSidebarPanel(panel);
     return true;
   };

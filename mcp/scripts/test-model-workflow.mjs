@@ -46,6 +46,21 @@ try{
     await page.waitForTimeout(350);
   });
   const ids=await page.evaluate(()=>Object.fromEntries(App.graph._nodes.map(n=>[n.properties.role,n.id])));
+  await check('file and editing groups fold independently and reveal the placement controls on demand',async()=>{
+    const files=loc('#modelFileGroup > summary');
+    const edit=loc('#modelEditGroup > summary');
+    await files.click();
+    assert.ok(await loc('#btnSave').isHidden());
+    assert.ok(await loc('#btnAddNode').isVisible());
+    await edit.press('Space');
+    assert.ok(await loc('#btnAddNode').isHidden());
+    assert.ok(await loc('#btnOpenNodeList').isVisible());
+    await page.evaluate(()=>App.focusSidebarPanel('addNodePanel'));
+    assert.ok(await loc('#btnAddNode').isVisible());
+    assert.ok(await loc('#btnSave').isHidden());
+    await files.press('Enter');
+    assert.ok(await loc('#btnSave').isVisible());
+  });
   await check('primary model actions stay visible while settings open and close',async()=>{
     const direct=['btnNewModel','btnLoad','btnSave','nodeKindPickerTrigger','btnAddNode','btnUndo','btnRedo','btnFit','btnOpenNodeList'];
     const checkActions=async()=>{
