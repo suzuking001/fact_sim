@@ -40,7 +40,7 @@
         this.raycaster = new T.Raycaster(); this.pointer = new T.Vector2();
         this.camera = new view3d.CameraController(this.canvas,{
           getSelectedMesh:() => this.nodes.entries.get(this.options.selectedObjectId?.())?.mesh,
-          canPanWithLeftButton:() => !this.options.isEditing?.()
+          canPanWithLeftButton:event => !this.options.onLeftPress?.(event)
         });
         this.models = new view3d.ModelLoader(this.renderer);
         this.labels = new view3d.LabelRenderer3D(this.scene);

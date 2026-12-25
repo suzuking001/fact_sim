@@ -1,8 +1,9 @@
 .languagePicker { display:inline-flex; align-items:center; gap:6px; font-size:12px; white-space:nowrap; }
 .languagePicker select { width:auto; min-width:88px; padding:5px 8px; border:1px solid #d2d2d7; border-radius:8px; background:#fff; color:#1d1d1f; font:inherit; }
-.sidebarLanguagePicker { display:flex; justify-content:flex-end; padding:6px 0 0; }
+.workspacePreferences { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; }
+.workspacePreferences .betaNotice { flex-direction:column; align-items:flex-start; gap:2px; margin:0; font-size:11px; text-transform:none; letter-spacing:normal; text-wrap:balance; }
 #appRoot #sidebarHeader { flex-direction:column; align-items:stretch; gap:4px; }
-#appRoot #sidebarHeader .sidebarLanguagePicker { width:100%; flex-shrink:0; margin:0; }
+#appRoot #sidebarHeader .sidebarLanguagePicker { margin:0; }
 .landingHeroMain { container-type:inline-size; }
 @media (max-width:600px) {
   html[lang="en"] #landingTitle { font-size:clamp(26px,10cqi,44px); line-height:1.08; }

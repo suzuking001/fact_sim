@@ -75,7 +75,7 @@ try {
     assert.deepEqual(result.spatialRestored,result.before); assert.equal(result.resetHistoryHeld,true); assert.deepEqual(result.resetUndoPosition,result.before);
     return result;
   });
-  await check('View mode uses left drag to pan and middle drag to rotate', async () => {
+  await check('View mode drags selected equipment and pans the background', async () => {
     const help = page.locator('#view3dMouseHelp');
     const guide = page.locator('#workspace3DMenu details').filter({ has:help }).locator('summary');
     await guide.click();
@@ -105,9 +105,11 @@ try {
     const panAfter = await orbit();
     const moved = await project('object',firstId);
     assert.ok(moved.x > point.x + 20 && moved.y > point.y + 10);
-    assert.deepEqual((await object(firstId)).position,before.position);
+    assert.notDeepEqual((await object(firstId)).position,before.position);
     assert.equal(await page.evaluate(() => App.view3d.editor.selectedObjectId),firstId);
-    assert.equal(panAfter.alpha,panBefore.alpha); assert.equal(panAfter.beta,panBefore.beta); assert.equal(panAfter.radius,panBefore.radius);
+    assert.deepEqual(panAfter,panBefore);
+    await press('Control+z');
+    assert.deepEqual((await object(firstId)).position,before.position);
     await page.evaluate(() => App.view3d.editor.select(null));
     await resetCamera();
     const orbitBefore = await orbit();
@@ -130,6 +132,42 @@ try {
     const cameraAfter = await orbit();
     assert.ok(Math.hypot(...cameraAfter.target.map((value,index)=>value-cameraBefore.target[index]))>0.25);
     assert.equal(cameraAfter.alpha,cameraBefore.alpha); assert.equal(cameraAfter.beta,cameraBefore.beta);
+  });
+  await check('selected equipment exposes only X, Y and Z translation handles', async () => {
+    await resetCamera();
+    await page.evaluate(id => App.factoryLayout3D.update(id,{animation:{type:'robot'}}),firstId);
+    const before = await object(firstId), center = await project('object',firstId);
+    await page.mouse.click(center.x,center.y);
+    await page.waitForFunction(() => App.view3d.editor.gizmo.center);
+    const drag = async (x,y,dx,dy) => {
+      await page.mouse.move(center.x+x,center.y+y);
+      await page.mouse.down();
+      await page.mouse.move(center.x+x+dx,center.y+y+dy,{steps:6});
+      await page.mouse.up();
+    };
+    const handles = await page.locator('.factoryGizmo [data-handle]').evaluateAll(groups => groups.map(group => group.dataset.handle));
+    assert.deepEqual(handles,['x','y','z']);
+    for(const axis of handles){
+      const {x,y} = await page.locator(`.factoryGizmo [data-handle="${axis}"]`).evaluate(group => {
+        const {a,b} = group.getScreenCTM();
+        return {x:a*50,y:b*50};
+      });
+      await drag(x,y,x,y);
+      const after = await object(firstId);
+      assert.notEqual(after.position[axis],before.position[axis]);
+      assert.deepEqual(after.rotation,before.rotation);
+      for(const key of ['x','y','z']) if(key !== axis) assert.equal(after.position[key],before.position[key]);
+      await press('Control+z');
+      assert.deepEqual((await object(firstId)).position,before.position);
+    }
+    await page.mouse.move(center.x+50,center.y);
+    await page.mouse.down();
+    await page.mouse.move(center.x+100,center.y);
+    await press('Escape');
+    await page.mouse.up();
+    assert.deepEqual((await object(firstId)).position,before.position);
+    await press('Control+z');
+    await page.evaluate(() => App.view3d.editor.select(null));
   });
   await check('wheel zoom stays anchored to either selected equipment and responds to repeated scrolling', async () => {
     const ids = await page.evaluate(() => [App.graph._nodes[0], App.graph._nodes.at(-1)]
@@ -297,6 +335,7 @@ try {
     await page.evaluate(id=>{ const connection=App.getVisualizationState().connections.find(row=>row.id===id); App.factoryLayout3D.update(App.factoryLayout3D.objectForNode(connection.to).id,{equipmentType:'agv',animation:{type:'none'}}); },connectionId);
     await runtime.setPlaybackSpeed(1,false); await runtime.startSimulation();
     await page.waitForFunction(()=>App.view3d.editor.mode==='view' && document.querySelector('[data-world-mode="edit"]').disabled);
+    await page.waitForFunction(()=>!App.view3d.editor.gizmo.center);
     await page.waitForFunction(id=>App.getVisualizationState().works.some(work=>work.connectionId===id && work.progress>0.05 && work.progress<0.9),connectionId);
     const result=await page.evaluate(id=>{
       const state=App.getVisualizationState(), viewer=App.view3d.viewer, route=state.connections.find(row=>row.id===id), work=state.works.find(row=>row.connectionId===id);

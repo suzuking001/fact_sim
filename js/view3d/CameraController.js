@@ -30,7 +30,7 @@
     }
     begin(event){
       this.completedDrag = null;
-      if(event.button === 0 && !this.canPanWithLeftButton()) return;
+      if(event.button === 0 && !this.canPanWithLeftButton(event)) return;
       if(event.button !== 0 && event.button !== 1) return;
       const gesture = { x:event.clientX, y:event.clientY, button:event.button, touch:event.pointerType === 'touch', moved:false };
       this.gestures.set(event.pointerId,gesture);

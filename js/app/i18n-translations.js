@@ -1,6 +1,7 @@
 // English source text -> Japanese display text. Add shared UI phrases here.
 window.FactSimTranslations = [
   ['Language','言語'],
+  ['Beta','ベータ版'],['We frequently update features and the interface.','機能や画面を頻繁に更新しています。'],['Frequent updates','頻繁に更新しています'],
   ['Waiting to merge','合流待ち'],['Merging','合流中'],
   ['FACT SIM - Browser-Based Discrete Event Simulation','FACT SIM - ブラウザで使える離散事象シミュレーション'],
   ['FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems.','FACT SIMは、工場・AGV・物流・交通などをブラウザ上で再現する離散事象シミュレーターです。'],
@@ -116,7 +117,8 @@ window.FactSimTranslations = [
   ['Connect an upstream node in Graph to show transport.','搬送を表示するにはGraphで前工程を接続してください。'],
   ['Select equipment','設備を選択'],['Add and connect nodes in Graph.','ノードの追加・接続はGraphで行います。'],
   ['Animation','アニメーション'],['Select equipment first','先に設備を選択してください'],
-  ['Move equipment','設備を移動'],['Finish moving','移動を終了'],['Drag equipment with the left mouse button.','設備を左ドラッグして移動します。'],
+  ['Move equipment','設備を移動'],['Finish moving','移動を終了'],['Drag equipment to move it or drag an arrow to move along one axis.','設備をドラッグすると床面に沿って移動し、矢印をドラッグするとその軸に沿って移動します。'],
+  ['Drag selected equipment','選択した設備をドラッグ'],['Move along axis','軸方向に移動'],['Drag arrow','矢印をドラッグ'],
   ['Return to Canvas and drag the equipment.','「キャンバス」に戻り、設備をドラッグして移動します。'],
   ['Position and angle','位置と角度'],['Height (m)','高さ（m）'],['Angle (°)','角度（°）'],
   ['Stop the simulation to edit.','編集するにはシミュレーションを停止してください。'],['Display settings','表示設定'],

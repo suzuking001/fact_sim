@@ -7,13 +7,13 @@
 1. **Graph** でノードを追加して接続します。配置を確定する前に3Dへ切り替えると、追加はキャンセルされます。
 2. **3D** で設備をクリックするか、左メニューの **設備** から名前とノード番号で選びます。選択はGraphと同期します。
 3. **アニメーション** で設備の動きを選びます。ロボットとコンベヤの主色は設備ごとに **モデル色** で選べます。搬送は選んだ設備の前工程から始まります。
-4. **設備を移動** を押して設備を左ドラッグします。回転ボタンで向きを変え、**位置と角度** で水平位置（X・Z）、高さ、角度を指定できます。**移動を終了** で通常のカメラ操作に戻ります。
+4. 選択した設備本体を左ドラッグすると高さを保って床面に沿って移動します。赤（X）・緑（Y、高さ）・青（Z）の矢印をドラッグするとその軸だけに沿って動きます。初期設定では0.25 m刻みで移動します。**設備を移動** を押すと、**位置と角度** から座標と角度を数値で指定できます。
 5. **表示設定** でラベルと接続線の表示を切り替えます。**ラベル** は設備名と、ワークのID・タイプ名を表示します。
 6. **床グリッド間隔（m）** で1マスの大きさを変更します。初期値は1 mで、小数も入力できます。設定値は同じブラウザで保持されます。
 
 シミュレーション中も設備の選択、カメラ操作、表示設定ができます。配置とアニメーションを変えるには停止します。配置とアニメーションの履歴はGraphの履歴と独立しています。ボタンまたはCtrl / Cmd＋Zで取り消し、Ctrl / Cmd＋YまたはCtrl / Cmd＋Shift＋Zでやり直せます。
 
-- 左ドラッグで平行移動、中ボタンドラッグで回転、ホイールでズームします。配置編集中の平行移動はShift＋中ボタンドラッグです。Escでドラッグを取り消せます。
+- 背景を左ドラッグしてカメラを平行移動、中ボタンドラッグで回転、ホイールでズームします。配置編集中の平行移動はShift＋中ボタンドラッグです。Escでドラッグを取り消せます。
 - 選択した設備を支点に回転・ズームします。空いている場所を左クリックすると選択が解除されます。
 - Graphと3Dのキャンバスでは **F** で選択対象にフォーカスし、**H** で全体を表示します。3DではWASDで地面に沿って移動し、Shift＋WASDで高速移動します。
 
@@ -117,7 +117,7 @@ App.factoryLayout3D.update('node:42', {model:'robot'});
 - VisualizationAdapter：Logical ID・状態・共有パレット・既存Work進捗を読みます。Graph座標はLogical Snapshotに含めません。
 - SpatialBinding：設備TransformとLocal Portからworld位置を求め、Logical進捗をPhysical Routeに関連付けます。
 - EquipmentAnimationController / RobotAnimator / ConveyorAnimatorは設備の動きとWorkの受け渡しを管理します。AGVAnimatorはAGVエンティティを描画します。NodeRenderer3Dは設備Transformと表示を担当します。
-- FactoryEditor3D / FactoryEditorUI：設備選択、移動・回転、アニメーション設定。編集時にCoreへ変更を加えません。
+- FactoryEditor3D / TransformGizmo3D / FactoryEditorUI：設備選択、移動・回転、アニメーション設定。編集時にCoreへ変更を加えません。
 - Viewer3D：Scene / Camera / Node / Connection / Work / Label / Modelの責務を分離。描画snapshotは最大20回/秒。schemaVersion 2の`nodes`は設備、`logicalNodes`はLogical Node、`works`はworld `position`とLogical進捗です。
 
 Three.js r187をローカル配信し、3Dタブを初めて開くときに読み込みます。WebGL 2を使用します。GLTFLoaderはモデル使用時、DracoとBasis Universalのデコーダは対応する圧縮データがあるときに読み込みます。

@@ -122,6 +122,14 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
 #appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading):hover { background: var(--ui-surface-hover); }
 #appRoot #workspaceNodePanel .sidebar-panel-collapsible::before,
 #appRoot #workspaceNodePanel .sidebar-panel-collapsible::after { content: none; }
+.betaNotice {
+  display:flex; align-items:center; gap:8px; margin:12px 0 0;
+  color:var(--ui-text-secondary); font-size:13px; line-height:1.5;
+}
+.betaBadge {
+  flex:none; padding:2px 7px; border-radius:var(--ui-radius-sm);
+  background:#e7f3fa; color:var(--ui-info); font-size:12px; font-weight:700;
+}
 #appRoot #sidebarHeader {
   flex: none;
   height: auto;
