@@ -92,6 +92,11 @@ try{
     await click('#sharePanel .panelHeader');
     assert.ok(await loc('#btnShareUrl').isVisible() && await loc('#btnExportHtml').isVisible());
     await checkActions();
+    const tools=loc('#modelEditTools > summary');
+    const toolHeaders=loc('#modelEditTools .sidebar-panel-collapsible > .panelHeader:visible');
+    assert.equal(await toolHeaders.count(),0);
+    await tools.press('Enter');
+    assert.equal(await toolHeaders.count(),4);
     await click('#groupPanel .panelHeader');
     assert.ok(await loc('#btnAddGroup').isVisible() && await loc('#btnAddSyncroGroup').isVisible());
     await click('#layoutPanel .panelHeader');
@@ -99,6 +104,12 @@ try{
     assert.equal(await loc('#btnAddGroup').isVisible(),false);
     await loc('#layoutPanel .panelHeader').press('Enter');
     assert.equal(await loc('#btnAutoLayout').isVisible(),false);
+    await tools.click();
+    assert.equal(await toolHeaders.count(),0);
+    await page.evaluate(()=>App.focusSidebarPanel('groupPanel'));
+    assert.ok(await loc('#btnAddGroup').isVisible());
+    await click('#groupPanel .panelHeader');
+    await tools.click();
     await checkActions();
     await click('#btnFit');
   });

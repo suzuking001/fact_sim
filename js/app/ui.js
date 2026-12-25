@@ -1522,9 +1522,9 @@ window.beginGroupPlacement = beginGroupPlacement;
   }
 
   const collapseState = readCollapseState();
-  // Only restore groups that start expanded. Settings starts closed on every load.
-  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup[open]')){
-    group.open = !collapseState[group.id];
+  // Settings starts closed on every load. Other groups keep their last state.
+  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup:not(#modelSettingsGroup), #modelEditTools')){
+    if(group.id in collapseState) group.open = !collapseState[group.id];
     group.addEventListener('toggle', ()=>{
       collapseState[group.id] = !group.open;
       writeCollapseState(collapseState);
@@ -1645,8 +1645,9 @@ window.beginGroupPlacement = beginGroupPlacement;
     const panel = document.getElementById(panelId);
     if(!panel) return false;
     if(nodePanel.hidden && nodePanel.contains(panel)) App.selectWorkspaceTab?.('graph');
-    const group = panel.closest('details.modelMenuGroup');
-    if(group) group.open = true;
+    for(let parent = panel.parentElement; parent && parent !== nodePanel; parent = parent.parentElement){
+      if(parent.tagName === 'DETAILS') parent.open = true;
+    }
     if(!App.setSidebarPanelCollapsed(panelId, false)) revealSidebarPanel(panel);
     return true;
   };

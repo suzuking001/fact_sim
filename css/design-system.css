@@ -246,8 +246,9 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 }
 #appRoot #sidebar #workspaceNodePanel .panelHeader::after {
   order: 1;
+  margin-inline-start: auto;
 }
-#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"])::after {
+#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"],#modelEditTools[open] > summary)::after {
   transform: rotate(45deg);
 }
 #appRoot #sidebar #workspaceNodePanel h2 {
@@ -278,6 +279,18 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   padding: 0 6px;
   border-radius: var(--ui-radius-sm);
 }
+#workspaceNodePanel #modelEditTools > summary {
+  cursor: pointer;
+  list-style: none;
+}
+#workspaceNodePanel #modelEditTools > summary::-webkit-details-marker { display: none; }
+#appRoot #sidebar #workspaceNodePanel #modelEditTools > .sidebar-panel-collapsible {
+  margin-inline-start: var(--menu-indent);
+}
+#workspaceNodePanel .entityTypesPanelBody { grid-template-columns: minmax(0,1fr); }
+#workspaceNodePanel .entityTypeRow { flex-wrap: wrap; }
+#workspaceNodePanel .entityTypeSummary { flex-basis: 72px; overflow-wrap: anywhere; }
+#workspaceNodePanel .entityTypeActions { margin-inline-start: auto; }
 #appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) {
   border-inline-start: 2px solid var(--ui-border-strong);
   padding-bottom: 8px;

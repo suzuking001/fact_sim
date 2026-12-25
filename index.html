@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261225menuShort"></script>
+  <script src="js/app/i18n-translations.js?v=20261225editTools"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261225menuShort" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261225editTools" />
   <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
@@ -277,104 +277,109 @@
         <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
         <div id="selectedNodeFields"></div>
       </details>
-      <div id="layoutPanel">
-        <div class="panelHeader">Arrange &amp; resize</div>
-        <div class="shortcuts">
-          <div class="shortcut-row">
-            <span class="shortcut-action">Auto Layout</span>
-            <select id="autoLayoutMode" class="shortcut-select" title="Auto layout mode">
-              <option value="simple">Simple</option>
-              <option value="flow" selected>Flow</option>
-              <option value="flow-group">Flow + Group</option>
-            </select>
-            <button id="btnAutoLayout" class="shortcut-btn">Layout</button>
-          </div>
-          <div class="shortcut-row">
-            <span class="shortcut-action">Selection Layout</span>
-            <select id="selectionLayoutMode" class="shortcut-select" title="Selection layout action">
-              <option value="align-left">Align Left</option>
-              <option value="align-right">Align Right</option>
-              <option value="align-top">Align Top</option>
-              <option value="align-bottom">Align Bottom</option>
-              <option value="align-center-x">Align Center X</option>
-              <option value="align-center-y">Align Center Y</option>
-              <option value="distribute-h">Distribute Horizontal</option>
-              <option value="distribute-v">Distribute Vertical</option>
-            </select>
-            <button id="btnSelectionLayout" class="shortcut-btn">Align</button>
-          </div>
-          <div class="shortcut-row">
-            <span class="shortcut-action">Resize</span>
-            <select id="resizeMode" class="shortcut-select" title="Resize selected nodes">
-              <option value="set-size">Set Size...</option>
-              <option value="min-size">Minimum Size</option>
-            </select>
-            <button id="btnResizeNodes" class="shortcut-btn">Resize</button>
-          </div>
-        </div>
-      </div>
-      <div id="backgroundPanel">
-        <div class="panelHeader">Layout Image</div>
-        <div class="btn-row">
-          <button id="bgLayoutLoadBtn">Add Image</button>
-          <button id="bgLayoutClearBtn">Remove</button>
-        </div>
-        <input type="file" id="bgLayoutFileInput" accept="image/*" hidden>
-        <div id="bgLayoutEmptyState" class="panel-help panel-help-compact">Import a floor plan or layout image, then align nodes over it.</div>
-        <div class="field">
-          <label for="bgLayoutEnabled">Show Image</label>
-          <input type="checkbox" id="bgLayoutEnabled" checked>
-        </div>
-        <div class="field">
-          <label for="bgLayoutMouseEdit">Mouse Edit</label>
-          <input type="checkbox" id="bgLayoutMouseEdit">
-        </div>
-        <details id="bgLayoutAdjustDetails" class="panelDetails">
-          <summary>Adjust Image</summary>
-          <div class="field">
-            <label for="bgLayoutX">X</label>
-            <input type="number" id="bgLayoutX" step="1" value="0">
-          </div>
-          <div class="field">
-            <label for="bgLayoutY">Y</label>
-            <input type="number" id="bgLayoutY" step="1" value="0">
-          </div>
-          <div class="field">
-            <label for="bgLayoutW">Width</label>
-            <input type="number" id="bgLayoutW" step="1" min="1" value="0">
-          </div>
-          <div class="field">
-            <label for="bgLayoutH">Height</label>
-            <input type="number" id="bgLayoutH" step="1" min="1" value="0">
-          </div>
-          <div class="field">
-            <label for="bgLayoutRotation">Rotation (deg)</label>
-            <input type="number" id="bgLayoutRotation" step="1" min="-180" max="180" value="0">
-          </div>
-          <div class="field">
-            <label for="bgLayoutOpacity">Opacity <span id="bgLayoutOpacityValue">0.35</span></label>
-            <input type="range" id="bgLayoutOpacity" min="0.05" max="1" step="0.05" value="0.35">
-          </div>
-        </details>
-      </div>
-      <div id="groupPanel">
-        <div class="panelHeader">Stop &amp; sync groups</div>
-        <div id="addGroupPanel">
-          <div class="modelSubheading">Stop Groups</div>
-          <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
-          <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
-        </div>
-        <div id="addSyncroGroupPanel">
-          <div class="modelSubheading">Syncro Groups</div>
-          <div class="syncroGroupPanelBody">
-            <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
-            <div class="syncroGroupAddRow">
-              <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
-              <button id="btnAddSyncroGroup" type="button">Add</button>
+      <details id="modelEditTools">
+        <summary class="panelHeader" data-workspace-icon="settings" data-help="Arrange nodes, add a background, or manage resources and groups.">
+          <span class="panelHeaderLabel">Editing tools</span>
+        </summary>
+        <div id="layoutPanel">
+          <div class="panelHeader">Arrange &amp; resize</div>
+          <div class="shortcuts">
+            <div class="shortcut-row">
+              <span class="shortcut-action">Auto Layout</span>
+              <select id="autoLayoutMode" class="shortcut-select" title="Auto layout mode">
+                <option value="simple">Simple</option>
+                <option value="flow" selected>Flow</option>
+                <option value="flow-group">Flow + Group</option>
+              </select>
+              <button id="btnAutoLayout" class="shortcut-btn">Layout</button>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-action">Selection Layout</span>
+              <select id="selectionLayoutMode" class="shortcut-select" title="Selection layout action">
+                <option value="align-left">Align Left</option>
+                <option value="align-right">Align Right</option>
+                <option value="align-top">Align Top</option>
+                <option value="align-bottom">Align Bottom</option>
+                <option value="align-center-x">Align Center X</option>
+                <option value="align-center-y">Align Center Y</option>
+                <option value="distribute-h">Distribute Horizontal</option>
+                <option value="distribute-v">Distribute Vertical</option>
+              </select>
+              <button id="btnSelectionLayout" class="shortcut-btn">Align</button>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-action">Resize</span>
+              <select id="resizeMode" class="shortcut-select" title="Resize selected nodes">
+                <option value="set-size">Set Size...</option>
+                <option value="min-size">Minimum Size</option>
+              </select>
+              <button id="btnResizeNodes" class="shortcut-btn">Resize</button>
             </div>
           </div>
         </div>
-      </div>
+        <div id="backgroundPanel">
+          <div class="panelHeader">Layout Image</div>
+          <div class="btn-row">
+            <button id="bgLayoutLoadBtn">Add Image</button>
+            <button id="bgLayoutClearBtn">Remove</button>
+          </div>
+          <input type="file" id="bgLayoutFileInput" accept="image/*" hidden>
+          <div id="bgLayoutEmptyState" class="panel-help panel-help-compact">Import a floor plan or layout image, then align nodes over it.</div>
+          <div class="field">
+            <label for="bgLayoutEnabled">Show Image</label>
+            <input type="checkbox" id="bgLayoutEnabled" checked>
+          </div>
+          <div class="field">
+            <label for="bgLayoutMouseEdit">Mouse Edit</label>
+            <input type="checkbox" id="bgLayoutMouseEdit">
+          </div>
+          <details id="bgLayoutAdjustDetails" class="panelDetails">
+            <summary>Adjust Image</summary>
+            <div class="field">
+              <label for="bgLayoutX">X</label>
+              <input type="number" id="bgLayoutX" step="1" value="0">
+            </div>
+            <div class="field">
+              <label for="bgLayoutY">Y</label>
+              <input type="number" id="bgLayoutY" step="1" value="0">
+            </div>
+            <div class="field">
+              <label for="bgLayoutW">Width</label>
+              <input type="number" id="bgLayoutW" step="1" min="1" value="0">
+            </div>
+            <div class="field">
+              <label for="bgLayoutH">Height</label>
+              <input type="number" id="bgLayoutH" step="1" min="1" value="0">
+            </div>
+            <div class="field">
+              <label for="bgLayoutRotation">Rotation (deg)</label>
+              <input type="number" id="bgLayoutRotation" step="1" min="-180" max="180" value="0">
+            </div>
+            <div class="field">
+              <label for="bgLayoutOpacity">Opacity <span id="bgLayoutOpacityValue">0.35</span></label>
+              <input type="range" id="bgLayoutOpacity" min="0.05" max="1" step="0.05" value="0.35">
+            </div>
+          </details>
+        </div>
+        <div id="groupPanel">
+          <div class="panelHeader">Stop &amp; sync groups</div>
+          <div id="addGroupPanel">
+            <div class="modelSubheading">Stop Groups</div>
+            <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
+            <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
+          </div>
+          <div id="addSyncroGroupPanel">
+            <div class="modelSubheading">Syncro Groups</div>
+            <div class="syncroGroupPanelBody">
+              <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
+              <div class="syncroGroupAddRow">
+                <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
+                <button id="btnAddSyncroGroup" type="button">Add</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
     </details>
     <details class="modelMenuGroup" id="modelReviewGroup" open>
       <summary><h2 id="modelReviewHeading">Analysis</h2></summary>
@@ -1065,7 +1070,7 @@ SOFTWARE.
   <script src="js/app/examples.js?v=20261224loadRevision"></script>
   <script src="js/app/file-io.js?v=20261225modelMenu"></script>
   <script src="js/app/workspace-ui.js?v=20261225modelMenu"></script>
-  <script src="js/app/ui.js?v=20261225menuShort"></script>
+  <script src="js/app/ui.js?v=20261225editTools"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
