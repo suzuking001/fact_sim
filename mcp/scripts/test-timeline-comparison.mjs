@@ -144,6 +144,19 @@ try{
     await page.mouse.click(box.x+48,box.y+26);
     assert.deepEqual(await page.evaluate(()=>App.visualization.getSelection()),[]);
   });
+  await check('model review restores a hidden chart and opens equipment comparison',async()=>{
+    const show = page.locator('#btnShowTimeline');
+    assert.equal(await show.isVisible(),false);
+    await page.evaluate(()=>App.setTimelineHidden(true,{toast:false}));
+    await show.click();
+    assert.equal(await page.locator('#timelineCanvas').isVisible(),true);
+    assert.equal(await show.isVisible(),false);
+    await page.evaluate(()=>App.setTimelineHidden(true,{toast:false}));
+    await page.locator('#btnCompareEquipment').click();
+    assert.equal(await dialog.isVisible(),true);
+    assert.equal(await tableRows.count(),sampled.rows);
+    await page.keyboard.press('Escape');
+  });
   await check('recorded durations, utilization, and both sort orders',async()=>{
     await compare.click();
     assert.equal(await tableRows.count(),sampled.rows);
@@ -192,6 +205,9 @@ try{
     const popup=await opened;
     popup.on('pageerror',recordError);
     await popup.waitForFunction(matchesCanvasSize);
+    await page.locator('#btnCompareEquipment').click();
+    await popup.locator('#timelineComparison').waitFor({state:'visible'});
+    await popup.keyboard.press('Escape');
     const initialBox=await popup.locator('#timelineCanvas').boundingBox();
     assert.ok(initialBox.height>400);
     await popup.setViewportSize({width:980,height:600});
@@ -210,8 +226,9 @@ try{
   });
   await check('mobile results take the user to the selected equipment',async()=>{
     await page.setViewportSize({width:390,height:844});
-    await page.locator('[data-mobile-panel="timeline"]').click();
-    await compare.click();
+    await page.locator('[data-mobile-panel="menu"]').click();
+    await page.locator('#btnCompareEquipment').click();
+    assert.equal(await page.locator('[data-mobile-panel="timeline"]').getAttribute('aria-pressed'),'true');
     const box=await dialog.boundingBox();
     assert.ok(box.x>=0 && box.x+box.width<=390);
     await page.screenshot({path:path.join(temporary,'after-mobile-comparison.png')});

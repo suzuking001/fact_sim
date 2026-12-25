@@ -1235,7 +1235,7 @@ function beginGroupPlacement(group){
   const p = App.canvas.__last_mouse || _defaultGraphPos();
   _setPlacementItemPos(group, 'group', p);
   App.canvas.setDirty(true, true);
-  if(typeof App.focusSidebarPanel === 'function') App.focusSidebarPanel('addGroupPanel');
+  if(typeof App.focusSidebarPanel === 'function') App.focusSidebarPanel('groupPanel');
   _notifyPlacementUi();
   App.showToast(`Placing ${_getPlacementItemLabel('group', group)}. Click on the canvas to place it. Right-click or press Esc to cancel.`);
 }
@@ -1250,6 +1250,7 @@ window.beginGroupPlacement = beginGroupPlacement;
   const pickerList = document.getElementById('nodeKindPickerList');
   const pickerIcon = document.getElementById('nodeKindPickerIcon');
   const pickerValue = document.getElementById('nodeKindPickerValue');
+  const definitionKind = document.getElementById('definitionNodeKind');
   const btn = document.getElementById('btnAddNode');
   if(!sel || !btn) return;
   const NODE_SCHEMAS = Object.fromEntries(App.NODE_CREATION_CATALOG.map(item=>[item.kind,{type:item.nodeType,templateId:item.templateId,props:[]} ]));
@@ -1307,9 +1308,11 @@ window.beginGroupPlacement = beginGroupPlacement;
   function updatePickerSelection(){
     const item = selectedCatalogItem();
     if(!item) return;
-    if(pickerValue){
-      pickerValue.toggleAttribute('data-i18n-ignore',!!item.baseKind);
-      pickerValue.textContent = item.label;
+    const customLabel = !!item.baseKind || !!App.hasNodeDefinitionOverride?.(item.kind);
+    for(const label of [pickerValue, definitionKind]){
+      if(!label) continue;
+      label.toggleAttribute('data-i18n-ignore', customLabel);
+      label.textContent = item.label;
     }
     if(pickerIcon){
       pickerIcon.innerHTML = typeof App.nodeIconSvg === 'function'
@@ -1497,20 +1500,12 @@ window.beginGroupPlacement = beginGroupPlacement;
   const overviewQuickTip = document.getElementById('overviewQuickTip');
   const bgLayoutEnabled = document.getElementById('bgLayoutEnabled');
   if(!nodePanel) return;
-  const defaultCollapseState = {
-    controls: false,
-    backgroundPanel: true,
-    entityTypesPanel: true,
-    addNodePanel: true,
-    addGroupPanel: true,
-    addSyncroGroupPanel: true,
-    advancedPanel: true,
-    shortcutPanel: true,
-    fileControls: true
-  };
-  const collapsibleIds = ['controls', 'backgroundPanel', 'entityTypesPanel', 'addNodePanel', 'addGroupPanel', 'addSyncroGroupPanel', 'advancedPanel', 'shortcutPanel', 'fileControls'];
-  const accordionIds = ['backgroundPanel', 'entityTypesPanel', 'addNodePanel', 'addGroupPanel', 'addSyncroGroupPanel', 'advancedPanel', 'shortcutPanel', 'fileControls'];
-  const collapseKey = 'fact_sim_sidebar_panels_v6';
+  const accordionIds = [
+    'controls', 'sharePanel', 'entityTypesPanel', 'groupPanel', 'layoutPanel',
+    'backgroundPanel', 'advancedPanel', 'shortcutPanel', 'developerPanel'
+  ];
+  const defaultCollapseState = Object.fromEntries(accordionIds.map(id => [id, true]));
+  const collapseKey = 'fact_sim_sidebar_panels_v7';
 
   function readCollapseState(){
     try{
@@ -1584,25 +1579,19 @@ window.beginGroupPlacement = beginGroupPlacement;
 
   function setPanelCollapsed(panel, collapsed){
     if(!panel) return;
-    panel.classList.toggle('sidebar-panel-collapsible', true);
     panel.classList.toggle('is-collapsed', !!collapsed);
-    const header = ensureHeaderChrome(panel.querySelector('.panelHeader'));
-    if(header){
-      header.setAttribute('role', 'button');
-      header.setAttribute('tabindex', '0');
-      header.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      header.dataset.collapsible = 'true';
-    }
+    const header = panel.querySelector('.panelHeader');
+    header.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     collapseState[panel.id] = !!collapsed;
-    writeCollapseState(collapseState);
   }
 
   function expandPanelExclusive(panelId){
     accordionIds.forEach((id)=>{
       const target = document.getElementById(id);
-      if(!target) return;
+      if(!target?.classList.contains('sidebar-panel-collapsible')) return;
       setPanelCollapsed(target, id !== panelId);
     });
+    writeCollapseState(collapseState);
     revealSidebarPanel(document.getElementById(panelId));
   }
 
@@ -1611,19 +1600,13 @@ window.beginGroupPlacement = beginGroupPlacement;
     if(!panel) return false;
     const header = ensureHeaderChrome(panel.querySelector('.panelHeader'));
     if(!header) return false;
-    setPanelCollapsed(panel, !!collapseState[id]);
     if(header.__collapseHooked) return true;
-    const toggle = ()=>{
-      if(panel.classList.contains('is-collapsed')){
-        if(accordionIds.includes(panel.id)) expandPanelExclusive(panel.id);
-        else{
-          setPanelCollapsed(panel, false);
-          revealSidebarPanel(panel);
-        }
-        return;
-      }
-      setPanelCollapsed(panel, true);
-    };
+    panel.classList.add('sidebar-panel-collapsible');
+    header.setAttribute('role', 'button');
+    header.setAttribute('tabindex', '0');
+    header.dataset.collapsible = 'true';
+    setPanelCollapsed(panel, !!collapseState[id]);
+    const toggle = ()=> App.setSidebarPanelCollapsed(panel.id, !panel.classList.contains('is-collapsed'));
     header.addEventListener('click', toggle);
     header.addEventListener('keydown', (e)=>{
       if(e.key !== 'Enter' && e.key !== ' ') return;
@@ -1634,17 +1617,18 @@ window.beginGroupPlacement = beginGroupPlacement;
     return true;
   }
 
-  collapsibleIds.forEach(registerCollapsiblePanel);
+  accordionIds.forEach(registerCollapsiblePanel);
   App.registerSidebarCollapsiblePanel = registerCollapsiblePanel;
 
   App.setSidebarPanelCollapsed = function(panelId, collapsed){
     const panel = document.getElementById(panelId);
-    if(!panel) return false;
+    if(!panel || !panel.classList.contains('sidebar-panel-collapsible')) return false;
     if(!collapsed && accordionIds.includes(panelId)){
       expandPanelExclusive(panelId);
       return true;
     }
     setPanelCollapsed(panel, collapsed);
+    writeCollapseState(collapseState);
     if(!collapsed) revealSidebarPanel(panel);
     return true;
   };
@@ -1653,11 +1637,7 @@ window.beginGroupPlacement = beginGroupPlacement;
     const panel = document.getElementById(panelId);
     if(!panel) return false;
     if(nodePanel.hidden && nodePanel.contains(panel)) App.selectWorkspaceTab?.('graph');
-    if(accordionIds.includes(panelId)) expandPanelExclusive(panelId);
-    else{
-      setPanelCollapsed(panel, false);
-      revealSidebarPanel(panel);
-    }
+    if(!App.setSidebarPanelCollapsed(panelId, false)) revealSidebarPanel(panel);
     return true;
   };
 
@@ -1701,17 +1681,11 @@ window.beginGroupPlacement = beginGroupPlacement;
     }
     setPanelMeta('backgroundPanel', bgSummary);
 
-    if(App.placement?.active && App.placement.kind === 'node'){
-      setPanelMeta('addNodePanel', `Placing ${_getPlacementItemLabel('node', App.placement.item)}`);
-    }else{
-      setPanelMeta('addNodePanel', getSelectedOptionLabel(nodeKindSelect, 'Quick Add'));
-    }
-
     if(App.placement?.active && App.placement.kind === 'group'){
-      setPanelMeta('addGroupPanel', `Placing ${_getPlacementItemLabel('group', App.placement.item)}`);
+      setPanelMeta('groupPanel', `Placing ${_getPlacementItemLabel('group', App.placement.item)}`);
     }else{
       const count = App.stopGroups?.listStopGroups?.(App.graph)?.length || 0;
-      setPanelMeta('addGroupPanel', `${count} group${count === 1 ? '' : 's'}`);
+      setPanelMeta('groupPanel', `${count} group${count === 1 ? '' : 's'}`);
     }
 
     const configuredFps = (typeof App.getRenderFps === 'function') ? App.getRenderFps() : (Number(renderFpsSelect?.value) || 60);
@@ -1721,8 +1695,6 @@ window.beginGroupPlacement = beginGroupPlacement;
       ? `${configuredFps}/${effectiveFps} fps · ${visualMode}`
       : `${configuredFps} fps${visualMode !== 'normal' ? ` · ${visualMode}` : ''}`;
     setPanelMeta('advancedPanel', `${getSelectedOptionLabel(simModeSelect, 'dt')} · ${renderMeta}`);
-    setPanelMeta('shortcutPanel', 'Undo · Layout');
-    setPanelMeta('fileControls', 'Save · Load · Share');
   }
 
   App.onPlacementStateChange = ()=>{

@@ -46,6 +46,28 @@ try{
     await page.waitForTimeout(350);
   });
   const ids=await page.evaluate(()=>Object.fromEntries(App.graph._nodes.map(n=>[n.properties.role,n.id])));
+  await check('primary model actions stay visible while settings open and close',async()=>{
+    const direct=['btnNewModel','btnLoad','btnSave','nodeKindPickerTrigger','btnAddNode','btnUndo','btnRedo','btnFit','btnOpenNodeList'];
+    const checkActions=async()=>{
+      for(const id of direct)assert.ok(await loc('#'+id).isVisible(),id);
+    };
+    await checkActions();
+    assert.equal(await loc('#exampleSelect').isVisible(),false);
+    await click('#controls .panelHeader');
+    assert.ok(await loc('#exampleSelect').isVisible());
+    await click('#sharePanel .panelHeader');
+    assert.ok(await loc('#btnShareUrl').isVisible() && await loc('#btnExportHtml').isVisible());
+    await checkActions();
+    await click('#groupPanel .panelHeader');
+    assert.ok(await loc('#btnAddGroup').isVisible() && await loc('#btnAddSyncroGroup').isVisible());
+    await click('#layoutPanel .panelHeader');
+    assert.ok(await loc('#btnAutoLayout').isVisible() && await loc('#btnSelectionLayout').isVisible());
+    assert.equal(await loc('#btnAddGroup').isVisible(),false);
+    await loc('#layoutPanel .panelHeader').press('Enter');
+    assert.equal(await loc('#btnAutoLayout').isVisible(),false);
+    await checkActions();
+    await click('#btnFit');
+  });
   await check('edit processing time inline',async()=>{
     const p=await coordinates(ids.equipment);
     await page.mouse.click(p.x,p.y);clicks++;
@@ -195,7 +217,6 @@ try{
     await click('#btnStart');await click('#btnStart');
   });
   await check('save and reopen compatible JSON',async()=>{
-    if(!await loc('#btnSave').isVisible())await click('#fileControls .panelHeader');
     const downloadPromise=page.waitForEvent('download');
     await click('#btnSave');const download=await downloadPromise;
     await download.saveAs(path.join(screenshots,'roundtrip.json'));

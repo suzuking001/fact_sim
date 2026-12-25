@@ -105,7 +105,7 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
   font-family: var(--ui-font);
 }
 #appRoot #sidebar .workspaceSection,
-#appRoot #sidebar #workspaceNodePanel > .sidebar-panel-collapsible {
+#appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible {
   box-sizing: border-box;
   flex-shrink: 0;
   min-width: 0;
@@ -118,13 +118,10 @@ html, body { font-family: var(--ui-font) !important; color: var(--ui-text); }
   box-shadow: none !important;
   backdrop-filter: none;
 }
-#appRoot #sidebar .workspaceSection + .workspaceSection,
-#appRoot #sidebar #workspaceNodePanel > .sidebar-panel-collapsible + .sidebar-panel-collapsible {
-  border-top: 1px solid var(--ui-border);
-}
+#appRoot #sidebar .workspaceSection + .workspaceSection { border-top: 1px solid var(--ui-border); }
 #appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading):hover { background: var(--ui-surface-hover); }
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible::before,
-#appRoot #workspaceNodePanel > .sidebar-panel-collapsible::after { content: none; }
+#appRoot #workspaceNodePanel .sidebar-panel-collapsible::before,
+#appRoot #workspaceNodePanel .sidebar-panel-collapsible::after { content: none; }
 #appRoot #sidebarHeader {
   flex: none;
   height: auto;
@@ -204,6 +201,113 @@ body.sim-running #appRoot :is(#editorRunHud,#simTimeHud) { background: transpare
 body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud {
   max-width: calc(100vw - var(--sidebar-width) - 24px);
   flex-wrap: wrap;
+}
+
+/* Model tools follow the same order on desktop, tablet and mobile. */
+#workspaceNodePanel :is(.modelMenuGroup,.modelMenuExtras) {
+  flex: none;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+#workspaceNodePanel .modelMenuExtras { border: 0; }
+#appRoot #sidebar #workspaceNodePanel h2 {
+  margin: 0 0 7px;
+  font-size: var(--ui-menu-heading-size);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ui-text);
+}
+#appRoot #sidebar #workspaceNodePanel :is(#fileControls,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel) {
+  position: static;
+  padding: 0;
+  margin: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+  border: 0;
+  gap: 6px;
+}
+#appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+#appRoot #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) { padding-bottom: 8px; }
+#appRoot #sidebar #workspaceNodePanel .panelHeader {
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 5px;
+  border-radius: var(--ui-radius-sm);
+}
+#appRoot #sidebar #workspaceNodePanel .panelHeaderLabel { font-weight: 500; }
+#appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] .panelHeaderLabel { font-weight: 650; }
+#workspaceNodePanel .workspacePanelIcon { color: var(--ui-text-secondary); }
+#appRoot #sidebar #workspaceNodePanel .modelActions {
+  display: grid;
+  grid-auto-columns: minmax(0,1fr);
+  grid-auto-flow: column;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+#appRoot #sidebar #workspaceNodePanel .modelActions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+  gap: 4px;
+  margin: 0;
+}
+#appRoot #sidebar #workspaceNodePanel .modelActions button::before { margin: 0; }
+#appRoot #sidebar #fileControls button { padding-inline: 2px !important; white-space: nowrap; }
+
+#workspaceNodePanel .menuFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#appRoot #sidebar #addNodePanel .field { margin: 0; }
+#appRoot #sidebar #nodeKindPickerLabel { font-weight: 500; font-size: 12px; }
+#appRoot #sidebar #workspaceNodePanel #addNodePanel { margin-bottom: 6px; }
+#appRoot #sidebar #btnAddNode { width: 100%; }
+#appRoot #sidebar :is(#btnAddNode,#btnAddGroup).is-cancel {
+  background: var(--ui-danger) !important;
+  border-color: var(--ui-danger) !important;
+  color: var(--ui-on-primary) !important;
+}
+#appRoot #sidebar #workspaceNodePanel .historyActions button { font-weight: 500; }
+
+#appRoot #sidebar #workspaceNodePanel .modelReviewAction:not([hidden]) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  padding: 6px;
+  border-color: transparent !important;
+  font-weight: 500;
+}
+#appRoot #sidebar #workspaceNodePanel :is(.modelSubheading,#developerPanel h3) {
+  margin: 8px 0 5px;
+  font-size: var(--ui-menu-font-size);
+  color: var(--ui-text-secondary);
+  font-weight: 600;
+}
+#workspaceNodePanel #layoutPanel .shortcut-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; }
+#layoutPanel .shortcut-action { grid-column: 1/-1; }
+#layoutPanel .shortcut-select { max-width: 100%; }
+#appRoot #sidebar #workspaceNodePanel .performanceActionsRow {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px;
+}
+#appRoot #sidebar #developerPanel .nodeDefinitionActions { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+#developerPanel #definitionNodeKind { font-weight: 500; overflow-wrap: anywhere; }
+
+
+@media (pointer: coarse) {
+  #appRoot #sidebar #workspaceNodePanel :is(.panelHeader,.modelActions button,.modelReviewAction) { min-height: 40px; }
 }
 
 /* Timeline and detail windows. */

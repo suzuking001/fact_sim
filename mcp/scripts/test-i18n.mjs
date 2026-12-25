@@ -96,9 +96,7 @@ try {
       App.entityModelForGraph(App.graph).list().forEach(type=>{ type.name = 'Save'; });
       App.graph._nodes[0].title = 'Popup test source';
     });
-    if(await page.locator('#addNodePanel .panelHeader').getAttribute('aria-expanded') === 'false'){
-      await page.locator('#addNodePanel .panelHeader').click();
-    }
+    assert.equal(await page.locator('#btnOpenNodeList').isVisible(),true);
     const listOpened = page.waitForEvent('popup');
     await page.locator('#btnOpenNodeList').click();
     const list = await listOpened;
@@ -160,6 +158,10 @@ try {
   await check('Language controls fit the sidebar in both languages', async ()=>{
     for(const language of ['en','ja']){
       await page.selectOption('#workspaceLanguageSelect',language);
+      const headings = await page.locator('#workspaceNodePanel h2').allTextContents();
+      assert.deepEqual(headings,language === 'ja'
+        ? ['開く・保存','作成・編集','モデルの確認']
+        : ['Open & save','Create & edit','Review model']);
       assert.equal(await page.evaluate(()=>{
         const control = document.getElementById('workspaceLanguageSelect').getBoundingClientRect();
         const sidebar = document.getElementById('sidebar').getBoundingClientRect();

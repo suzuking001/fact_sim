@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261223joinWait"></script>
+  <script src="js/app/i18n-translations.js?v=20261225modelMenu"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261220sidebar" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261225modelMenu" />
   <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
@@ -221,250 +221,277 @@
     <button id="workspaceTabAI" type="button" aria-pressed="false" aria-controls="aiPanel" data-workspace-icon="bot">AI</button>
   </div>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
-    <details id="selectedNodeSettings" class="panelDetails" hidden>
-      <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
-      <div id="selectedNodeFields"></div>
-    </details>
-    <div id="controls">
-      <div class="panelHeader">Examples</div>
-      <div class="control-group">
-        <label for="exampleSelect">Example</label>
-        <select id="exampleSelect" title="Examples">
-          <option value="">Choose example…</option>
-          <option value="simple">Simple</option>
-          <option value="branch">Branch</option>
-          <option value="shuttle_line5">Shuttle Line (5 Stage)</option>
-          <option value="carrier_config">Carrier Config Example</option>
-          <option value="pallet_station_demo">Pallet Station Demo</option>
-          <option value="sample_line1">Sample Line1</option>
-          <option value="sample_line2">Sample Line2</option>
-        </select>
-        <div id="exampleIntroHint" class="fieldHint">Start with a sample model, or choose Add Node to build your own flow.</div>
-        <details class="panelDetails exampleFileDetails">
-          <summary>Developer menu</summary>
-          <div class="btn-row exampleSaveActions">
-            <button id="btnOverwriteExample" type="button">Overwrite Example</button>
-          </div>
-          <div id="exampleSaveHint" class="fieldHint">Each overwrite asks for the fact_sim project root or sample folder.</div>
-        </details>
+    <section class="modelMenuGroup" aria-labelledby="modelFileHeading">
+      <h2 id="modelFileHeading">Open &amp; save</h2>
+      <div id="fileControls" class="modelActions">
+        <button type="button" id="btnNewModel" data-workspace-icon="newFile" title="New Model">New</button>
+        <button type="button" id="btnLoad" title="Open model">Open</button>
+        <button type="button" id="btnSave">Save</button>
+        <input type="file" id="fileInput" accept=".json">
       </div>
-    </div>
-    <!-- Add Node panel -->
-    <div id="addNodePanel">
-      <div class="panelHeader">Nodes</div>
-      <div class="field">
-        <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Node Type</label>
-        <select id="nodeKindSelect" hidden aria-hidden="true" tabindex="-1"></select>
-        <div id="nodeKindPicker" class="nodeKindPicker">
-          <button id="nodeKindPickerTrigger" class="nodeKindPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="nodeKindPickerLabel nodeKindPickerValue">
-            <span id="nodeKindPickerIcon" class="nodeKindPickerIcon" aria-hidden="true"></span>
-            <span id="nodeKindPickerValue" class="nodeKindPickerValue">Equipment</span>
-            <span class="nodeKindPickerChevron" aria-hidden="true">⌄</span>
-          </button>
-          <div id="nodeKindPickerList" class="nodeKindPickerList" role="listbox" aria-labelledby="nodeKindPickerLabel" hidden></div>
+      <div id="controls">
+        <div class="panelHeader">Open a sample</div>
+        <div class="control-group">
+          <label class="menuFieldLabel" for="exampleSelect">Example</label>
+          <select id="exampleSelect" title="Examples">
+            <option value="">Choose example…</option>
+            <option value="simple">Simple</option>
+            <option value="branch">Branch</option>
+            <option value="shuttle_line5">Shuttle Line (5 Stage)</option>
+            <option value="carrier_config">Carrier Config Example</option>
+            <option value="pallet_station_demo">Pallet Station Demo</option>
+            <option value="sample_line1">Sample Line1</option>
+            <option value="sample_line2">Sample Line2</option>
+          </select>
+          <div id="exampleIntroHint" class="fieldHint">Start with a sample model, or choose Add Node to build your own flow.</div>
         </div>
       </div>
-      <button id="btnAddNode">Place Node</button>
-      <button id="btnOpenNodeList" type="button">Show Node List</button>
-      <details class="panelDetails nodeDefinitionDetails">
-        <summary>Developer menu</summary>
+      <div id="sharePanel">
+        <div class="panelHeader">Share &amp; export</div>
+        <button id="btnShareUrl">Copy Share Link</button>
+        <button id="btnExportHtml">Export HTML</button>
+      </div>
+    </section>
+    <section class="modelMenuGroup" aria-labelledby="modelEditHeading">
+      <h2 id="modelEditHeading">Create &amp; edit</h2>
+      <div id="addNodePanel">
+        <div class="field">
+          <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Node Type</label>
+          <select id="nodeKindSelect" hidden aria-hidden="true" tabindex="-1"></select>
+          <div id="nodeKindPicker" class="nodeKindPicker">
+            <button id="nodeKindPickerTrigger" class="nodeKindPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="nodeKindPickerLabel nodeKindPickerValue">
+              <span id="nodeKindPickerIcon" class="nodeKindPickerIcon" aria-hidden="true"></span>
+              <span id="nodeKindPickerValue" class="nodeKindPickerValue">Equipment</span>
+              <span class="nodeKindPickerChevron" aria-hidden="true">⌄</span>
+            </button>
+            <div id="nodeKindPickerList" class="nodeKindPickerList" role="listbox" aria-labelledby="nodeKindPickerLabel" hidden></div>
+          </div>
+        </div>
+        <button id="btnAddNode">Place Node</button>
+      </div>
+      <div class="modelActions historyActions">
+        <button type="button" id="btnUndo" data-workspace-icon="undo" aria-keyshortcuts="Control+Z Meta+Z" title="Ctrl + Z">Undo</button>
+        <button type="button" id="btnRedo" data-workspace-icon="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Y Meta+Shift+Z" title="Ctrl + Y / Ctrl + Shift + Z">Redo</button>
+      </div>
+      <details id="selectedNodeSettings" class="panelDetails" hidden>
+        <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
+        <div id="selectedNodeFields"></div>
+      </details>
+      <div id="groupPanel">
+        <div class="panelHeader">Stop &amp; sync groups</div>
+        <div id="addGroupPanel">
+          <div class="modelSubheading">Stop Groups</div>
+          <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
+          <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
+        </div>
+        <div id="addSyncroGroupPanel">
+          <div class="modelSubheading">Syncro Groups</div>
+          <div class="syncroGroupPanelBody">
+            <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
+            <div class="syncroGroupAddRow">
+              <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
+              <button id="btnAddSyncroGroup" type="button">Add</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="layoutPanel">
+        <div class="panelHeader">Layout &amp; alignment</div>
+        <div class="shortcuts">
+          <div class="shortcut-row">
+            <span class="shortcut-action">Auto Layout</span>
+            <select id="autoLayoutMode" class="shortcut-select" title="Auto layout mode">
+              <option value="simple">Simple</option>
+              <option value="flow" selected>Flow</option>
+              <option value="flow-group">Flow + Group</option>
+            </select>
+            <button id="btnAutoLayout" class="shortcut-btn">Layout</button>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Selection Layout</span>
+            <select id="selectionLayoutMode" class="shortcut-select" title="Selection layout action">
+              <option value="align-left">Align Left</option>
+              <option value="align-right">Align Right</option>
+              <option value="align-top">Align Top</option>
+              <option value="align-bottom">Align Bottom</option>
+              <option value="align-center-x">Align Center X</option>
+              <option value="align-center-y">Align Center Y</option>
+              <option value="distribute-h">Distribute Horizontal</option>
+              <option value="distribute-v">Distribute Vertical</option>
+            </select>
+            <button id="btnSelectionLayout" class="shortcut-btn">Align</button>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Resize</span>
+            <select id="resizeMode" class="shortcut-select" title="Resize selected nodes">
+              <option value="set-size">Set Size...</option>
+              <option value="min-size">Minimum Size</option>
+            </select>
+            <button id="btnResizeNodes" class="shortcut-btn">Resize</button>
+          </div>
+        </div>
+      </div>
+      <div id="backgroundPanel">
+        <div class="panelHeader">Layout Image</div>
+        <div class="btn-row">
+          <button id="bgLayoutLoadBtn">Add Image</button>
+          <button id="bgLayoutClearBtn">Remove</button>
+        </div>
+        <input type="file" id="bgLayoutFileInput" accept="image/*" hidden>
+        <div id="bgLayoutEmptyState" class="panel-help panel-help-compact">Import a floor plan or layout image, then align nodes over it.</div>
+        <div class="field">
+          <label for="bgLayoutEnabled">Show Image</label>
+          <input type="checkbox" id="bgLayoutEnabled" checked>
+        </div>
+        <div class="field">
+          <label for="bgLayoutMouseEdit">Mouse Edit</label>
+          <input type="checkbox" id="bgLayoutMouseEdit">
+        </div>
+        <details id="bgLayoutAdjustDetails" class="panelDetails">
+          <summary>Adjust Image</summary>
+          <div class="field">
+            <label for="bgLayoutX">X</label>
+            <input type="number" id="bgLayoutX" step="1" value="0">
+          </div>
+          <div class="field">
+            <label for="bgLayoutY">Y</label>
+            <input type="number" id="bgLayoutY" step="1" value="0">
+          </div>
+          <div class="field">
+            <label for="bgLayoutW">Width</label>
+            <input type="number" id="bgLayoutW" step="1" min="1" value="0">
+          </div>
+          <div class="field">
+            <label for="bgLayoutH">Height</label>
+            <input type="number" id="bgLayoutH" step="1" min="1" value="0">
+          </div>
+          <div class="field">
+            <label for="bgLayoutRotation">Rotation (deg)</label>
+            <input type="number" id="bgLayoutRotation" step="1" min="-180" max="180" value="0">
+          </div>
+          <div class="field">
+            <label for="bgLayoutOpacity">Opacity <span id="bgLayoutOpacityValue">0.35</span></label>
+            <input type="range" id="bgLayoutOpacity" min="0.05" max="1" step="0.05" value="0.35">
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="modelMenuGroup" aria-labelledby="modelReviewHeading">
+      <h2 id="modelReviewHeading">Review model</h2>
+      <div class="modelActions">
+        <button type="button" id="btnFit" data-workspace-icon="target" aria-keyshortcuts="H" title="H">Fit all</button>
+        <button type="button" id="btnOpenNodeList">Node list</button>
+      </div>
+      <button type="button" id="btnShowTimeline" hidden class="modelReviewAction" data-workspace-icon="timeline">Show timing chart</button>
+      <button type="button" id="btnCompareEquipment" class="modelReviewAction" data-workspace-icon="compare">Compare equipment activity</button>
+    </section>
+    <div class="modelMenuExtras">
+      <div id="advancedPanel">
+        <div class="panelHeader">Run &amp; rendering</div>
+        <div class="control-group">
+          <label for="renderFpsSelect">Render FPS</label>
+          <select id="renderFpsSelect">
+            <option value="15">15</option>
+            <option value="30">30</option>
+            <option value="60" selected>60</option>
+          </select>
+        </div>
+        <div class="control-group realtimeFpsGroup">
+          <label for="realtimeFpsValue">Realtime FPS</label>
+          <div id="realtimeFpsValue" class="realtimeFpsValue">--</div>
+        </div>
+        <div class="control-group realtimeFactorGroup">
+          <label for="realtimeFactorValue">Realtime Speed</label>
+          <div id="realtimeFactorValue" class="realtimeFactorValue">--</div>
+        </div>
+        <div class="control-group">
+          <label for="simModeSelect">Engine</label>
+          <select id="simModeSelect">
+            <option value="dt">dt (0.1s fixed)</option>
+            <option value="event">event (heap) · Recommended</option>
+            <option value="event-fast">event-fast (compiled)</option>
+          </select>
+          <div id="simModeHint" class="fieldHint"><strong>Recommended.</strong> Event scheduling skips unchanged nodes and preserves strict parity with dt.</div>
+        </div>
+      </div>
+      <div id="shortcutPanel">
+        <div class="panelHeader">Keyboard shortcuts</div>
+        <div class="shortcuts">
+          <div class="shortcut-group-label">Most Used</div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Save model</span>
+            <kbd class="shortcut-key" id="saveShortcutKey"></kbd>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Box Select</span>
+            <span class="shortcut-key">Ctrl + Drag</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Copy</span>
+            <span class="shortcut-key">Ctrl + C</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Paste</span>
+            <span class="shortcut-key">Ctrl + V</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Delete Selected Node</span>
+            <span class="shortcut-key">Delete</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Undo</span>
+            <span class="shortcut-key">Ctrl + Z</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Redo</span>
+            <span class="shortcut-key">Ctrl + Y / Ctrl + Shift + Z</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-group-label">Layout</div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Fit to Screen</span>
+            <span class="shortcut-key">Mouse Wheel x2</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-group-label">Simulation</div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Start / Pause</span>
+            <span class="shortcut-key">Simulation controls</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-action">Add Node / Group</span>
+            <span class="shortcut-key">Enter / Ctrl + Enter</span>
+            <span class="shortcut-spacer"></span>
+          </div>
+        </div>
+      </div>
+      <div id="developerPanel">
+        <div class="panelHeader">Developer menu</div>
+        <h3>Sample files</h3>
+        <div class="btn-row exampleSaveActions">
+          <button id="btnOverwriteExample" type="button">Overwrite Example</button>
+        </div>
+        <div id="exampleSaveHint" class="fieldHint">Each overwrite asks for the fact_sim project root or sample folder.</div>
+        <h3><span>Node definitions</span> <span id="definitionNodeKind"></span></h3>
         <div class="nodeDefinitionActions">
           <button id="btnEditNodeDefinition" type="button">Edit Definition</button>
           <button id="btnDuplicateNodeDefinition" type="button">Duplicate as New</button>
           <button id="btnRemoveNodeDefinition" type="button" class="button-secondary">Reset Definition</button>
         </div>
         <div id="nodeDefinitionHint" class="fieldHint">Edit the selected type. Saved changes apply to newly placed nodes.</div>
-      </details>
-    </div>
-    <div id="addGroupPanel">
-      <div class="panelHeader">Stop Groups</div>
-      <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
-      <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
-    </div>
-    <div id="addSyncroGroupPanel">
-      <div class="panelHeader">Syncro Groups</div>
-      <div class="syncroGroupPanelBody">
-        <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
-        <div class="syncroGroupAddRow">
-          <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
-          <button id="btnAddSyncroGroup" type="button">Add</button>
-        </div>
-      </div>
-    </div>
-    <div id="backgroundPanel">
-      <div class="panelHeader">Layout Image</div>
-      <div class="btn-row">
-        <button id="bgLayoutLoadBtn">Add Image</button>
-        <button id="bgLayoutClearBtn">Remove</button>
-      </div>
-      <input type="file" id="bgLayoutFileInput" accept="image/*" hidden>
-      <div id="bgLayoutEmptyState" class="panel-help panel-help-compact">Import a floor plan or layout image, then align nodes over it.</div>
-      <div class="field">
-        <label for="bgLayoutEnabled">Show Image</label>
-        <input type="checkbox" id="bgLayoutEnabled" checked>
-      </div>
-      <div class="field">
-        <label for="bgLayoutMouseEdit">Mouse Edit</label>
-        <input type="checkbox" id="bgLayoutMouseEdit">
-      </div>
-      <details id="bgLayoutAdjustDetails" class="panelDetails">
-        <summary>Adjust Image</summary>
-        <div class="field">
-          <label for="bgLayoutX">X</label>
-          <input type="number" id="bgLayoutX" step="1" value="0">
-        </div>
-        <div class="field">
-          <label for="bgLayoutY">Y</label>
-          <input type="number" id="bgLayoutY" step="1" value="0">
-        </div>
-        <div class="field">
-          <label for="bgLayoutW">Width</label>
-          <input type="number" id="bgLayoutW" step="1" min="1" value="0">
-        </div>
-        <div class="field">
-          <label for="bgLayoutH">Height</label>
-          <input type="number" id="bgLayoutH" step="1" min="1" value="0">
-        </div>
-        <div class="field">
-          <label for="bgLayoutRotation">Rotation (deg)</label>
-          <input type="number" id="bgLayoutRotation" step="1" min="-180" max="180" value="0">
-        </div>
-        <div class="field">
-          <label for="bgLayoutOpacity">Opacity <span id="bgLayoutOpacityValue">0.35</span></label>
-          <input type="range" id="bgLayoutOpacity" min="0.05" max="1" step="0.05" value="0.35">
-        </div>
-      </details>
-    </div>
-    <div id="advancedPanel">
-      <div class="panelHeader">Performance</div>
-      <div class="control-group">
-        <label for="renderFpsSelect">Render FPS</label>
-        <select id="renderFpsSelect">
-          <option value="15">15</option>
-          <option value="30">30</option>
-          <option value="60" selected>60</option>
-        </select>
-      </div>
-      <div class="control-group realtimeFpsGroup">
-        <label for="realtimeFpsValue">Realtime FPS</label>
-        <div id="realtimeFpsValue" class="realtimeFpsValue">--</div>
-      </div>
-      <div class="control-group realtimeFactorGroup">
-        <label for="realtimeFactorValue">Realtime Speed</label>
-        <div id="realtimeFactorValue" class="realtimeFactorValue">--</div>
-      </div>
-      <div class="control-group">
-        <label for="simModeSelect">Engine</label>
-        <select id="simModeSelect">
-          <option value="dt">dt (0.1s fixed)</option>
-          <option value="event">event (heap) · Recommended</option>
-          <option value="event-fast">event-fast (compiled)</option>
-        </select>
-        <div id="simModeHint" class="fieldHint"><strong>Recommended.</strong> Event scheduling skips unchanged nodes and preserves strict parity with dt.</div>
-      </div>
-      <details id="performanceDiagnosticsDetails" class="panelDetails">
-        <summary>Developer menu</summary>
+        <h3>Engine diagnostics</h3>
         <div class="performanceActionsRow">
           <button id="btnBenchmark">Speed Test</button>
           <button id="btnEngineTest" class="button-secondary">Validate Engines</button>
         </div>
         <div class="fieldHint">Use these when comparing engine speed or checking parity.</div>
-      </details>
       </div>
-      <div id="shortcutPanel">
-        <div class="panelHeader">Canvas Tools</div>
-        <div class="shortcuts">
-        <div class="shortcut-group-label">Most Used</div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Box Select</span>
-          <span class="shortcut-key">Ctrl + Drag</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Copy</span>
-          <span class="shortcut-key">Ctrl + C</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Paste</span>
-          <span class="shortcut-key">Ctrl + V</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Delete Selected Node</span>
-          <span class="shortcut-key">Delete</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Undo</span>
-          <span class="shortcut-key">Ctrl + Z</span>
-          <button id="btnUndo" class="shortcut-btn">Undo</button>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Redo</span>
-          <span class="shortcut-key">Ctrl + Y / Ctrl + Shift + Z</span>
-          <button id="btnRedo" class="shortcut-btn">Redo</button>
-        </div>
-        <div class="shortcut-group-label">Layout</div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Fit to Screen</span>
-          <span class="shortcut-key">Mouse Wheel x2</span>
-          <button id="btnFit" class="shortcut-btn">Fit</button>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Auto Layout</span>
-          <select id="autoLayoutMode" class="shortcut-select" title="Auto layout mode">
-            <option value="simple">Simple</option>
-            <option value="flow" selected>Flow</option>
-            <option value="flow-group">Flow + Group</option>
-          </select>
-          <button id="btnAutoLayout" class="shortcut-btn">Layout</button>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Selection Layout</span>
-          <select id="selectionLayoutMode" class="shortcut-select" title="Selection layout action">
-            <option value="align-left">Align Left</option>
-            <option value="align-right">Align Right</option>
-            <option value="align-top">Align Top</option>
-            <option value="align-bottom">Align Bottom</option>
-            <option value="align-center-x">Align Center X</option>
-            <option value="align-center-y">Align Center Y</option>
-            <option value="distribute-h">Distribute Horizontal</option>
-            <option value="distribute-v">Distribute Vertical</option>
-          </select>
-          <button id="btnSelectionLayout" class="shortcut-btn">Align</button>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Resize</span>
-          <select id="resizeMode" class="shortcut-select" title="Resize selected nodes">
-            <option value="set-size">Set Size...</option>
-            <option value="min-size">Minimum Size</option>
-          </select>
-          <button id="btnResizeNodes" class="shortcut-btn">Resize</button>
-        </div>
-        <div class="shortcut-group-label">Simulation</div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Start / Pause</span>
-          <span class="shortcut-key">Simulation controls</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-        <div class="shortcut-row">
-          <span class="shortcut-action">Add Node / Group</span>
-          <span class="shortcut-key">Enter / Ctrl + Enter</span>
-          <span class="shortcut-spacer"></span>
-        </div>
-      </div>
-    </div>
-    <div id="fileControls">
-      <div class="panelHeader">Project</div>
-      <div class="projectActionsGrid">
-        <button id="btnSave">Save model</button>
-        <button id="btnLoad">Open model</button>
-        <button id="btnShareUrl">Copy Share Link</button>
-        <button id="btnExportHtml">Export HTML</button>
-        <button id="btnNewModel" type="button">New Model</button>
-      </div>
-      <input type="file" id="fileInput" accept=".json">
     </div>
   </section>
   <section id="workspace3DMenu" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTab3D" hidden>
@@ -1029,15 +1056,15 @@ SOFTWARE.
   <script src="js/app/flow-status.js?v=20260926sensor"></script>
   <script src="js/app/flow-view.js?v=20261221connectionsHistory"></script>
   <script src="js/app/sensor-chart-ui.js?v=20261221sensorLabels"></script>
-  <script src="js/app/entity-ui.js?v=20261221modelControls"></script>
+  <script src="js/app/entity-ui.js?v=20261225modelMenu"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
   <script src="js/app/timeline-comparison.js?v=20261221comparison"></script>
-  <script src="js/app/timeline-init.js?v=20261222popoutSize"></script>
+  <script src="js/app/timeline-init.js?v=20261225modelMenu"></script>
   <script src="js/app/graph-init.js?v=20261224reuseLinks"></script>
   <script src="js/app/examples.js?v=20261224loadRevision"></script>
-  <script src="js/app/file-io.js?v=20261224loadRevision"></script>
-  <script src="js/app/workspace-ui.js?v=20261221modelControls"></script>
-  <script src="js/app/ui.js?v=20261221modelControls"></script>
+  <script src="js/app/file-io.js?v=20261225modelMenu"></script>
+  <script src="js/app/workspace-ui.js?v=20261225modelMenu"></script>
+  <script src="js/app/ui.js?v=20261225modelMenu"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>

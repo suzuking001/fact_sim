@@ -17,7 +17,8 @@ const server=createServer(async(req,res)=>{
   }catch{res.statusCode=404;res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const browser=await chromium.launch({channel:'msedge',headless:true});
+const executablePath=process.env.FACTSIM_TEST_BROWSER;
+const browser=await chromium.launch({headless:true,...(executablePath ? {executablePath} : {channel:'msedge'})});
 const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'}),errors=[];
 page.on('pageerror',error=>errors.push(String(error)));
 try{
@@ -26,9 +27,9 @@ try{
   await page.evaluate(()=>window.stopSimulation?.());
   let graphBefore=await page.evaluate(()=>JSON.stringify(App.serializeGraphData()));
 
-  await page.locator('#addNodePanel .panelHeader').click();
-  await page.locator('.nodeDefinitionDetails > summary').click();
+  await page.locator('#developerPanel .panelHeader').click();
   await page.evaluate(()=>{const select=document.getElementById('nodeKindSelect');select.value='source';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  assert.equal(await page.locator('#definitionNodeKind').textContent(),await page.locator('#nodeKindPickerValue').textContent());
   await page.getByRole('button',{name:'Edit Definition',exact:true}).click();
   await page.locator('.nodeDefinitionEditor').waitFor({state:'visible'});
   assert.equal(await page.locator('.nodeDefinitionEditor .flowNode[data-kind="sourceSequence"]').count(),1);

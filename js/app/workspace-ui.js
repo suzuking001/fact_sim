@@ -17,6 +17,12 @@
     stop: '<circle cx="4" cy="12" r="2"/><path d="M6 12h4M11 6h10v12H11z"/>',
     pause: '<circle cx="4" cy="12" r="2"/><path d="M6 12h4M13 6v12m6-12v12"/>',
     reset: '<path d="M6 8a8 8 0 1 1-1 7M3 4v5h6"/><circle cx="5" cy="15" r="1.8"/>',
+    newFile: '<path d="M14 3H5v18h14V8zM14 3v5h5M9 14h6m-3-3v6"/>',
+    undo: '<path d="M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7v1"/>',
+    redo: '<path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v1"/>',
+    timeline: '<path d="M3 4v16h18M6 7h7v3H6zM10 14h10v3H10z"/>',
+    compare: '<path d="M3 20h18M5 16V9h3v7zm6 0V4h3v12zm6 0v-5h3v5z"/>',
+    keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/>',
     save: '<path d="M5 4h14v16H5zM9 4v5h6V4M9 20v-6h6v6"/><circle cx="12" cy="9" r="1.4"/>',
     share: '<circle cx="4" cy="12" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M6 12c5 0 6-7 11-7M6 12c5 0 6 7 11 7"/>',
     export: '<path d="M5 5v15h15M10 14c2-5 5-7 10-8M15 5h6v6"/><circle cx="10" cy="14" r="2"/>',
@@ -37,15 +43,15 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>'
   };
   const panels = {
-    controls: ['example', 'Choose an example model or manage its sample files.'],
-    addNodePanel: ['add', 'Place a node or open the node list in a separate window.'],
+    controls: ['example', 'Choose a sample model.'],
+    sharePanel: ['share', 'Copy a share link or export the model as HTML.'],
     entityTypesPanel: ['types', 'Define the items and resources that move through your model.'],
-    addGroupPanel: ['group', 'Manage stop groups and their shared recovery time settings.'],
-    addSyncroGroupPanel: ['syncro', 'Create a synchronization group for nodes that must move together.'],
+    groupPanel: ['group', 'Manage stop groups and synchronization groups.'],
+    layoutPanel: ['layout', 'Arrange, align and resize nodes.'],
     backgroundPanel: ['image', 'Add a floor plan and align the model over it.'],
-    advancedPanel: ['performance', 'Adjust the simulation engine, rendering, and diagnostics.'],
-    shortcutPanel: ['tools', 'Arrange the graph, undo edits, and find keyboard shortcuts.'],
-    fileControls: ['folder', 'Save, open, export, or share your model.']
+    advancedPanel: ['performance', 'Set the simulation engine and rendering frame rate.'],
+    shortcutPanel: ['keyboard', 'Find shortcuts for editing and simulation.'],
+    developerPanel: ['gear', 'Manage sample files, node definitions and engine tests.']
   };
   App.workspaceIconSvg = function(key){
     const name = panels[key]?.[0] || key;
@@ -190,9 +196,6 @@
       }else if(focus) App.focusGraphSelection();
       else fitToScreen({ silent:true });
     });
-    // DOM order matches both the visual hierarchy and keyboard navigation.
-    const controls = document.getElementById('controls');
-    controls.after(document.getElementById('addNodePanel'));
     const helpSource = (id, target)=>{
       const source = document.getElementById(id);
       const trigger = document.querySelector(target);

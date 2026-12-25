@@ -230,7 +230,7 @@
     if(document.getElementById('entityTypesPanel')) return;
     const panel = document.createElement('div'); panel.id = 'entityTypesPanel';
     panel.innerHTML = '<div class="panelHeader">Entity Types</div><div id="entityTypesPanelBody" class="entityTypesPanelBody"></div>';
-    const anchor = document.getElementById('addNodePanel');
+    const anchor = document.getElementById('groupPanel');
     if(anchor?.parentNode) anchor.parentNode.insertBefore(panel, anchor);
     App.registerSidebarCollapsiblePanel?.('entityTypesPanel');
     renderTypeManager();
@@ -438,7 +438,7 @@
   function installSyncroGroups(){
     const list=document.getElementById('syncroGroupsList');if(!list)return;
     const render=()=>{list.replaceChildren();for(const group of App.graph?.extra?.syncroGroups || []){const row=document.createElement('div');row.className='syncroGroupRow';const marker=document.createElement('span');marker.className='syncroGroupMarker';marker.setAttribute('aria-hidden','true');if(typeof App.workspaceIconSvg==='function')marker.innerHTML=App.workspaceIconSvg('syncro');const name=document.createElement('strong');name.className='syncroGroupName';name.textContent=group.name;name.title=group.name;row.append(marker,name);list.append(row);}};
-    document.getElementById('btnAddSyncroGroup').onclick=()=>{const input=document.getElementById('syncroGroupName'),name=input.value.trim();if(!name){App.showToast?.('Enter a SyncroGroup name.');return;}try{App.FlowModel.addSyncroGroup(App.graph,name);}catch(error){App.showToast?.(error.message);return;}input.value='';render();App.selectionInspector?.refresh();};render();root.addEventListener('factsim:graph-applied',render);App.registerSidebarCollapsiblePanel?.('addSyncroGroupPanel');
+    document.getElementById('btnAddSyncroGroup').onclick=()=>{const input=document.getElementById('syncroGroupName'),name=input.value.trim();if(!name){App.showToast?.('Enter a SyncroGroup name.');return;}try{App.FlowModel.addSyncroGroup(App.graph,name);}catch(error){App.showToast?.(error.message);return;}input.value='';render();App.selectionInspector?.refresh();};render();root.addEventListener('factsim:graph-applied',render);
   }
   App.refreshEntityTypeManager=renderTypeManager;
   const install=()=>{installTypePanel();enhanceInspector();installSyncroGroups();};

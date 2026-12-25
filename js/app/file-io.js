@@ -847,10 +847,11 @@ App.loadSharedGraphFromUrl = async function(){
 const btnSave = document.getElementById('btnSave');
 if(btnSave){
   btnSave.setAttribute('aria-keyshortcuts', 'Control+S Meta+S');
-  const shortcut = document.createElement('kbd');
-  shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ S' : 'Ctrl + S';
-  shortcut.style.marginInlineStart = 'auto';
-  btnSave.append(shortcut);
+  const shortcut = document.getElementById('saveShortcutKey');
+  if(shortcut){
+    shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ S' : 'Ctrl + S';
+    btnSave.title = shortcut.textContent;
+  }
   window.addEventListener('keydown', event => {
     if(event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey ||
        !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;

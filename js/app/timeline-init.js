@@ -23,6 +23,7 @@ function initTimeline(){
   const chartPanel = document.getElementById('timelineChartPanel');
   const chartPopoutBtn = document.getElementById('timelineChartPopoutBtn');
   const openComparison = App.installTimelineComparison?.(App.timelineChart, chartPanel);
+  const showTimelineBtn = document.getElementById('btnShowTimeline');
   if(openComparison) document.getElementById('timelineCompareBtn')?.addEventListener('click', openComparison);
   const minH = 120;
   const hideSnapH = 72;
@@ -40,6 +41,7 @@ function initTimeline(){
     const prev = rootBody.classList.contains('timeline-hidden');
     if(prev === next) return false;
     rootBody.classList.toggle('timeline-hidden', next);
+    syncTimelinePopoutButton();
     try{
       if(App.canvas && typeof App.canvas.setDirty === 'function') App.canvas.setDirty(true, true);
       if(!next) App.timelineChart?.resize();
@@ -281,9 +283,13 @@ function initTimeline(){
   }
 
   function syncTimelinePopoutButton(){
-    if(!chartPopoutBtn) return;
     const state = popoutStates.chart;
     const opened = !!(state && state.popup && !state.popup.closed);
+    if(showTimelineBtn){
+      const hidden = !opened && !App.isTimelineHidden();
+      if(showTimelineBtn.hidden !== hidden) showTimelineBtn.hidden = hidden;
+    }
+    if(!chartPopoutBtn) return;
     syncPopupLabel(chartPopoutBtn, opened ? 'Return to Dock' : 'Pop Out');
     chartPopoutBtn.classList.toggle('is-active', opened);
   }
@@ -431,6 +437,22 @@ function initTimeline(){
   App.openWorkspacePopout = openPopout;
   App.closeWorkspacePopout = closePopout;
   App.syncWorkspacePopouts = syncPopouts;
+
+  const showChart = ()=>{
+    const popup = popoutStates.chart?.popup;
+    if(popup && !popup.closed){
+      popup.focus();
+    }else if(rootBody.classList.contains('mobile-ui')){
+      App.setMobileUiPanel('timeline');
+    }else{
+      setTimelineHidden(false, { toast:false });
+    }
+  };
+  showTimelineBtn?.addEventListener('click', showChart);
+  document.getElementById('btnCompareEquipment')?.addEventListener('click', ()=>{
+    showChart();
+    openComparison?.();
+  });
 
   if(chartPopoutBtn) chartPopoutBtn.addEventListener('click', ()=> (popoutStates.chart ? closePopout('chart') : openPopout('chart')));
   document.getElementById('btnOpenNodeList')?.addEventListener('click', ()=> openPopout('props'));
