@@ -314,15 +314,18 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   overflow: hidden;
 }
 #appRoot #sidebar #addNodePanel .field { margin: 0; }
-#appRoot #sidebar #nodeKindPickerLabel { font-weight: 500; font-size: 12px; }
 #appRoot #sidebar #workspaceNodePanel #addNodePanel { margin-bottom: 6px; }
 #appRoot #sidebar #btnAddNode { width: 100%; }
+#appRoot #sidebar #btnAddNode.is-cancel::before { display: none; }
 #appRoot #sidebar :is(#btnAddNode,#btnAddGroup).is-cancel {
   background: var(--ui-danger) !important;
   border-color: var(--ui-danger) !important;
   color: var(--ui-on-primary) !important;
 }
-#appRoot #sidebar #workspaceNodePanel .historyActions button { font-weight: 500; }
+#appRoot #sidebar #workspaceNodePanel .editActions {
+  grid-template-columns: minmax(0,1fr) repeat(2, max(36px, var(--ui-control-height)));
+  margin-bottom: 0;
+}
 
 #appRoot #sidebar #workspaceNodePanel .modelReviewAction:not([hidden]) {
   display: flex;

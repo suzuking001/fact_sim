@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261225menuTasks"></script>
+  <script src="js/app/i18n-translations.js?v=20261225menuShort"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261225menuLevels" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261225menuShort" />
   <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
@@ -230,7 +230,7 @@
         <input type="file" id="fileInput" accept=".json">
       </div>
       <div id="controls">
-        <div class="panelHeader">Open a sample</div>
+        <div class="panelHeader">Examples</div>
         <div class="control-group">
           <label class="menuFieldLabel" for="exampleSelect">Example</label>
           <select id="exampleSelect" title="Examples">
@@ -243,7 +243,7 @@
             <option value="sample_line1">Sample Line1</option>
             <option value="sample_line2">Sample Line2</option>
           </select>
-          <div id="exampleIntroHint" class="fieldHint">Choose a sample to see how nodes connect. To build your own model, choose a node and select Place on canvas.</div>
+          <div id="exampleIntroHint" class="fieldHint">Choose a sample to see how nodes connect. To start your own model, choose a node and click Place Node.</div>
         </div>
       </div>
       <div id="sharePanel">
@@ -256,7 +256,7 @@
       <summary><h2 id="modelEditHeading">Edit</h2></summary>
       <div id="addNodePanel">
         <div class="field">
-          <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Choose a node</label>
+          <label id="nodeKindPickerLabel" class="menuFieldLabel" for="nodeKindPickerTrigger">Choose a node</label>
           <select id="nodeKindSelect" hidden aria-hidden="true" tabindex="-1"></select>
           <div id="nodeKindPicker" class="nodeKindPicker">
             <button id="nodeKindPickerTrigger" data-help="Nodes are the building blocks of a model, such as equipment and conveyors." class="nodeKindPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="nodeKindPickerLabel nodeKindPickerValue">
@@ -267,11 +267,11 @@
             <div id="nodeKindPickerList" class="nodeKindPickerList" role="listbox" aria-labelledby="nodeKindPickerLabel" hidden></div>
           </div>
         </div>
-        <button id="btnAddNode">Place on canvas</button>
-      </div>
-      <div class="modelActions historyActions">
-        <button type="button" id="btnUndo" data-workspace-icon="undo" aria-keyshortcuts="Control+Z Meta+Z" title="Ctrl + Z">Undo</button>
-        <button type="button" id="btnRedo" data-workspace-icon="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Y Meta+Shift+Z" title="Ctrl + Y / Ctrl + Shift + Z">Redo</button>
+        <div class="modelActions editActions">
+          <button id="btnAddNode">Place Node</button>
+          <button type="button" id="btnUndo" aria-label="Undo" data-help="Undo" data-workspace-icon="undo" aria-keyshortcuts="Control+Z Meta+Z" title="Ctrl + Z"></button>
+          <button type="button" id="btnRedo" aria-label="Redo" data-help="Redo" data-workspace-icon="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Y Meta+Shift+Z" title="Ctrl + Y / Ctrl + Shift + Z"></button>
+        </div>
       </div>
       <details id="selectedNodeSettings" class="panelDetails" hidden>
         <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
@@ -379,11 +379,11 @@
     <details class="modelMenuGroup" id="modelReviewGroup" open>
       <summary><h2 id="modelReviewHeading">Analysis</h2></summary>
       <div class="modelActions">
-        <button type="button" id="btnFit" data-workspace-icon="target" aria-keyshortcuts="H" title="H">Fit model</button>
+        <button type="button" id="btnFit" data-workspace-icon="target" aria-keyshortcuts="H" title="H">Fit</button>
         <button type="button" id="btnOpenNodeList">Node list</button>
       </div>
-      <button type="button" id="btnShowTimeline" hidden class="modelReviewAction" data-workspace-icon="timeline">Show timing chart</button>
-      <button type="button" id="btnCompareEquipment" class="modelReviewAction" data-workspace-icon="compare">Compare equipment</button>
+      <button type="button" id="btnShowTimeline" hidden class="modelReviewAction" data-workspace-icon="timeline">Timeline</button>
+      <button type="button" id="btnCompareEquipment" data-help="Compare equipment" class="modelReviewAction" data-workspace-icon="compare">Compare activity</button>
     </details>
     <details class="modelMenuGroup" id="modelSettingsGroup">
       <summary><h2>Settings</h2></summary>
@@ -1065,7 +1065,7 @@ SOFTWARE.
   <script src="js/app/examples.js?v=20261224loadRevision"></script>
   <script src="js/app/file-io.js?v=20261225modelMenu"></script>
   <script src="js/app/workspace-ui.js?v=20261225modelMenu"></script>
-  <script src="js/app/ui.js?v=20261225menuTasks"></script>
+  <script src="js/app/ui.js?v=20261225menuShort"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>

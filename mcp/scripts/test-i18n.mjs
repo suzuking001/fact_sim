@@ -159,7 +159,9 @@ try {
     for(const language of ['en','ja']){
       await page.selectOption('#workspaceLanguageSelect',language);
       assert.equal(await page.locator('#nodeKindPickerLabel').textContent(),language === 'ja' ? 'ノードを選ぶ' : 'Choose a node');
-      assert.equal(await page.locator('#btnAddNode').textContent(),language === 'ja' ? 'キャンバスに配置' : 'Place on canvas');
+      assert.equal(await page.locator('#btnAddNode').textContent(),language === 'ja' ? 'ノードを配置' : 'Place Node');
+      assert.equal(await page.locator('#btnUndo').getAttribute('aria-label'),language === 'ja' ? '元に戻す' : 'Undo');
+      assert.equal(await page.locator('#btnRedo').getAttribute('aria-label'),language === 'ja' ? 'やり直す' : 'Redo');
       const headings = await page.locator('#workspaceNodePanel h2').allTextContents();
       assert.deepEqual(headings,language === 'ja'
         ? ['ファイル','編集','分析','設定']
