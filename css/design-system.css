@@ -205,36 +205,47 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 
 /* Model tools follow the same order on desktop, tablet and mobile. */
 #workspaceNodePanel .modelMenuGroup {
+  --menu-indent: 14px;
   flex: none;
   min-width: 0;
-  border-bottom: 1px solid var(--ui-border);
+  margin: 0 0 6px 6px;
+  padding-inline-start: calc(var(--menu-indent) - 7px);
+  border-inline-start: 1px solid transparent;
 }
-#workspaceNodePanel .modelMenuGroup[open] { padding-bottom: 10px; }
+#workspaceNodePanel .modelMenuGroup[open] {
+  padding-bottom: 4px;
+  border-inline-start-color: var(--ui-border);
+}
 #workspaceNodePanel .modelMenuGroup > summary {
+  margin-inline-start: calc(-1 * var(--menu-indent));
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px;
+  gap: 9px;
+  padding: 7px 8px;
+  background: var(--ui-surface-secondary);
   border-radius: var(--ui-radius-sm);
   cursor: pointer;
   list-style: none;
 }
 #workspaceNodePanel .modelMenuGroup > summary::-webkit-details-marker { display: none; }
-#workspaceNodePanel .modelMenuGroup[open] > summary {
-  background: var(--ui-surface-secondary);
-  margin-bottom: 6px;
-}
+#workspaceNodePanel .modelMenuGroup[open] > summary { margin-bottom: 7px; }
 #workspaceNodePanel .modelMenuGroup > summary:hover { background: var(--ui-surface-hover); }
 #appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup > summary,.panelHeader)::after {
   content: "" !important;
-  order: 1;
   flex: none;
-  margin: 0 2px 0 auto;
+  margin: 0 2px;
   width: 6px;
   height: 6px;
   border: solid var(--ui-text-secondary);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
+}
+#appRoot #sidebar #workspaceNodePanel .modelMenuGroup > summary::after {
+  order: -1;
+  border-color: var(--ui-text);
+}
+#appRoot #sidebar #workspaceNodePanel .panelHeader::after {
+  order: 1;
 }
 #appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"])::after {
   transform: rotate(45deg);
@@ -261,20 +272,20 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   flex-direction: column;
   padding: 0;
 }
-#appRoot #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) { padding-bottom: 8px; }
 #appRoot #sidebar #workspaceNodePanel .panelHeader {
   min-height: 32px;
   gap: 8px;
-  padding: 0 6px 0 12px;
+  padding: 0 6px;
   border-radius: var(--ui-radius-sm);
 }
-#appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] {
-  background: var(--ui-surface-secondary);
+#appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) {
+  border-inline-start: 2px solid var(--ui-border-strong);
+  padding-bottom: 8px;
 }
 #appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) > :not(.panelHeader) {
-  margin-inline-start: 12px;
+  margin-inline-start: var(--menu-indent);
 }
-#appRoot #sidebar #workspaceNodePanel .panelHeaderLabel { font-weight: 500; }
+#appRoot #sidebar #workspaceNodePanel .panelHeaderLabel { flex: 1; font-weight: 500; }
 #appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] .panelHeaderLabel { font-weight: 650; }
 #workspaceNodePanel .workspacePanelIcon { color: var(--ui-text-secondary); }
 #appRoot #sidebar #workspaceNodePanel .modelActions {
