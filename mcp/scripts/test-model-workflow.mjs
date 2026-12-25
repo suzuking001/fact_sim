@@ -46,18 +46,25 @@ try{
     await page.waitForTimeout(350);
   });
   const ids=await page.evaluate(()=>Object.fromEntries(App.graph._nodes.map(n=>[n.properties.role,n.id])));
-  await check('file and editing groups fold independently and reveal the placement controls on demand',async()=>{
+  await check('model groups fold independently and reveal the placement controls on demand',async()=>{
     const files=loc('#modelFileGroup > summary');
     const edit=loc('#modelEditGroup > summary');
+    const review=loc('#modelReviewGroup > summary');
     await files.click();
     assert.ok(await loc('#btnSave').isHidden());
     assert.ok(await loc('#btnAddNode').isVisible());
     await edit.press('Space');
     assert.ok(await loc('#btnAddNode').isHidden());
     assert.ok(await loc('#btnOpenNodeList').isVisible());
+    await review.click();
+    assert.ok(await loc('#btnOpenNodeList').isHidden());
+    assert.ok(await loc('#btnCompareEquipment').isHidden());
     await page.evaluate(()=>App.focusSidebarPanel('addNodePanel'));
     assert.ok(await loc('#btnAddNode').isVisible());
     assert.ok(await loc('#btnSave').isHidden());
+    assert.ok(await loc('#btnFit').isHidden());
+    await review.press('Enter');
+    assert.ok(await loc('#btnCompareEquipment').isVisible());
     await files.press('Enter');
     assert.ok(await loc('#btnSave').isVisible());
   });
