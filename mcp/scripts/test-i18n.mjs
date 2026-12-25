@@ -160,8 +160,8 @@ try {
       await page.selectOption('#workspaceLanguageSelect',language);
       const headings = await page.locator('#workspaceNodePanel h2').allTextContents();
       assert.deepEqual(headings,language === 'ja'
-        ? ['開く・保存','作成・編集','モデルの確認']
-        : ['Open & save','Create & edit','Review model']);
+        ? ['開く・保存','作成・編集','モデルの確認','設定']
+        : ['Open & save','Create & edit','Review model','Settings']);
       assert.equal(await page.evaluate(()=>{
         const control = document.getElementById('workspaceLanguageSelect').getBoundingClientRect();
         const sidebar = document.getElementById('sidebar').getBoundingClientRect();

@@ -204,15 +204,12 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 }
 
 /* Model tools follow the same order on desktop, tablet and mobile. */
-#workspaceNodePanel :is(.modelMenuGroup,.modelMenuExtras) {
+#workspaceNodePanel .modelMenuGroup {
   flex: none;
   min-width: 0;
-  padding: 10px 0;
   border-bottom: 1px solid var(--ui-border);
 }
-#workspaceNodePanel .modelMenuExtras { border: 0; }
-#workspaceNodePanel details.modelMenuGroup { padding: 0; }
-#workspaceNodePanel details.modelMenuGroup[open] { padding-bottom: 10px; }
+#workspaceNodePanel .modelMenuGroup[open] { padding-bottom: 10px; }
 #workspaceNodePanel .modelMenuGroup > summary {
   display: flex;
   align-items: center;
@@ -231,9 +228,8 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   transform: rotate(-45deg);
 }
 #workspaceNodePanel .modelMenuGroup[open] > summary::after { transform: rotate(45deg); }
-#appRoot #sidebar #workspaceNodePanel summary > h2 { margin: 0; }
 #appRoot #sidebar #workspaceNodePanel h2 {
-  margin: 0 0 7px;
+  margin: 0;
   font-size: var(--ui-menu-heading-size);
   font-weight: 700;
   line-height: 1.45;

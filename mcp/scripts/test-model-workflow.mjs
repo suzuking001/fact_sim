@@ -68,6 +68,18 @@ try{
     await files.press('Enter');
     assert.ok(await loc('#btnSave').isVisible());
   });
+  await check('settings initially hide rendering, shortcuts and developer tools',async()=>{
+    const settings=loc('#modelSettingsGroup > summary');
+    assert.equal(await loc('#modelSettingsGroup .panelHeader:visible').count(),0);
+    await settings.click();
+    for(const id of ['advancedPanel','shortcutPanel','developerPanel']){
+      const header=loc('#'+id+' .panelHeader');
+      await header.click();
+      assert.equal(await header.getAttribute('aria-expanded'),'true');
+    }
+    await settings.click();
+    assert.ok(await loc('#btnEditNodeDefinition').isHidden());
+  });
   await check('primary model actions stay visible while settings open and close',async()=>{
     const direct=['btnNewModel','btnLoad','btnSave','nodeKindPickerTrigger','btnAddNode','btnUndo','btnRedo','btnFit','btnOpenNodeList'];
     const checkActions=async()=>{

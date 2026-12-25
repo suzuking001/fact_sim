@@ -27,6 +27,7 @@ try{
   await page.evaluate(()=>window.stopSimulation?.());
   let graphBefore=await page.evaluate(()=>JSON.stringify(App.serializeGraphData()));
 
+  await page.locator('#modelSettingsGroup > summary').click();
   await page.locator('#developerPanel .panelHeader').click();
   await page.evaluate(()=>{const select=document.getElementById('nodeKindSelect');select.value='source';select.dispatchEvent(new Event('change',{bubbles:true}));});
   assert.equal(await page.locator('#definitionNodeKind').textContent(),await page.locator('#nodeKindPickerValue').textContent());

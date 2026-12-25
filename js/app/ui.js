@@ -1522,7 +1522,8 @@ window.beginGroupPlacement = beginGroupPlacement;
   }
 
   const collapseState = readCollapseState();
-  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup')){
+  // Only restore groups that start expanded. Settings starts closed on every load.
+  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup[open]')){
     group.open = !collapseState[group.id];
     group.addEventListener('toggle', ()=>{
       collapseState[group.id] = !group.open;
