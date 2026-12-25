@@ -3289,10 +3289,9 @@ body:not(.sidebar-hidden) #graph{
   --menu-shadow: 0 24px 60px rgba(15,23,42,0.16);
   --graph-canvas-clear: #f6f8fb;
   --graph-canvas-bg: rgba(248,250,253,0.9);
-  --graph-grid-minor: rgba(17,17,17,0.045);
-  --graph-grid-minor-dense: rgba(17,17,17,0.03);
-  --graph-grid-major: rgba(10,132,255,0.08);
-  --graph-grid-major-dense: rgba(10,132,255,0.055);
+  --graph-grid-color: #637b94;
+  --graph-grid-minor-opacity: 0.10;
+  --graph-grid-major-opacity: 0.21;
   --graph-node-title: #111111;
   --graph-node-title-fill: #e8f2ff;
   --graph-node-bg: #ffffff;

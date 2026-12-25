@@ -63,10 +63,13 @@ function applyGraphVisualTheme(){
   };
 
   App.__graphThemeCache = {
-    gridMinor: readThemeValue('--graph-grid-minor', 'rgba(17,17,17,0.045)'),
-    gridMinorDense: readThemeValue('--graph-grid-minor-dense', 'rgba(17,17,17,0.03)'),
-    gridMajor: readThemeValue('--graph-grid-major', 'rgba(10,132,255,0.08)'),
-    gridMajorDense: readThemeValue('--graph-grid-major-dense', 'rgba(10,132,255,0.055)'),
+    grid: {
+      color: readThemeValue('--graph-grid-color', '#637b94'),
+      minor: Number(readThemeValue('--graph-grid-minor-opacity', '0.10')),
+      major: Number(readThemeValue('--graph-grid-major-opacity', '0.21')),
+      minPixels: 12,
+      fullPixels: 24
+    },
     canvasClear: readThemeValue('--graph-canvas-clear', '#f6f8fb'),
     canvasBg: readThemeValue('--graph-canvas-bg', 'rgba(248,250,253,0.9)'),
     selectedLink: readThemeValue('--graph-link-selected', '#6d28d9'),
@@ -217,41 +220,36 @@ function drawEditorGrid(ctx, visibleArea, canvas){
   const height = Number(visibleArea[3]) || 0;
   if(width <= 0 || height <= 0) return;
 
-  const baseMinor = 24;
-  const baseMajor = 120;
-  const minorScreenStep = baseMinor * scale;
-  const majorScreenStep = baseMajor * scale;
-  const lineWidth = Math.min(1.5, Math.max(0.5, 1 / scale));
-
-  const theme = App.__graphThemeCache || {};
-
-  const drawLines = (step, color)=>{
-    if(step * scale < 14) return;
-    const right = left + width;
-    const bottom = top + height;
-    const startX = Math.floor(left / step) * step;
-    const startY = Math.floor(top / step) * step;
+  // One metre is 100 model units. Each level divides a square into quarters
+  // along both axes, keeping every fourth line anchored as the scale changes.
+  const grid = App.__graphThemeCache.grid;
+  const step = 100 * 4 ** Math.ceil(Math.log2(grid.minPixels / (100 * scale)) / 2);
+  const t = Math.min(1, Math.max(0,(step * scale - grid.minPixels) / (grid.fullPixels - grid.minPixels)));
+  const fade = t * t * (3 - 2 * t);
+  const right = left + width, bottom = top + height;
+  const drawLines = (spacing, opacity, skipMajor)=>{
+    if(opacity <= 0) return;
     ctx.beginPath();
-    for(let x = startX; x <= right + step; x += step){
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, bottom);
+    for(let i = Math.ceil(left / spacing); i <= right / spacing; i++){
+      if(skipMajor && i % 4 === 0) continue;
+      ctx.moveTo(i * spacing, top);
+      ctx.lineTo(i * spacing, bottom);
     }
-    for(let y = startY; y <= bottom + step; y += step){
-      ctx.moveTo(left, y);
-      ctx.lineTo(right, y);
+    for(let i = Math.ceil(top / spacing); i <= bottom / spacing; i++){
+      if(skipMajor && i % 4 === 0) continue;
+      ctx.moveTo(left, i * spacing);
+      ctx.lineTo(right, i * spacing);
     }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
+    ctx.globalAlpha = opacity;
     ctx.stroke();
   };
 
   ctx.save();
-  drawLines(baseMinor, minorScreenStep >= 20
-    ? (theme.gridMinor || 'rgba(17,17,17,0.045)')
-    : (theme.gridMinorDense || 'rgba(17,17,17,0.03)'));
-  drawLines(baseMajor, majorScreenStep >= 20
-    ? (theme.gridMajor || 'rgba(10,132,255,0.08)')
-    : (theme.gridMajorDense || 'rgba(10,132,255,0.055)'));
+  ctx.strokeStyle = grid.color;
+  ctx.lineWidth = 1 / scale;
+  drawLines(step, grid.minor * fade, true);
+  drawLines(step * 4, grid.minor + (grid.major - grid.minor) * fade, true);
+  drawLines(step * 16, grid.major, false);
   ctx.restore();
 }
 

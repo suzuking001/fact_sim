@@ -16,7 +16,7 @@ App.init = async function(){
     }
   }
 
-  if(!loadedFromShare && typeof initExamples === 'function') initExamples();
+  if(typeof initExamples === 'function') initExamples({loadDefault:!loadedFromShare});
 };
 
 App.init();

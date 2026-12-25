@@ -54,10 +54,11 @@
           const origin = parcel.placed ? parcel.position.clone() : pickups.get(id);
           const start = now + owner.index * 30;
           const from = previous && workers.has(previous.entry) ? previous : null;
-          parcel.transfer = animate && (previous || pickups.has(id) || this.workers.has(owner.entry)) ? {from,origin,start} : null;
-        }else if(!animate) parcel.transfer = null;
+          parcel.transfer = animate && (previous || pickups.has(id) || this.workers.has(owner.entry))
+            ? {from,origin,start,yaw:parcel.mesh.rotation.y} : null;
+        }
         else if(parcel.transfer?.from && !workers.has(parcel.transfer.from.entry)){
-          parcel.transfer = {from:null,origin:parcel.position.clone(),start:now};
+          parcel.transfer = {from:null,origin:parcel.position.clone(),start:now,yaw:parcel.mesh.rotation.y};
         }
         parcel.owner = owner;
         parcel.box.material = this.colors.material(this.cardboard,owner.entry.work.contentColors?.[id]);
@@ -66,8 +67,8 @@
         if(owners.has(id)) continue;
         if(parcel.owner && animate && workers.has(parcel.owner.entry)){
           const origin = parcel.placed ? parcel.position.clone() : null;
-          parcel.transfer = {from:parcel.owner,origin,start:now + parcel.owner.index * 30};
-        }else if(parcel.owner || !animate){
+          parcel.transfer = {from:parcel.owner,origin,start:now + parcel.owner.index * 30,yaw:parcel.mesh.rotation.y};
+        }else if(parcel.owner || !parcel.transfer){
           this.remove(id,parcel,entries);
           continue;
         }
@@ -137,12 +138,14 @@
       const grips = new Map();
       for(const [id,parcel] of this.parcels){
         const free = entries.get(id), owner = parcel.owner, {mesh} = parcel;
+        let blend = 1;
         if(parcel.transfer){
           if(!owner && !this.workers.has(parcel.transfer.from?.entry)){
             this.remove(id,parcel,entries);
             continue;
           }
           const p = this.advance(parcel,free,now);
+          blend = world.easeMotion(p);
           if(p < 0.48){
             const weight = world.easeMotion(p / 0.13) * (1 - world.easeMotion((p - 0.34) / 0.14));
             this.setGrip(grips,parcel.transfer.from,parcel,weight,p <= 0.34);
@@ -156,7 +159,9 @@
         if(free) free.mesh.visible = false;
         const anchor = owner || parcel.transfer?.from;
         mesh.scale.setScalar(anchor?.count === 1 ? 0.22 : 0.182);
-        mesh.rotation.y = anchor?.entry.animator.root.rotation.y || 0;
+        const yaw = anchor?.entry.animator.root.rotation.y ?? 0;
+        const startYaw = parcel.transfer?.yaw ?? yaw;
+        mesh.rotation.y = startYaw + Math.atan2(Math.sin(yaw - startYaw),Math.cos(yaw - startYaw)) * blend;
         mesh.position.copy(parcel.position); this.scene.worldToLocal(mesh.position);
         parcel.placed = true;
       }

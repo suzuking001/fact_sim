@@ -225,6 +225,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -548,6 +553,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -774,6 +784,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -1000,6 +1015,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -1226,6 +1246,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -1465,6 +1490,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -1691,6 +1721,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -1917,6 +1952,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -2146,6 +2186,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -2372,6 +2417,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -2598,6 +2648,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -2824,6 +2879,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -3157,6 +3217,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -3383,6 +3448,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -3612,6 +3682,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -3945,6 +4020,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -4171,6 +4251,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -4494,6 +4579,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -4720,6 +4810,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -4946,6 +5041,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -5172,6 +5272,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -5398,6 +5503,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -5624,6 +5734,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -5853,6 +5968,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -6082,6 +6202,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -6308,6 +6433,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -6534,6 +6664,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -6774,7 +6909,12 @@
             }
           ]
         },
-        "flipIO": true
+        "flipIO": true,
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
+        }
       }
     },
     {
@@ -7013,6 +7153,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -7256,7 +7401,12 @@
             }
           ]
         },
-        "flipIO": true
+        "flipIO": true,
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
+        }
       }
     },
     {
@@ -7482,6 +7632,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -7708,6 +7863,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -7934,6 +8094,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -8160,6 +8325,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -8610,6 +8780,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -8849,6 +9024,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -9088,6 +9268,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -9403,6 +9588,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -9629,6 +9819,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -9855,6 +10050,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -10170,6 +10370,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -10396,6 +10601,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -10622,6 +10832,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -10937,6 +11152,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -11166,6 +11386,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -11392,6 +11617,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -11707,6 +11937,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -11933,6 +12168,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -12159,6 +12399,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -12398,6 +12643,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -12624,6 +12874,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -12863,6 +13118,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -13089,6 +13349,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -13315,6 +13580,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -13541,6 +13811,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -13856,6 +14131,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -14082,6 +14362,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -14308,6 +14593,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -14534,6 +14824,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -14849,6 +15144,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -15190,6 +15490,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -15430,6 +15735,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -15669,6 +15979,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -15908,6 +16223,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -16223,6 +16543,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -16449,6 +16774,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -16675,6 +17005,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -16990,6 +17325,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -17216,6 +17556,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -17482,6 +17827,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -17708,6 +18058,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -18016,6 +18371,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -18242,6 +18602,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -18468,6 +18833,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -20756,6 +21126,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -22227,6 +22602,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -22873,6 +23253,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -23923,6 +24308,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -25983,6 +26373,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -26210,7 +26605,12 @@
             }
           ]
         },
-        "flipIO": true
+        "flipIO": true,
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
+        }
       }
     },
     {
@@ -26436,6 +26836,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -26663,7 +27068,12 @@
             }
           ]
         },
-        "flipIO": true
+        "flipIO": true,
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
+        }
       }
     },
     {
@@ -26890,7 +27300,12 @@
             }
           ]
         },
-        "flipIO": true
+        "flipIO": true,
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
+        }
       }
     },
     {
@@ -27116,6 +27531,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -27342,6 +27762,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -27568,6 +27993,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -27794,6 +28224,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -28122,6 +28557,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -28348,6 +28788,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -28794,6 +29239,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -29031,6 +29481,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -29465,6 +29920,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -29691,6 +30151,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -30386,6 +30851,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -30625,6 +31095,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -31840,6 +32315,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -33345,6 +33825,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "robot"
+          }
         }
       }
     },
@@ -36873,6 +37358,11 @@
               "input": "inPort2"
             }
           ]
+        },
+        "view3d": {
+          "animation": {
+            "type": "welding"
+          }
         }
       }
     },
@@ -39031,7 +39521,8 @@
         "defaultAttributes": {},
         "appearance": {
           "shape": "rounded-square",
-          "colorTheme": "green"
+          "colorTheme": "green",
+          "animation3d": "agv"
         }
       },
       {
@@ -39048,7 +39539,8 @@
         "defaultAttributes": {},
         "appearance": {
           "shape": "rounded-square",
-          "colorTheme": "purple"
+          "colorTheme": "purple",
+          "animation3d": "agv"
         }
       }
     ]

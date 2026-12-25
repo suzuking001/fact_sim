@@ -67,6 +67,12 @@
     const dx = b.x - a.x, dz = b.z - a.z;
     return Math.hypot(dx,dz) > 0.00001 ? Math.atan2(dx,dz) : fallback;
   };
+  function routePose(route,progress,mobile){
+    const work = world.pointOnRoute(route.points,progress);
+    if(mobile) work.y = world.routeFloorHeight(route,progress);
+    return {work,yaw:world.routeHeading(route.points,progress)};
+  }
+
   function weldingYaw(object,previous,next){
     const origin = object.position;
     const from = previous || origin, to = next || origin;
@@ -103,7 +109,10 @@
     }
   }
   class SpatialBinding {
-    constructor(store){ this.store = store; }
+    constructor(store){
+      this.store = store;
+      this.reachCache = new Map();
+    }
     bind(logical){
       const layout = this.store.ensure();
       const byNode = new Map(logical.nodes.map(node => [String(node.id), node]));
@@ -116,22 +125,72 @@
         const id = String(route.connectionId);
         if(!routeByConnection.has(id)) routeByConnection.set(id, route);
       }
+      // Use the same physical reference for the sender, the receiving tool and
+      // the beginning of the next transport leg. Keep mobile floor routes separate.
+      for(const object of bindings.values()){
+        const port = world.portPosition(object);
+        object.inputPose = object.outputPose = { work:port,yaw:object.rotation.y * Math.PI / 180 };
+      }
+      // The arm envelope depends on geometry only. Keep at most one solution
+      // per link and endpoint across snapshots; never retain graph or Work objects.
+      const oldReach = this.reachCache;
+      this.reachCache = new Map();
+      const reach = (key,arm,previous,next) => {
+        const signature = JSON.stringify([arm.position,arm.rotation,arm.scale,world.portPosition(arm),previous,next]);
+        const prior = oldReach.get(key);
+        const hit = prior?.signature === signature ? prior : {signature,range:world.robotToolRange(arm,previous,next)};
+        this.reachCache.set(key,hit);
+        return hit.range;
+      };
       const connections = logical.connections.flatMap(link => {
-        const from = bindings.get(String(link.from)), to = bindings.get(String(link.to)); if(!from || !to) return [];
+        const from = bindings.get(String(link.from)), to = bindings.get(String(link.to));
+        if(!from || !to) return [];
         const route = routeByConnection.get(String(link.id));
-        const type = to.animation.type;
-        const conveyor = type === 'conveyor' || !carrierAnimations.has(type) && route?.transport === 'conveyor';
-        const transport = conveyor && (!link.kind || link.kind === 'entity') ? 'conveyor' : 'direct';
-        return [{ ...link, transport, floorFrom:from.position.y, floorTo:to.position.y,
-          points:[world.portPosition(from), ...(route?.points || []), world.portPosition(to)] }];
+        const physical = !link.kind || link.kind === 'entity';
+        const conveyor = to.animation.type === 'conveyor' || !world.isCarrier(to) && route?.transport === 'conveyor';
+        const start = world.portPosition(from), end = world.portPosition(to);
+        const sender = physical && from.animation.type === 'robot';
+        const receiver = physical && to.animation.type === 'robot';
+        let transfer;
+        if(sender && receiver){
+          const midpoint = world.pointOnRoute([start,end],0.5);
+          const placed = reach('mid:'+link.id,from,null,midpoint).placement;
+          const picked = reach('pick:'+link.id,to,placed,null).pickup;
+          transfer = reach('place:'+link.id,from,null,picked).placement;
+        }else if(sender){
+          transfer = reach('place:'+link.id,from,null,end).placement;
+        }else if(receiver){
+          transfer = reach('pick:'+link.id,to,start,null).pickup;
+        }
+        return [{ ...link, transport:physical && conveyor ? 'conveyor' : 'direct',
+          floorFrom:from.position.y, floorTo:to.position.y,transfer,
+          points:[sender && world.isCarrier(to) ? transfer : start, ...(route?.points || []), end] }];
       });
       const routes = new Map(connections.map(link => [String(link.id), link]));
       const inbound = new Map(), outbound = new Map(), outputBySlot = new Map();
       for(const route of connections){
+        if(route.kind && route.kind !== 'entity') continue;
         const to = String(route.to), from = String(route.from), slot = from + ':' + route.fromSlot;
         if(!inbound.has(to)) inbound.set(to,route);
         if(!outbound.has(from)) outbound.set(from,route);
         if(!outputBySlot.has(slot)) outputBySlot.set(slot,route);
+      }
+      // Keep a passive support stationary even when the arm needs an off-centre port.
+      for(const object of bindings.values()){
+        if(object.animation.type === 'robot' || world.isCarrier(object) || world.isWeldingCell(object) || world.isBuffer(object)) continue;
+        const point = inbound.get(String(object.nodeId))?.transfer;
+        if(point) object.inputPose = object.outputPose = {...object.inputPose,work:point};
+      }
+      // End the transport leg at the actual pickup site. A blocked load must
+      // stay on the same port when the downstream arm is admitted.
+      for(const object of bindings.values()){
+        if(!world.isCarrier(object)) continue;
+        const key = String(object.nodeId), route = inbound.get(key);
+        if(!route) continue;
+        const end = outbound.get(key)?.transfer;
+        if(end) route.points[route.points.length - 1] = end;
+        object.inputPose = routePose(route,0,false);
+        object.outputPose = routePose(route,1,false);
       }
       const robotRanges = new Map();
       const robotRange = (object,input,output) => {
@@ -140,12 +199,23 @@
         if(String(output?.from) !== key) output = outbound.get(key);
         const rangeKey = JSON.stringify([object.id,input?.id,output?.id]);
         if(!robotRanges.has(rangeKey)){
-          robotRanges.set(rangeKey,world.robotToolRange(object,input?.points[0],output?.points.at(-1)));
+          const pickup = input?.transfer ?? input?.points[0];
+          const placement = output?.transfer ?? output?.points.at(-1);
+          const range = reach(rangeKey,object,pickup,placement);
+          // A station or an upstream arm may be outside the receiving arm's envelope.
+          // Preserve the actual offered point until the entity enters this process.
+          const previous = bindings.get(String(input?.from));
+          const offered = previous?.animation.type === 'robot' ? input.transfer : previous?.outputPose.work;
+          robotRanges.set(rangeKey,offered ? {...range,inputPose:{...range.inputPose,work:offered}} : range);
         }
         return robotRanges.get(rangeKey);
       };
       for(const object of objects){
-        if(object.animation.type === 'robot') object.robotRange = robotRange(object);
+        if(object.animation.type === 'robot'){
+          object.robotRange = robotRange(object);
+          object.inputPose = object.robotRange.inputPose;
+          object.outputPose = object.robotRange.outputPose;
+        }
         if(world.isWeldingCell(object)){
           const key = String(object.nodeId);
           const previous = bindings.get(String(inbound.get(key)?.from));
@@ -174,29 +244,49 @@
         const processing = !mobile && work.processing && !world.isCarrier(object) && work.operation !== 'recovery';
         const welding = !mobile && world.isWeldingCell(object);
         const robot = !mobile && object.animation.type === 'robot';
-        const intake = route || routes.get(String(work.incomingLink));
+        const intake = route || routes.get(String(work.incomingLink)) || inbound.get(key);
         const source = intake && bindings.get(String(intake.from));
         const weldingSource = !mobile && world.isWeldingCell(source)
           ? {nodeId:source.nodeId,position:world.portPosition(source)} : null;
         const robotWaiting = robot && work.waitingOutput;
-        const robotRangeForWork = robot && (processing || robotWaiting || work.operation === 'recovery')
-          ? robotRange(object,route || routes.get(String(work.incomingLink)),outputBySlot.get(key + ':' + work.slot)) : null;
-        const stationary = buffer || welding || work.stationary || !route || work.operation === 'recovery';
+        const output = outputBySlot.get(key + ':' + work.slot) || outbound.get(key);
+        const robotRangeForWork = robot ? robotRange(object,intake,output) : null;
+        const fixed = !mobile && !robot && !world.isCarrier(object);
+        const stationary = fixed || (robot && (processing || robotWaiting)) || work.stationary || !route || work.operation === 'recovery';
         const progress = work.processing ? world.easeMotion(work.operationProgress ?? work.progress) : work.progress;
+        const transport = (mobile || world.isCarrier(object)) && intake;
+        const inputPose = transport ? routePose(intake,0,mobile) : robotRangeForWork?.inputPose ?? object.inputPose;
+        const outputPose = transport ? routePose(intake,1,mobile) : robotRangeForWork?.outputPose ?? object.outputPose;
         let position;
         if(robotRangeForWork && processing){
-          const pose = world.robotProcessPose(robotRangeForWork,work.operationProgress);
-          position = pose.holding ? pose.position : robotRangeForWork.pickup;
-        }else if(robotWaiting) position = robotRangeForWork.waitOutput;
-        else if(robotRangeForWork) position = robotRangeForWork.placement;
-        else if(stationary) position = mobile ? object.position : world.portPosition(object);
-        else {
+          const pose = world.robotProcessPose(robotRangeForWork,work.operationProgress ?? work.progress);
+          position = pose.holding ? pose.position : pose.work;
+        }else if(robotWaiting) position = robotRangeForWork.outputPose.work;
+        else if(robot && work.operation === 'recovery') position = robotRangeForWork.placement;
+        else if(stationary){
+          if(mobile) position = intake ? outputPose.work : object.position;
+          else if(robot) position = inputPose.work;
+          else if(work.waitingOutput) position = outputPose.work;
+          else position = inputPose.work;
+        }else {
           position = world.pointOnRoute(route.points,progress);
           if(mobile) position.y = world.routeFloorHeight(route,progress);
         }
-        const jig = welding ? { intake:processing ? intake : null,position,
-          upstreamRange:processing && source?.animation.type === 'robot' ? robotRange(source,null,intake) : null } : null;
-        const bound = { ...work, processing, stationary, progress, position, robotRange:robotRangeForWork,jig,weldingSource,
+        const delivered = source?.animation.type === 'robot' && intake?.transfer;
+        const jig = welding ? {intake:processing ? intake : null,position} : null;
+        // Only bridge a real gap. A reachable fixed station stays still for its entire cycle.
+        if(delivered && welding && processing){
+          const port = object.inputPose.work;
+          if(Math.hypot(port.x - delivered.x,port.y - delivered.y,port.z - delivered.z) > 1e-5){
+            const points = [delivered,...intake.points.slice(1,-1),port];
+            const amount = world.easeMotion((work.operationProgress ?? work.progress) / world.weldingIntakeEnd);
+            position = world.pointOnRoute(points,amount);
+            jig.intake = {...intake,points};
+          }else jig.delivered = true;
+        }
+        const bound = { ...work, processing, stationary, progress, position, inputPose,outputPose,
+          operationProgress:work.operationProgress ?? work.progress,
+          robotRange:robotRangeForWork,jig,weldingSource,
           connectionId:stationary ? null : route.id, routeSignature:stationary ? 'held:' + object.id : JSON.stringify(route.points) };
         if(buffer){
           if(!queues.has(object)) queues.set(object,[]);

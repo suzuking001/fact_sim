@@ -214,17 +214,19 @@ try{
       const longTorches = cell.robots.every(({robot}) => robot.tool.position.length() > 0.4 && Math.abs(robot.tool.position.z) > 0.1);
       const ready = cell.state === 'WAIT_INPUT' && open() && arcsOff() && cell.robots.length === 2 &&
         cell.robots.every(({robot}) => !!robot.root.getObjectByName('robot-torch'));
-      show([work(source,incoming,0.98)]);
+      show([work(source,incoming,1,true)]);
       const previousPiece = viewer.works.entries.get('welding-work').mesh;
+      const atOutput = previousPiece.getWorldPosition(new T.Vector3());
       show([work(jig,incoming,0.02)],[recovery]);
       const piece = viewer.works.entries.get('welding-work').mesh;
       const upstream = viewer.animations.robots.get(objects[0].id);
-      const loading = cell.state === 'LOAD' && open() && arcsOff() && piece === previousPiece && piece.parent === upstream.tool;
+      const loading = cell.state === 'LOAD' && open() && arcsOff() && piece === previousPiece &&
+        piece.parent === viewer.world && upstream.workId === null && piece.getWorldPosition(new T.Vector3()).distanceTo(atOutput) < 1e-6;
       show([work(jig,incoming,0.29)],[recovery]);
       const closing = cell.state === 'CLAMP' && !closed() && arcsOff();
       show([work(jig,incoming,0.34)],[recovery]);
       const seat = piece.getWorldPosition(new T.Vector3());
-      const diagnostics = {seat:seat.toArray(),seated:cell.state,visualFloor:upstream.returnMotion?.visualFloor,
+      const diagnostics = {seat:seat.toArray(),seated:cell.state,returnProgress:upstream.returnMotion?.progress,
         clamps:cell.clamps.map(({pivot}) => pivot.rotation.z)};
       const centered = closed() && piece.parent === viewer.world && seat.distanceTo(new T.Vector3(0,1.17,0)) < 1e-6;
       show([work(jig,incoming,0.56)],[recovery]);
@@ -251,7 +253,8 @@ try{
       const clears = cell.state === 'WAIT_INPUT' && open() && !viewer.works.entries.has('welding-work');
       show([work(jig,incoming,0.02)]);
       const fallbackMesh = viewer.works.entries.get('welding-work').mesh;
-      const loadsWithoutRecovery = cell.state === 'LOAD' && fallbackMesh.parent === upstream.tool;
+      const loadsWithoutRecovery = cell.state === 'LOAD' && fallbackMesh.parent === viewer.world &&
+        fallbackMesh.getWorldPosition(new T.Vector3()).distanceTo(seat) < 1e-6;
       show([work(jig,incoming,0.34)]);
       const releasesWithoutRecovery = closed() && fallbackMesh.parent === viewer.world &&
         fallbackMesh.getWorldPosition(new T.Vector3()).distanceTo(seat) < 1e-6;
@@ -269,7 +272,7 @@ try{
     assert.ok(Object.values(checks).every(Boolean),JSON.stringify(result));
     return result;
   });
-  await check('robot handoff without a recovery timer starts at the visible work position',async()=>{
+  await check('adjacent robots share the same work position even without a recovery timer',async()=>{
     const result=await page.evaluate(()=>{
       const viewer=App.view3d.viewer, world=FactSim3D, T=world.THREE;
       const [,source,receiver]=animationLogical.nodes;
@@ -295,7 +298,7 @@ try{
       return {firstStep:before.distanceTo(transition),distance:before.distanceTo(final),
         midpoint:midpoint.distanceTo(before.clone().lerp(final,0.5)),sameWork:mesh===end.mesh};
     });
-    assert.ok(result.sameWork && result.distance>0.1 && result.firstStep<1e-6 && result.midpoint<0.025,JSON.stringify(result));
+    assert.ok(result.sameWork && result.distance<1e-6 && result.firstStep<1e-6 && result.midpoint<1e-6,JSON.stringify(result));
     return result;
   });
   await check('a work first seen waiting after a zero-time process still reaches the gripper continuously',async()=>{
@@ -323,7 +326,7 @@ try{
     assert.ok(result.continuity<1e-6 && result.onApproach && result.onGripper && result.travel>1,JSON.stringify(result));
     return result;
   });
-  await check('the robot uses the reachable quarter positions through pickup, wait, placement and return',async()=>{
+  await check('process ends at the blocked output and recovery returns empty to the input pose',async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, world = FactSim3D, T = world.THREE;
       const object = animationObject, id = object.nodeId;
@@ -353,12 +356,14 @@ try{
         return state.nodes.find(node=>node.id === object.id).robotRange;
       };
       const range = sample('waitingInput');
+      sample('accepted',[{...work,operationProgress:0}]);
       sample('approach',[{...work,operationProgress:0.1}]);
       sample('pickup',[{...work,operationProgress:0.2}]);
       sample('processingCenter',[{...work,operationProgress:0.5}]);
       sample('waitingOutput',[{...work,processing:false,stationary:true,waitingOutput:true,operationProgress:1}]);
-      sample('placing',[],[{...recovery,progress:0.1}]);
-      sample('placement',[],[{...recovery,progress:0.2}]);
+      const received = {...work,nodeId:next.nodeId,from:id,to:next.nodeId,connectionId:output.id,operationId:'fixed-process',operationProgress:0};
+      sample('placement',[received],[{...recovery,progress:0}]);
+      sample('released',[{...received,operationProgress:0.1}],[{...recovery,progress:0.1}]);
       sample('recoveryCenter',[],[{...recovery,progress:0.5}]);
       sample('returned',[],[{...recovery,progress:1,ready:true}]);
       viewer.update(animationState);
@@ -381,14 +386,27 @@ try{
     assert.ok(range.pickup.x > -50 && range.placement.x < 50);
     assert.ok(Math.abs(range.pickup.x + range.placement.x) < 0.004);
     assert.ok(Math.abs(range.waitInput.x - range.pickup.x / 2) < 0.004);
-    assert.ok(Math.abs(range.waitOutput.x - range.placement.x / 2) < 0.004);
+    assert.deepEqual(range.waitOutput,range.placement);
+    assert.deepEqual(range.outputPose.work,range.placement);
+    assert.deepEqual(range.inputPose.work,{x:-50,y:0.9,z:0});
+    assert.ok(close(rows.accepted.work,range.inputPose.work));
+    assert.equal(rows.accepted.holding,false);
+    for(const pose of [range.inputPose,range.outputPose]){
+      assert.ok(Object.values(pose.joints).every(Number.isFinite));
+    }
     assert.equal(nearby.pickup.x,-0.7);assert.equal(nearby.placement.x,0.95);
     assert.ok(nearby.pickupLift && nearby.pickupLift.y > nearby.pickup.y);
-    assert.equal(rows.approach.holding,false);assert.ok(close(rows.approach.work,range.pickup));
-    for(const phase of ['pickup','processingCenter','waitingOutput','placing']){
+    const halfway = Object.fromEntries(['x','y','z'].map(axis=>[axis,(range.inputPose.work[axis]+range.pickup[axis])/2]));
+    assert.equal(rows.approach.holding,false);
+    assert.ok(close(rows.approach.work,halfway));
+    for(const phase of ['pickup','processingCenter','waitingOutput']){
       assert.equal(rows[phase].holding,true);assert.equal(rows[phase].sameMesh,true);
     }
-    assert.equal(rows.placement.holding,false);assert.ok(close(rows.placement.work,range.placement));
+    for(const phase of ['placement','released']){
+      assert.equal(rows[phase].holding,false);
+      assert.equal(rows[phase].sameMesh,true);
+      assert.ok(close(rows[phase].work,range.placement));
+    }
     assert.equal(rows.recoveryCenter.work,null);
     const yawDistance = (a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
     assert.ok(yawDistance(rows.waitingInput.yaw,rows.waitingOutput.yaw)>3.13);
@@ -682,13 +700,16 @@ try{
       });
       const free = {id:'parcel',stationary:true,position:{x:0,y:1.08,z:0.55},progress:1,operationProgress:1};
       const start = performance.now();
-      let now = start, sample = 0;
+      let now = start, sample = 0, latest;
       const update = works => {
         now = start + ++sample * 700;
-        viewer.update({...base,time:base.time + sample,connections:[route],works,running:true},now);
+        latest = {...base,time:base.time + sample,connections:[route],works,running:true};
+        viewer.update(latest,now);
       };
       const render = ms => {
-        viewer.works.render(now + ms); viewer.animations.render(); viewer.works.renderCargo(now + ms);
+        // Transfer progress follows the sampled simulation clock, including speed changes.
+        viewer.update({...latest,time:latest.time + ms / 1000},now + ms);
+        viewer.works.render(now + ms + 100); viewer.animations.render(); viewer.works.renderCargo();
       };
       update([worker('worker-a',[]),free]); render(100);
       update([worker('worker-a',['parcel'])]); render(320);
@@ -788,7 +809,7 @@ try{
     await page.waitForFunction(id=>{
       const viewer=App.view3d.viewer, robot=[...viewer.animations.robots.values()][0];
       const entry=viewer.works.entries.get(id);
-      return robot.state==='RECOVERY' && !robot.workId && robot.returnMotion.current>FactSim3D.robotPlacementEnd &&
+      return robot.state==='RECOVERY' && !robot.workId && robot.returnMotion.progress>0 &&
         entry && entry.work.nodeId!==robot.object.nodeId && entry.mesh.parent!==robot.tool;
     },before.id,{timeout:6000});
     await runtime.stopSimulation();await page.waitForFunction(()=>!App.view3d.viewer.state.running);
@@ -936,6 +957,198 @@ try{
     assert.ok(moving.free && moving.offset<1e-6,JSON.stringify(moving));
     await runtime.stopSimulation();
     return {initial,moving};
+  });
+  await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
+    await runtime.setSimulationMode('dt');
+    await runtime.loadExample('simple');
+    await runtime.setRandomSeed(1);
+    return page.evaluate(()=>{
+      const data = App.serializeGraphDataForSave();
+      const receiver = data.nodes[2];
+      for(const item of receiver.properties.flow.nodes){
+        if(item.kind === 'process') item.config.seconds = 5;
+      }
+      App.applyGraphData(data,{source:'file'});
+      const objects = App.factoryLayout3D.ensure().objects.map((object,index)=>({
+        ...object,position:{x:[-1.7,0,1.6,3][index],y:0,z:0},transferHeight:0.95,
+        animation:{type:index === 1 ? 'robot' : 'none'}
+      }));
+      const binding = new FactSim3D.SpatialBinding({ensure:()=>({objects,routes:[]})});
+      const viewer = App.view3d.viewer, T = FactSim3D.THREE;
+      const assert = (condition,reason)=>{ if(!condition) throw new Error(reason + ' at ' + simNow()); };
+      const point = mesh=>mesh.getWorldPosition(new T.Vector3());
+      const core = ()=>JSON.stringify(App.graph._nodes.map(node=>{
+        const flow = node._flowRuntime;
+        return [node._state,flow?.cells,flow?.signals,flow?.offers,node._recv];
+      }));
+      const phases = new Set(), blocked = [], observed = new Map();
+      let maxToolError = 0, maxRotationError = 0, maxStep = 0, transfers = 0;
+      let lastPosition, original, firstId, reference, handoffStep;
+      let now = 0;
+      const render = clock=>{
+        viewer.works.render(clock); viewer.animations.render(); viewer.works.renderCargo();
+      };
+      const sample = ()=>{
+        const before = core();
+        const logical = App.visualization.getLogicalState();
+        const state = binding.bind(logical);
+        viewer.update(state,now);
+        render(now + 110);
+        const robot = viewer.animations.robots.get(objects[1].id);
+        const pose = robot.object.robotRange;
+        const tip = point(robot.tool);
+        const work = state.works.find(row=>row.nodeId === objects[1].nodeId);
+        const node = App.graph._nodes[1];
+        phases.add(node._state);
+        if(work?.waitingOutput){
+          assert(tip.distanceTo(FactSim3D.vector(pose.placement)) < 1e-5,'blocked hand left its output');
+          blocked.push(state.time);
+        }
+        if(work?.processing && !firstId) firstId = work.id;
+        const piece = viewer.works.entries.get(firstId)?.mesh;
+        if(piece){
+          const owner = state.works.find(row=>row.id === firstId);
+          original ||= piece;
+          assert(piece === original,'mesh replaced at transfer');
+          const position = point(piece);
+          const step = lastPosition?.distanceTo(position) ?? 0;
+          maxStep = Math.max(maxStep,step);
+          lastPosition = position;
+          const rotation = piece.getWorldQuaternion(new T.Quaternion());
+          reference ||= rotation;
+          maxRotationError = Math.max(maxRotationError,reference.angleTo(rotation));
+          if(owner.nodeId === objects[1].nodeId && owner.operationProgress >= FactSim3D.robotPickupEnd){
+            assert(piece.parent === robot.tool,'missing grip');
+            maxToolError = Math.max(maxToolError,position.distanceTo(tip));
+          }else{
+            const port = owner.nodeId === objects[2].nodeId ? pose.placement : pose.pickup;
+            assert(piece.parent === viewer.world && position.distanceTo(FactSim3D.vector(port)) < 1e-5,'wrong fixed port');
+          }
+          if(owner.nodeId === objects[2].nodeId && !transfers){
+            transfers++;
+            handoffStep = step;
+          }
+        }
+        const signature = JSON.stringify([robot.joints.map(j=>j.rotation.toArray()),tip.toArray(),piece && point(piece).toArray()]);
+        if(observed.has(simNow())) assert(signature === observed.get(simNow()),'rendering advanced while paused');
+        observed.set(simNow(),signature);
+        assert(before===core(),'render changed model ownership or timing');
+      };
+      startSimulation();
+      const advance = delta=>App.engine.update(delta);
+      try{
+        for(let step=0;step<=200;step++){
+          if(step) advance(50);
+          now += 50;
+          sample();
+          if(step===10 || step===42 || step===125){
+            const timestamp = simNow();
+            stopSimLoop(); now += 5000; sample();
+            setSpeed(step===10 ? 0.5 : 4);
+            now += 5000; sample();
+            assert(simNow()===timestamp,'pause changed the clock');
+            startSimLoop(advance); sample();
+          }
+        }
+      }finally{stopSimulation();setSpeed(1);}
+      assert(['IDLE','PROCESS','WAIT','RECOVERY'].every(name=>phases.has(name)),'incomplete cycle');
+      assert(transfers && blocked.at(-1) - blocked[0] > 3.8,'missing blocking or transfer');
+      assert(maxToolError<1e-5 && maxRotationError<1e-5 && handoffStep<1e-5,'transfer discontinuity');
+      return {phases:[...phases],blockedSeconds:blocked.at(-1)-blocked[0],maxToolError,maxRotationError,handoffStep,maxStep};
+    });
+  });
+  await check('Sample Line 2 uses the same placement and pickup coordinates across equipment ownership changes',async()=>{
+    await runtime.loadExample('sample_line2');
+    const result = await page.evaluate(()=>{
+      const logical = App.visualization.getLogicalState();
+      const links = App.spatialBinding.bind(logical).connections.filter(link=>link.transfer);
+      const sample=(sender,progress)=>{
+        const works=links.map(link=>({id:'transfer-'+link.id,nodeId:sender?link.from:link.to,
+          from:link.from,to:link.to,incomingLink:sender?null:link.id,slot:link.fromSlot,
+          connectionId:sender?null:link.id,stationary:sender,waitingOutput:sender,signal:false,
+          processing:!sender,operation:'process',operationProgress:progress,progress}));
+        return new Map(App.spatialBinding.bind({...logical,works}).works.map(work=>[work.id,work]));
+      };
+      const waiting=sample(true,1), received=sample(false,0), gripped=sample(false,FactSim3D.robotPickupEnd);
+      let largestGap=0, largestGripError=0, longTransfers=0;
+      const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+      for(const link of links){
+        const key='transfer-'+link.id, previous=waiting.get(key), next=received.get(key), loaded=gripped.get(key);
+        largestGap=Math.max(largestGap,distance(previous.position,next.position));
+        if(loaded.robotRange){
+          largestGripError=Math.max(largestGripError,distance(loaded.position,loaded.robotRange.pickup));
+          if(distance(previous.position,loaded.robotRange.pickup)>0.001) longTransfers++;
+        }
+      }
+      return {links:links.length,largestGap,largestGripError,longTransfers};
+    });
+    assert.ok(result.links>=95 && result.longTransfers>0 && result.largestGap<1e-6 && result.largestGripError<1e-6,JSON.stringify(result));
+    return result;
+  });
+  await check('Sample Line 2 alternates handling robots and processing cells across every equipment link',async()=>{
+    await page.waitForFunction(()=>App.view3d.viewer?.state.nodes.length === App.graph._nodes.length);
+    const result = await page.evaluate(()=>{
+      const {nodes,connections} = App.view3d.viewer.state;
+      const types = new Map(nodes.map(node=>[String(node.nodeId),node.animation.type]));
+      const equipment = new Set(['robot','welding']);
+      const links = connections.filter(link=>equipment.has(types.get(String(link.from))) && equipment.has(types.get(String(link.to))));
+      const repeated = links.filter(link=>types.get(String(link.from)) === types.get(String(link.to)));
+      return {links:links.length,repeated:repeated.map(link=>link.id),entry:types.get('181')};
+    });
+    assert.equal(result.links,95);
+    assert.deepEqual(result.repeated,[]);
+    assert.equal(result.entry,'robot');
+    return result;
+  });
+  await check('factory overview draws moving instances and restores the full robot on approach',async()=>{
+    const result=await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, T=FactSim3D.THREE;
+      const {renderer,scene,animations,camera}=viewer, view=camera.camera;
+      const lastTarget = camera.target.clone(), lastRadius = camera.radius;
+      const paint=()=>{
+        animations.prepare(view,viewer.canvas.clientHeight);
+        renderer.render(scene,view);
+        return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
+      };
+      camera.fit(viewer.bounds);
+      const overview=paint();
+      const first=animations.robots.values().next().value;
+      const part=first.assemblies.find(row=>row.mesh.name==='robot-forearm');
+      const group=animations.instances.batches.get(part.shared.overview);
+      const packed=group.sources.length;
+      const index=group.sources.indexOf(part.mesh);
+      const transform = new T.Matrix4(), expected = new T.Matrix4();
+      const compare=()=>{
+        group.instances.getMatrixAt(index,transform);
+        expected.copy(viewer.world.matrixWorld).invert().multiply(part.mesh.matrixWorld);
+        return Math.max(...transform.elements.map((n,i)=>Math.abs(n-expected.elements[i])));
+      };
+      const before=compare(), angle=first.elbow.rotation.x;
+      first.elbow.rotation.x+=0.09;
+      paint();
+      const moved=compare();
+      first.elbow.rotation.x=angle;
+      camera.target.copy(first.root.getWorldPosition(new T.Vector3()));
+      camera.radius=2.6;camera.updateTransform();
+      const near=paint();
+      const detailed=part.mesh.visible && part.mesh.geometry===part.shared.detail;
+      const ratio=renderer.getPixelRatio();
+      for(let i=0;i<24;i++){
+        viewer.lastFrame=i*250+1;
+        viewer.adjustResolution(viewer.lastFrame + 250,true);
+      }
+      const reduced=renderer.getPixelRatio();
+      viewer.adjustResolution(0,false);
+      const restored=renderer.getPixelRatio();
+      viewer.lastFrame=0;
+      camera.target.copy(lastTarget);camera.radius=lastRadius;camera.updateTransform();
+      paint();
+      return {overview,near,packed,before,moved,detailed,ratio,reduced,restored};
+    });
+    assert.ok(result.overview.calls<1000 && result.overview.triangles<130000,JSON.stringify(result));
+    assert.ok(result.packed>20 && result.before<1e-4 && result.moved<1e-4,JSON.stringify(result));
+    assert.ok(result.detailed && result.reduced<result.ratio && result.restored===result.ratio,JSON.stringify(result));
+    return result;
   });
   await check('browser console cleanliness',async()=>{assert.deepEqual(report.pageErrors,[]);assert.deepEqual(report.consoleErrors,[]);});
   report.status='PASS';

@@ -1,8 +1,6 @@
 (function(root){
   'use strict';
   const view3d = root.FactSim3D;
-  const outputArrivalDuration = 360;
-  const outputArrivalPickup = 0.55;
   function remainingDistance(points,progress){
     let length = 0;
     for(let index = 1; index < points.length; index++){
@@ -64,16 +62,20 @@
     update(state, now){
       const routes = new Map(state.connections.map(connection => [String(connection.id), connection]));
       this.running = state.running;
-      this.frameProgress = 0;
-      const advancing = state.running && state.time >= this.lastTime;
+      const advancing = state.running && state.time > this.lastTime;
+      // Interpolate only between sampled simulation times. Pausing and rewinding
+      // sample the exact model pose, including transfers that happen at this time.
+      this.simulationStep = advancing ? state.time - this.lastTime : 0;
+      this.sampleFraction = this.simulationStep ? 0 : 1;
+      this.frameTime = state.time - this.simulationStep;
+      if(this.cargo && state.time < this.lastTime){
+        this.cargo.dispose(this.entries);
+        this.cargo = null;
+      }
       if(!this.cargo && state.works.some(work => work.contents?.length)) this.cargo = new view3d.WorkerCargo3D(this.scene,this.entries,this.colors);
       const pickups = this.cargo?.beforeUpdate(state.works,this.entries);
       this.interval = Math.max(1, Math.min(100, now - this.sampleAt || 50)); this.sampleAt = now;
-      const live = new Set(), overflow = new Set();
-      for(const work of state.works) (work.queueHidden ? overflow : live).add(work.id);
-      for(const recovery of state.recoveries || []){
-        if(recovery.robotRange && recovery.workId && recovery.progress < view3d.robotHandoffEnd && !overflow.has(recovery.workId)) live.add(recovery.workId);
-      }
+      const live = new Set(state.works.filter(work => !work.queueHidden).map(work => work.id));
       for(const [id,entry] of this.entries) if(!live.has(id)) this.remove(id,entry);
       for(const work of state.works){
         if(work.queueHidden) continue;
@@ -95,13 +97,14 @@
             work.operationId === entry.work.operationId && work.operationProgress >= entry.work.operationProgress && work.routeSignature === entry.work.routeSignature;
           const transferring = advancing && entry.work.nodeId !== work.nodeId;
           const departing = transferring && !work.stationary && entry.work.nodeId === work.from;
-          const pickingUp = transferring && work.processing && work.robotRange;
-          const heldAtOutput = work.waitingOutput && !work.processing && work.robotRange;
           const arriving = advancing && work.stationary && !entry.work.stationary && work.nodeId === entry.work.nodeId;
           const queueing = advancing && work.queueSlot != null;
           const routeChanged = advancing && (entry.work.connectionId !== work.connectionId ||
             entry.work.stationary !== work.stationary || transferring && work.stationary);
-          const ordinaryMotion = !work.jig && !heldAtOutput && !(work.processing && work.robotRange);
+          // An instantaneous process can cross both endpoints within one sample.
+          // Interpolate that sample once, never start an independent timer during WAIT.
+          entry.skippedProcess = !!(transferring && work.waitingOutput && work.robotRange);
+          const ordinaryMotion = !work.jig && !work.robotRange && !entry.work.robotRange;
           const ordinaryHandoff = routeChanged && ordinaryMotion;
           const continuingBridge = advancing && !routeChanged && ordinaryMotion && entry.bridge?.progress < 1;
           // A process boundary can fall between two samples. Finish the old leg
@@ -110,15 +113,6 @@
           if((departing || arriving || ordinaryHandoff) && entry.route && !entry.processingRange && !entry.work.jig &&
             (!ordinaryHandoff || entry.displayConnectionId === entry.work.connectionId)){
             entry.handoff = { route:entry.route, progress:entry.currentProgress, connectionId:entry.work.connectionId };
-          }
-          if(pickingUp){
-            entry.pickupFrom = entry.handoff ? entry.handoff.route.points.at(-1) : entry.mesh.position.clone();
-          }else if(!smoothOperation) entry.pickupFrom = null;
-          if(transferring && heldAtOutput){
-            // A zero-time Process can first appear in a snapshot already waiting at the output.
-            entry.outputArrival = {from:entry.mesh.position.clone(),at:now,progress:0};
-          }else if(!advancing || !heldAtOutput || entry.work.nodeId !== work.nodeId || entry.outputArrival?.progress >= 1){
-            entry.outputArrival = null;
           }
           if(!continuingBridge) entry.bridge = null;
           if(ordinaryHandoff){
@@ -130,29 +124,30 @@
                 start:entry.handoff ? 0.3 : 0,end:nextRoute ? (entry.handoff ? 0.65 : 0.5) : 1};
             }
           }
-          const interpolate = smooth || smoothOperation || arriving || departing || queueing || entry.outputArrival ||
-            ordinaryHandoff || continuingBridge;
-          entry.previous = interpolate ? entry.mesh.position.clone() : position.clone();
+          const interpolate = smooth || smoothOperation || arriving || departing || queueing || ordinaryHandoff || continuingBridge;
+          entry.previous = interpolate ? entry.displayPosition.clone() : position.clone();
           entry.previousProgress = departing || (ordinaryHandoff || continuingBridge) && nextRoute ? 0 :
             smooth ? entry.currentProgress : work.progress;
-          entry.previousOperationProgress = departing || pickingUp ? 0 : smoothOperation ? entry.currentOperationProgress : work.operationProgress;
+          entry.previousOperationProgress = entry.skippedProcess ? 0 : smoothOperation ? entry.currentOperationProgress : work.operationProgress;
           // Equipment reads this at snapshot time too, before the next interpolated frame.
           entry.currentOperationProgress = entry.previousOperationProgress;
           entry.target = position; entry.work = work;
           if(!interpolate) entry.displayPosition.copy(position);
         }
         entry.route = nextRoute;
-        entry.processingRange = work.processing ? work.robotRange : null;
+        entry.processingRange = work.processing || entry.skippedProcess ? work.robotRange : null;
         this.setVisual(entry,work);
         this.labels.updateWork(work,entry.mesh,entry.labelHeight);
       }
-      this.cargo?.update(this.entries,now,advancing,pickups);
+      this.cargo?.update(this.entries,state.time * 1000,advancing,pickups);
       this.lastTime = state.time;
     }
-    renderCargo(now){ this.cargo?.render(now,this.entries); }
+    renderCargo(){ this.cargo?.render(this.frameTime * 1000,this.entries); }
     render(now){
-      const progress = Math.max(0, Math.min(1, (now - this.sampleAt) / this.interval));
-      this.frameProgress = progress;
+      const progress = this.simulationStep ? Math.max(0,Math.min(1,(now - this.sampleAt) / this.interval)) : 1;
+      this.sampleFraction = progress;
+      this.frameTime = this.lastTime - this.simulationStep * (1 - progress);
+
       for(const entry of this.entries.values()){
         const bridge = entry.bridge;
         const motion = bridge ? Math.max(0,Math.min(1,(now-bridge.at)/bridge.interval)) : progress;
@@ -173,14 +168,8 @@
           entry.displayProgress = entry.handoff.progress + (1 - entry.handoff.progress) * motion / split;
           route = entry.handoff.route;
         }
-        const {jig,weldingSource} = entry.work;
-        if(entry.outputArrival){
-          const fraction = Math.max(0,Math.min(1,(now - entry.outputArrival.at) / outputArrivalDuration));
-          entry.outputArrival.progress = fraction <= outputArrivalPickup ?
-            view3d.robotPickupEnd * fraction / outputArrivalPickup :
-            view3d.robotPickupEnd + (1 - view3d.robotPickupEnd) * (fraction - outputArrivalPickup) / (1 - outputArrivalPickup);
-        }
-        if(jig?.intake && !jig.upstreamRange && entry.currentOperationProgress < view3d.weldingIntakeEnd){
+        const {jig} = entry.work;
+        if(jig?.intake && !jig.delivered && entry.currentOperationProgress < view3d.weldingIntakeEnd){
           entry.displayConnectionId = jig.intake.id;
           entry.displayProgress = view3d.easeMotion(entry.currentOperationProgress / view3d.weldingIntakeEnd);
           entry.displayPosition.copy(view3d.vector(view3d.pointOnRoute(jig.intake.points,entry.displayProgress)));
@@ -192,19 +181,9 @@
           entry.displayPosition.lerpVectors(bridge.from,bridge.to,(motion-split)/(approach-split));
         }else if(route){
           entry.displayPosition.copy(this.routePosition(route,entry.displayProgress,entry.work));
-        }else if(entry.processingRange || entry.outputArrival){
-          const range = entry.work.robotRange;
-          const pose = view3d.robotProcessPose(range,entry.outputArrival?.progress ?? entry.currentOperationProgress);
-          if(!pose.holding && entry.outputArrival){
-            const fraction = view3d.easeMotion(entry.outputArrival.progress / view3d.robotPickupEnd);
-            entry.displayPosition.copy(entry.outputArrival.from).lerp(view3d.vector(range.pickup),fraction);
-          }else if(!pose.holding && weldingSource){
-            const fraction = view3d.easeMotion((entry.currentOperationProgress / view3d.robotPickupEnd - 0.67) / 0.33);
-            entry.displayPosition.copy(weldingSource.position).lerp(view3d.vector(range.pickup),fraction);
-          }else if(!pose.holding && entry.pickupFrom){
-            const fraction = view3d.easeMotion(entry.currentOperationProgress / view3d.robotPickupEnd);
-            entry.displayPosition.copy(entry.pickupFrom).lerp(view3d.vector(range.pickup),fraction);
-          }else entry.displayPosition.copy(pose.holding ? pose.position : range.pickup);
+        }else if(entry.processingRange){
+          const pose = view3d.robotProcessPose(entry.processingRange,entry.currentOperationProgress);
+          entry.displayPosition.copy(pose.holding ? pose.position : pose.work);
         }else entry.displayPosition.lerpVectors(entry.previous,entry.target,motion);
         if(entry.animator){
           const next = entry.displayPosition, p = entry.displayProgress, { animator } = entry;
@@ -233,17 +212,34 @@
       if(mesh.parent !== this.scene){
         mesh.position.z = -mesh.position.z;
         mesh.parent.worldToLocal(mesh.position);
+        if(!mesh.matrixAutoUpdate){
+          mesh.matrix.setPosition(mesh.position);
+          mesh.matrixWorldNeedsUpdate = true;
+        }
       }
     }
     attach(id,anchor,position){
       const entry = this.entries.get(id);
       if(!entry) return;
       const parent = anchor || this.scene;
-      if(entry.mesh.parent !== parent) parent.attach(entry.mesh);
-      this.setWorldPosition(entry,position);
+      // Keep the box level in scene coordinates through pickup, wrist rotation and release.
+      // A parent change alone decomposes a scaled, reflected world matrix and can tilt the load.
+      if(entry.mesh.parent !== parent) parent.add(entry.mesh);
+      if(anchor){
+        anchor.updateWorldMatrix(true,false);
+        entry.mesh.matrixAutoUpdate = false;
+        entry.mesh.matrix.copy(anchor.matrixWorld).invert().multiply(this.scene.matrixWorld);
+        entry.mesh.matrix.setPosition(0,0,0);
+      }else{
+        entry.mesh.matrixAutoUpdate = true;
+        entry.mesh.quaternion.identity();
+        entry.mesh.scale.setScalar(1);
+      }
+      if(position) entry.displayPosition.copy(position);
+      this.setWorldPosition(entry);
     }
     detachAll(){
-      for(const {mesh} of this.entries.values()) if(mesh.parent !== this.scene) this.scene.attach(mesh);
+      for(const [id,entry] of this.entries) if(entry.mesh.parent !== this.scene) this.attach(id,null);
     }
     remove(id,entry){
       this.labels.removeWork(id);

@@ -377,6 +377,63 @@ try {
     const distance=await page.evaluate(()=>Math.max(0,...[...App.view3d.viewer.works.entries.values()].map(entry=>entry.mesh.getWorldPosition(new FactSim3D.THREE.Vector3()).distanceTo(new FactSim3D.THREE.Vector3(entry.target.x,entry.target.y,-entry.target.z)))));
     assert.ok(distance<1e-6); await runtime.setPlaybackSpeed(1,false);
   });
+  await check('developer sample overwrite uses one model and 3D snapshot for JSON and bundled JS',async()=>{
+    const target=page.locator('#exampleSaveTarget'), save=page.locator('#btnOverwriteExample');
+    await page.locator('#view3dDeveloperPanel summary').click();
+    const before=await page.evaluate(()=>App.serializeGraphDataForSave());
+    await target.selectOption('branch');
+    assert.equal(await page.evaluate(()=>App.graph._nodes.length),before.nodes.length);
+    // Use browser-private storage so this test cannot change the repository's examples.
+    await page.evaluate(async()=>{
+      const root = await navigator.storage.getDirectory();
+      const sample = await root.getDirectoryHandle('sample',{create:true});
+      await sample.getFileHandle('simple.json',{create:true});
+      window.showDirectoryPicker = async options=>{
+        if(options.mode !== 'readwrite') throw new Error('Missing write access');
+        return sample;
+      };
+    });
+    page.once('dialog',dialog=>dialog.dismiss());
+    await save.click();
+    assert.equal(await page.evaluate(async()=>{
+      const sample = await (await navigator.storage.getDirectory()).getDirectoryHandle('sample');
+      return (await Array.fromAsync(sample.keys())).includes('branch.json');
+    }),false);
+    page.once('dialog',dialog=>dialog.accept());
+    await save.click();
+    await page.waitForFunction(()=>!document.getElementById('exampleSaveTarget').disabled);
+    const result=await page.evaluate(async()=>{
+      const sample=await (await navigator.storage.getDirectory()).getDirectoryHandle('sample');
+      const read = async name=>(await (await sample.getFileHandle(name)).getFile()).text();
+      const data=JSON.parse(await read('branch.json'));
+      const script=document.createElement('script');
+      script.textContent=await read('branch.js');
+      delete window.EXAMPLES.branch;
+      document.body.append(script);
+      script.remove();
+      const same=JSON.stringify(data)===JSON.stringify(window.EXAMPLES.branch);
+      App.applyGraphData(window.EXAMPLES.branch,{source:'example'});
+      return {same,layout:App.factoryLayout3D.ensure(),nodes:data.nodes.length};
+    });
+    assert.equal(result.same,true);
+    assert.equal(result.nodes,before.nodes.length);
+    assert.deepEqual(result.layout,before.extra.factory3d);
+    await page.locator('#visualizationTabGraph').click();
+    await page.evaluate(()=>{
+      document.querySelector('#modelSettingsGroup').open=true;
+      App.setSidebarPanelCollapsed('developerPanel',false);
+      window.showDirectoryPicker=undefined;
+    });
+    assert.equal(await target.inputValue(),'branch');
+    await target.selectOption('simple');
+    await save.click();
+    assert.deepEqual(await page.locator('#exampleDownloads a').evaluateAll(links=>links.map(link=>link.download)),['simple.json','simple.js']);
+    const layout=await page.evaluate(async()=>{
+      const link=document.querySelector('#exampleDownloads a');
+      return (await (await fetch(link.href)).json()).extra.factory3d;
+    });
+    assert.deepEqual(layout,before.extra.factory3d);
+  });
   await check('browser console cleanliness', async()=>{ assert.deepEqual(report.pageErrors,[]); assert.deepEqual(report.consoleErrors,[]); });
   report.status='PASS';
 }catch(error){ report.status='FAIL'; report.error=error.stack; process.exitCode=1; }

@@ -31,13 +31,14 @@
       const timeMs = this.getSimulationTimeMs();
       const workTypes = App.entityModelForGraph(graph);
       const instances = App.runtimeInstancesForGraph(graph);
-      const recoveries = [], activeProcesses = new Map(), returning = new Set();
+      const recoveries = [], activeProcesses = new Map(), returning = new Set(), arrivals = new Map();
       const nodes = (graph?._nodes || []).map(node => {
         const state = String(node._state ?? node._stateName ?? 'IDLE').toUpperCase();
         // Most return timers run on a feedback signal without a visible entity.
         const runtime = node._flowRuntime;
         const cells = [...(runtime?.signals || []), ...(runtime?.cells || [])];
         for(const cell of cells){
+          if(cell.entity) arrivals.set(cell.entity.instanceId,cell.incomingLink);
           const timed = cell.startedAt != null && cell.until > cell.startedAt;
           if(!timed && !cell.visualEntity) continue;
           const item = node.properties?.flow?.nodes?.find(item => item.id === cell.nodeId);
@@ -75,9 +76,10 @@
         // Initial inventory and internally created work may have no link visual.
         const local = row.stationary && activeProcesses.get(row.entityId);
         const recovering = row.kind === 'recovery' || returning.has(row.entityId);
-        const processing = !row.signal && !recovering && (row.kind === 'process' || local) && row.waitingOutputSlot === undefined;
-        const held = row.stationary || row.waitingOutputSlot !== undefined || !link || recovering;
         const offer = node?._flowRuntime?.offers?.find(offer => offer.entity.instanceId === row.entityId);
+        const waitingOutput = row.waitingOutputSlot !== undefined || !!offer;
+        const processing = !row.signal && !recovering && (row.kind === 'process' || local) && !waitingOutput;
+        const held = row.stationary || waitingOutput || !link || recovering;
         const slot = row.waitingOutputSlot ?? offer?.slot ?? 0;
         const entityType = workTypes?.get(row.entity?.typeId);
         const type = entityType?.name || row.entity?.type || row.entity?.typeId;
@@ -91,15 +93,14 @@
         return { id:String(row.entityId), name:String(row.entity?.id || row.entityId), type,
           animation3d, modelColor:entityType?.appearance.color3d, contents, contentColors, nodeId:row.nodeId,
           from:held ? row.nodeId : link.from, to:held ? row.nodeId : link.to,
-          connectionId:held ? null : row.linkId, incomingLink:!recovering && (row.kind === 'process' || local)
-            ? row.linkId ?? local?.incomingLink : undefined,
+          connectionId:held ? null : row.linkId, incomingLink:arrivals.get(row.entityId) ?? row.linkId,
           slot, portId:node?.outputs?.[slot]?.portId,
           progress:held ? 1 : Math.max(0, Math.min(1, Number(row.progress) || 0)),
           operation:local ? 'process' : String(row.kind || 'held'),
           operationId:local ? row.nodeId + ':' + local.id + ':' + local.startedAt : String(row.id || row.entityId),
           operationProgress:local ? timerProgress(local,timeMs) : Math.max(0, Math.min(1, Number(row.progress) || 0)),
           processing:!!processing, signal:!!row.signal,
-          stationary:!!held, waiting:!!row.waiting, waitingOutput:row.waitingOutputSlot !== undefined || !!offer };
+          stationary:!!held, waiting:!!row.waiting, waitingOutput };
       });
       return { schemaVersion:1, time:timeMs / 1000, running:!!root.isSimRunning?.(),
         fastest:!!root.isFastestMode?.(), selectedNodeIds:this.getSelection(), nodes, connections, works, recoveries };

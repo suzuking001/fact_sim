@@ -69,7 +69,6 @@
     [/^(.*) placed$/, name=>`${name}を配置しました`, /^(.*)を配置しました$/, name=>`${name} placed`],
     [/^(.*) placement canceled$/, name=>`${name}の配置をキャンセルしました`, /^(.*)の配置をキャンセルしました$/, name=>`${name} placement canceled`],
     [/^Placing (.*)\. Click on the canvas to place it\. Right-click or press Esc to cancel\.$/, name=>`${name}を配置中です。キャンバスをクリックして配置します。右クリックまたはEscでキャンセル。`, /^(.*)を配置中です。キャンバスをクリックして配置します。右クリックまたはEscでキャンセル。$/, name=>`Placing ${name}. Click on the canvas to place it. Right-click or press Esc to cancel.`],
-    [/^Overwrite "(.*)" with the current graph\? This updates both the JSON file and the bundled JS fallback\.$/, name=>`現在のグラフで「${name}」を上書きしますか？JSONファイルと同梱JSの両方を更新します。`, /^現在のグラフで「(.*)」を上書きしますか？JSONファイルと同梱JSの両方を更新します。$/, name=>`Overwrite "${name}" with the current graph? This updates both the JSON file and the bundled JS fallback.`],
     [/^Overwrote (.*)$/, name=>`${name}を上書きしました`, /^(.*)を上書きしました$/, name=>`Overwrote ${name}`],
     [/^(.*) help$/, name=>`${t(name)}のヘルプ`, /^(.*)のヘルプ$/, name=>`${t(name)} help`],
     [/^(\d+) nodes? selected\. Open Details to edit them\.$/, n=>`${n}ノードを選択中。「詳細」で編集できます。`, /^(\d+)ノードを選択中。「詳細」で編集できます。$/, n=>`${n} nodes selected. Open Details to edit them.`],

@@ -33,7 +33,5 @@ body.mobile-ui .factoryDesktopHint, body:not(.mobile-ui) .factoryMobileHint { di
 .view3dOptions { display:flex; gap:6px 18px; flex-wrap:wrap; }
 .view3dOptions label { display:inline-flex; align-items:center; min-height:34px; gap:6px; cursor:pointer; }
 .view3dOptions input { margin:0; flex:none; }
-.view3dGridSpacing { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,5.5rem); align-items:center; gap:8px; }
-.view3dGridSpacing input { width:100%; min-width:0; }
 .view3dColorField { display:grid; grid-template-columns:18px minmax(0,1fr); gap:8px; align-items:center; }
 .view3dColorField span { width:16px; height:16px; border-radius:4px; border:1px solid var(--ui-border,#c7ccd3); background:var(--model-color,transparent); }

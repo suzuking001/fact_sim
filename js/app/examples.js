@@ -17,10 +17,10 @@ const EXAMPLE_FILES = {
   branch: 'sample/branch.json?v=20260916recovery',
   parallel_benchmark: 'sample/parallel_benchmark.json?v=20260916recovery',
   shuttle_line5: 'sample/shuttle_line5.json?v=20260916recovery',
-  carrier: 'sample/carrier.json?v=20260916recovery',
+  carrier: 'sample/carrier.json?v=20261225carrierAGV',
   pallet_station_demo: 'sample/pallet_station_demo.json?v=20260916recovery',
   sample_line1: 'sample/sample_line1.json?v=20260916recovery',
-  sample_line2: 'sample/sample_line2.json?v=20260916recovery'
+  sample_line2: 'sample/sample_line2.json?v=20261225carrierAGV'
 };
 
 App._exampleWriteState = App._exampleWriteState || {
@@ -31,11 +31,7 @@ App._exampleWriteState = App._exampleWriteState || {
 };
 
 function supportsExampleOverwrite(){
-  return !!(
-    window.isSecureContext &&
-    typeof window.showDirectoryPicker === 'function' &&
-    typeof window.FileSystemHandle !== 'undefined'
-  );
+  return window.isSecureContext && typeof window.showDirectoryPicker === 'function';
 }
 
 function stripQueryAndHash(path){
@@ -191,10 +187,9 @@ async function resolveSampleDirectoryContext(rootHandle){
   if(!rootHandle || rootHandle.kind !== 'directory'){
     throw new Error('Select the project root or the sample folder.');
   }
-  const selectedName = String(rootHandle.name || '').trim();
-  const normalizedName = selectedName.toLowerCase();
+  const normalizedName = String(rootHandle.name || '').trim().toLowerCase();
   if(normalizedName !== 'fact_sim' && normalizedName !== 'sample'){
-    throw new Error(`Invalid folder "${selectedName || '(unnamed)'}". Choose a folder named "fact_sim" or "sample".`);
+    throw new Error('Choose the fact_sim project root or its sample folder.');
   }
   const sampleSentinels = ['simple.js', 'sample_line2.js', 'simple.json', 'sample_line2.json'];
   if(await directoryContainsAny(rootHandle, sampleSentinels)){
@@ -229,8 +224,10 @@ async function writeTextToContext(context, relativePath, text){
   const writable = await fileHandle.createWritable();
   try{
     await writable.write(String(text || ''));
-  } finally {
     await writable.close();
+  }catch(error){
+    try{ await writable.abort(); }catch(_e){}
+    throw error;
   }
 }
 
@@ -241,13 +238,12 @@ async function getExampleWriteContext(forcePrompt){
     if(granted) return state;
   }
   let rootHandle = null;
-  let startInHandle = state.rootHandle || null;
   if(!forcePrompt){
     rootHandle = await loadStoredExampleRootHandle();
   }
-  if(!startInHandle){
-    startInHandle = rootHandle || (forcePrompt ? await loadStoredExampleRootHandle() : null);
-  }
+  // Call the picker directly from the click. Waiting for IndexedDB here can
+  // expire the transient user activation required to open it.
+  const startInHandle = state.rootHandle || rootHandle;
   if(rootHandle){
     const granted = await queryDirectoryPermission(rootHandle);
     if(!granted) rootHandle = null;
@@ -275,63 +271,90 @@ async function getExampleWriteContext(forcePrompt){
   return state;
 }
 
+function canWriteExampleDirectly(){
+  return supportsExampleOverwrite() && document.getElementById('exampleDownloads').hidden;
+}
+
 function updateExampleSaveUi(){
-  const btnOverwrite = document.getElementById('btnOverwriteExample');
+  const target = document.getElementById('exampleSaveTarget');
+  const button = document.getElementById('btnOverwriteExample');
   const hint = document.getElementById('exampleSaveHint');
-  const sel = document.getElementById('exampleSelect');
-  const key = resolveExampleKey(sel && sel.value);
-  const supported = supportsExampleOverwrite();
-  if(btnOverwrite){
-    btnOverwrite.disabled = !supported || !key;
-    btnOverwrite.title = key
-      ? 'Choose the fact_sim project root or sample folder, then overwrite the selected example.'
-      : 'Choose an example first.';
+  const direct = canWriteExampleDirectly();
+  button.disabled = !target.value || target.disabled;
+  button.textContent = direct ? 'Overwrite Example' : 'Download sample files';
+  if(!target.value){
+    hint.textContent = 'Choose an example first.';
+    return;
   }
-  if(hint){
-    if(!supported){
-      hint.innerHTML = 'Overwrite Example requires a Chromium browser on <strong>localhost</strong> or <strong>HTTPS</strong>.';
-    }else if(!key){
-      hint.textContent = 'Choose an example first, then overwrite it with the current graph.';
-    }else{
-      hint.textContent = 'Each overwrite asks for the fact_sim project root or sample folder.';
-    }
+  hint.textContent = direct
+    ? 'Saves the model and 3D layout. Choose the project root or sample folder when prompted.'
+    : 'Direct overwrite requires Chrome or Edge on localhost or HTTPS. Download both files and replace them in sample/.';
+}
+
+function clearExampleDownloads(){
+  const links = document.getElementById('exampleDownloads');
+  for(const link of links.querySelectorAll('a')) URL.revokeObjectURL(link.href);
+  links.replaceChildren();
+  links.hidden = true;
+}
+
+function setExampleSaveTarget(key){
+  const target = document.getElementById('exampleSaveTarget');
+  target.value = key;
+  clearExampleDownloads();
+  updateExampleSaveUi();
+}
+
+function offerExampleDownloads(files){
+  const links = document.getElementById('exampleDownloads');
+  clearExampleDownloads();
+  for(const [path,text] of files){
+    const link = document.createElement('a');
+    link.download = path.split('/').pop();
+    link.href = URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
+    link.textContent = link.download;
+    links.append(link);
   }
+  links.hidden = false;
 }
 
 async function linkExampleFolder(forcePrompt){
   if(!supportsExampleOverwrite()){
     throw new Error('This browser does not support writable example files here. Use localhost or HTTPS in Chromium.');
   }
-  const context = await getExampleWriteContext(!!forcePrompt);
-  updateExampleSaveUi();
-  return context;
+  return getExampleWriteContext(!!forcePrompt);
 }
 
 async function overwriteSelectedExample(){
-  const sel = document.getElementById('exampleSelect');
-  const key = resolveExampleKey(sel && sel.value);
-  if(!key){
-    throw new Error('Choose an example first.');
+  const key = document.getElementById('exampleSaveTarget').value;
+  if(!Object.hasOwn(EXAMPLE_FILES,key)) throw new Error('Choose an example first.');
+  const jsonPath = getExampleJsonPath(key), jsPath = getExampleJsPath(key);
+  const direct = canWriteExampleDirectly();
+  if(direct){
+    const prompt = 'Overwrite these files with the current model and 3D layout?';
+    if(!window.confirm((App.i18n?.t(prompt) || prompt) + '\n\n' + jsonPath + '\n' + jsPath)) return false;
   }
-  if(typeof App.serializeGraphData !== 'function'){
-    throw new Error('Graph serialization is not available.');
-  }
-  const confirmed = window.confirm(`Overwrite "${key}" with the current graph? This updates both the JSON file and the bundled JS fallback.`);
-  if(!confirmed) return false;
-  const context = await linkExampleFolder(true);
-  const payload = cloneExampleData(typeof App.serializeGraphDataForSave === 'function'
-    ? App.serializeGraphDataForSave()
-    : App.serializeGraphData());
-  const jsonPath = getExampleJsonPath(key);
-  const jsPath = getExampleJsPath(key);
+  // The normal save format includes the current 3D objects and routes in extra.factory3d.
+  // Include any new model nodes added since the last visit to 3D.
+  if(App.graph.extra?.factory3d) App.factoryLayout3D.ensure();
+  const payload = App.serializeGraphDataForSave();
   const jsonText = JSON.stringify(payload, null, 2) + '\n';
   const jsText = buildExampleJsBundle(key, payload);
+  let context;
+  try{
+    if(direct) context = await linkExampleFolder(true);
+  }catch(error){
+    if(!['SecurityError','NotSupportedError'].includes(error.name)) throw error;
+  }
+  if(!context){
+    offerExampleDownloads([[jsonPath,jsonText],[jsPath,jsText]]);
+    return false;
+  }
   await writeTextToContext(context, jsonPath, jsonText);
   await writeTextToContext(context, jsPath, jsText);
   window.EXAMPLES = window.EXAMPLES || {};
   window.EXAMPLES[key] = cloneExampleData(payload);
   EXAMPLE_FILES[key] = `${stripQueryAndHash(jsonPath)}?v=${Date.now()}`;
-  updateExampleSaveUi();
   try{
     if(typeof App.showToast === 'function') App.showToast(`Overwrote ${key}`);
   }catch(_e){}
@@ -483,6 +506,7 @@ function applyExampleData(data, key){
     resetHistory();
     attachTimeline();
   }
+  setExampleSaveTarget(key);
   try{
     if(typeof App.refreshSidebarChrome === 'function') App.refreshSidebarChrome();
   }catch(_e){}
@@ -515,30 +539,39 @@ function loadExampleFromFile(path, key, fallbackData, token){
     });
 }
 
-function initExamples(){
+function initExamples({loadDefault = true} = {}){
   const sel = document.getElementById('exampleSelect');
   const btnOverwrite = document.getElementById('btnOverwriteExample');
-  if(sel){
-    sel.addEventListener('change', e=>{
-      const v = e.target.value; if(!v) return;
-      Promise.resolve(makeExample(v)).then(()=>{
-        try{
-          if(typeof App.refreshSidebarChrome === 'function') App.refreshSidebarChrome();
-        }catch(_e){}
-      });
+  const target = document.getElementById('exampleSaveTarget');
+  // This picker only changes the destination. Loading a sample would lose current edits.
+  target.replaceChildren(...Array.from(sel.options,option=>new Option(option.text,resolveExampleKey(option.value))));
+  target.addEventListener('change',()=>setExampleSaveTarget(target.value));
+  window.addEventListener('factsim:graph-applied',({detail})=>{
+    if(['starter','file','embedded','share','new'].includes(detail?.source)) setExampleSaveTarget('');
+  });
+  setExampleSaveTarget('');
+  sel.addEventListener('change', async ()=>{
+    setExampleSaveTarget('');
+    if(!sel.value) return;
+    await makeExample(sel.value);
+    App.refreshSidebarChrome?.();
+  });
+  btnOverwrite.addEventListener('click', async ()=>{
+    btnOverwrite.disabled = true;
+    target.disabled = true;
+    try{
+      await overwriteSelectedExample();
+    }catch(err){
+      if(err?.name === 'AbortError') return;
+      console.error(err);
+      App.showToast?.(err?.message || 'Failed to overwrite example');
+    }finally{
+      target.disabled = false;
       updateExampleSaveUi();
-    });
-  }
-  if(btnOverwrite){
-    btnOverwrite.addEventListener('click', ()=>{
-      overwriteSelectedExample().catch((err)=>{
-        if(err && err.name === 'AbortError') return;
-        console.error(err);
-        if(typeof App.showToast === 'function') App.showToast(err && err.message ? err.message : 'Failed to overwrite example');
-      });
-    });
-  }
+    }
+  });
 
+  if(!loadDefault) return;
   // Default example: sample_line2
   syncExampleSelection(DEFAULT_EXAMPLE_KEY);
   const loadPromise = makeExample(DEFAULT_EXAMPLE_KEY);
@@ -552,21 +585,10 @@ function initExamples(){
       queueAutoStart();
     });
   }
-  Promise.resolve(loadStoredExampleRootHandle()).then(async (stored)=>{
-    if(!stored) return;
-    try{
-      const granted = await queryDirectoryPermission(stored);
-      if(!granted) return;
-      const context = await resolveSampleDirectoryContext(stored);
-      App._exampleWriteState.rootHandle = context.rootHandle;
-      App._exampleWriteState.sampleHandle = context.sampleHandle;
-      App._exampleWriteState.pathKind = context.pathKind;
-      App._exampleWriteState.lastLinkedAt = Date.now();
-    }catch(_e){}
-  }).finally(()=>{
-    updateExampleSaveUi();
+  // Only use the stored directory as a starting location. Ask for write access on click.
+  loadStoredExampleRootHandle().then(stored=>{
+    if(stored && !App._exampleWriteState.rootHandle) App._exampleWriteState.rootHandle = stored;
   });
-  updateExampleSaveUi();
 }
 
 App.getDefaultExampleKey = getDefaultExampleKey;

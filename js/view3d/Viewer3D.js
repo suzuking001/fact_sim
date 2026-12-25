@@ -10,15 +10,16 @@
         this.frameId = null;
         if(this.options.shouldPause?.()){ this.stop(); return; }
         const running = this.state?.running || this.options.isRunning?.();
-        if(running && now - this.lastSample >= 50 && this.options.getState) this.update(this.options.getState(),now);
         const moving = this.options.hasMovement?.();
         if(!running && !this.renderRequested && !moving){ this.lastFrame = 0; return; }
         if(this.options.shouldRenderFrame?.() === false){ this.schedule(); return; }
+        if(running && now - this.lastSample >= 50 && this.options.getState) this.update(this.options.getState(),now,true);
         this.renderRequested = false;
+        this.adjustResolution(now,running);
         this.options.onFrame?.(this.lastFrame ? (now - this.lastFrame) / 1000 : 0);
         this.lastFrame = now;
         if(running || this.stateChanged){
-          this.works.render(now); this.animations.render(); this.works.renderCargo(now); this.stateChanged = false;
+          this.works.render(now); this.animations.render(); this.works.renderCargo(); this.stateChanged = false;
         }
         const camera = this.camera.camera;
         this.labels.prepare(camera,this.camera.radius,this.canvas.clientHeight);
@@ -34,8 +35,9 @@
       if(this.disposed) return;
       try{
         this.renderer = new T.WebGLRenderer({ canvas:this.canvas,antialias:true,alpha:false,depth:true,stencil:false });
-        this.renderer.setPixelRatio(Math.min(1.5,root.devicePixelRatio || 1));
-        this.sceneManager = new view3d.SceneManager();
+        this.fullResolution = Math.min(1.5,root.devicePixelRatio || 1);
+        this.renderer.setPixelRatio(this.fullResolution);
+        this.sceneManager = new view3d.SceneManager(this.renderer.getPixelRatio());
         this.scene = this.sceneManager.scene; this.world = this.sceneManager.world;
         this.raycaster = new T.Raycaster(); this.pointer = new T.Vector2();
         this.camera = new view3d.CameraController(this.canvas,{
@@ -100,7 +102,7 @@
       }
       return {};
     }
-    update(state,now = performance.now()){
+    update(state,now = performance.now(),renderOnFrame = false){
       if(!this.scene || this.disposed) return;
       this.state = state; this.lastSample = now; this.snapshots++;
       this.stateChanged = true; this.requestRender();
@@ -114,7 +116,7 @@
       }
       this.sceneManager.updateBounds(this.bounds);
       this.connections.update(state.connections); this.works.update(state,now);
-      this.animations.update(state);
+      this.animations.update(state,renderOnFrame);
       const graphKey = state.nodes.map(node => node.id).join('|');
       if(this.graphKey !== graphKey) this.camera.fit(this.bounds);
       this.graphKey = graphKey;
@@ -132,6 +134,30 @@
       this.active = false;
       if(this.frameId !== null) root.cancelAnimationFrame(this.frameId);
       this.frameId = null;
+    }
+    adjustResolution(now,running){
+      // Adapt only the GPU drawing buffer, never the simulation rate, CSS viewport
+      // or picking coordinates. A stopped scene always gets its full resolution.
+      const full = this.fullResolution;
+      let ratio = this.renderer.getPixelRatio();
+      if(!running || this.state.nodes.length < 50){
+        ratio = full;
+        this.loadScore = 0;
+      }else if(this.lastFrame){
+        const elapsed = now - this.lastFrame;
+        const target = 1000 / Math.min(60,root.App?.getEffectiveRenderFps?.() || 60);
+        // Hysteresis avoids resizing WebGL buffers on a single expensive frame.
+        if(elapsed > target * 1.45) this.loadScore = Math.max(0,this.loadScore || 0) + 1;
+        else if(elapsed < target * 1.12) this.loadScore = Math.min(0,this.loadScore || 0) - 1;
+        else this.loadScore = 0;
+        if(this.loadScore >= 12 || this.loadScore <= -90){
+          ratio = this.loadScore > 0 ? Math.max(Math.min(full,0.8),ratio - 0.25) : Math.min(full,ratio + 0.25);
+          this.loadScore = 0;
+        }
+      }
+      if(ratio === this.renderer.getPixelRatio()) return;
+      this.renderer.setPixelRatio(ratio);
+      this.sceneManager.grid.material.uniforms.pixelRatio.value = ratio;
     }
     resize(){
       const {clientWidth:width,clientHeight:height} = this.canvas;

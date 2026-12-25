@@ -2,6 +2,73 @@
 (function(root){
   'use strict';
   const world = root.FactSim3D;
+  // Keep the real meshes in their joint hierarchy for picking, selection and
+  // tool attachment. Only their draw submissions are shared across machines.
+  class EquipmentBatches {
+    constructor(scene,T){
+      this.scene = scene;
+      this.batches = new Map();
+      this.inverse = new T.Matrix4();
+      this.local = new T.Matrix4();
+      this.frustum = new T.Frustum();
+      this.clip = new T.Matrix4();
+      this.bounds = new T.Sphere();
+    }
+    begin(camera){
+      this.inverse.copy(this.scene.matrixWorld).invert();
+      this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      for(const batch of this.batches.values()) batch.sources.length = 0;
+    }
+    add(mesh,geometry = mesh.geometry){
+      // Each arm casting has vertex colors and the same material. Fixture boxes
+      // share a unit cube and are grouped by their distinct paint materials.
+      const key = geometry.attributes.color ? geometry : mesh.material;
+      let batch = this.batches.get(key);
+      if(!batch){
+        batch = {geometry,material:mesh.material,sources:[],instances:null};
+        this.batches.set(key,batch);
+      }
+      batch.sources.push(mesh);
+      mesh.visible = false;
+      mesh.userData.pickWhenHidden = true;
+    }
+    flush(){
+      const T = world.THREE;
+      for(const [key,batch] of this.batches){
+        const {sources,geometry,material} = batch;
+        let mesh = batch.instances;
+        if(!sources.length){
+          if(mesh){ mesh.removeFromParent(); mesh.dispose(); }
+          this.batches.delete(key);
+          continue;
+        }
+        if(!mesh || mesh.instanceMatrix.count < sources.length){
+          if(mesh){ mesh.removeFromParent(); mesh.dispose(); }
+          mesh = new T.InstancedMesh(geometry,material,T.MathUtils.ceilPowerOfTwo(sources.length));
+          mesh.name = 'equipment-instances';
+          mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+          // Objects are culled before collecting instances. The arm moves each frame.
+          mesh.frustumCulled = false;
+          this.scene.add(mesh);
+          batch.instances = mesh;
+        }
+        mesh.count = sources.length;
+        for(let i = 0; i < sources.length; i++){
+          this.local.multiplyMatrices(this.inverse,sources[i].matrixWorld);
+          mesh.setMatrixAt(i,this.local);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    dispose(){
+      for(const {instances} of this.batches.values()){
+        instances?.removeFromParent();
+        instances?.dispose();
+      }
+      this.batches.clear();
+    }
+  }
+
   class EquipmentAnimationController {
     constructor(scene, nodes, works, colors){
       this.scene = scene; this.nodes = nodes; this.works = works; this.robots = new Map();
@@ -14,19 +81,50 @@
       const T = world.THREE;
       this.materials = {robot:new T.MeshLambertMaterial({vertexColors:true,emissive:'#211b0a'})};
       this.cameraPosition = new T.Vector3();
+      this.instances = new EquipmentBatches(scene,T);
     }
     prepare(camera,canvasHeight){
-      const distance = 5.5 * canvasHeight / 700 / Math.tan(camera.fov * Math.PI / 360) * Math.tan(0.4);
-      for(const robot of this.robots.values()){
-        robot.root.getWorldPosition(this.cameraPosition);
-        robot.setDetail(this.cameraPosition.distanceToSquared(camera.position) <= (distance * robot.size) ** 2);
+      const armCount = this.robots.size + 2 * this.weldingCells.size;
+      const batch = armCount >= 6 && camera.projectionMatrix ? this.instances : null;
+      if(batch){
+        this.scene.updateWorldMatrix(true,true);
+        batch.begin(camera);
+      }else if(this.instances.batches.size) this.instances.dispose();
+      const near = 5.5 * canvasHeight / 700 / Math.tan(camera.fov * Math.PI / 360) * Math.tan(0.4);
+      const prepareArm = robot => {
+        if(batch) this.cameraPosition.setFromMatrixPosition(robot.root.matrixWorld);
+        else robot.root.getWorldPosition(this.cameraPosition);
+        const distance = this.cameraPosition.distanceToSquared(camera.position);
+        const scale = robot.root.matrixWorld.getMaxScaleOnAxis();
+        const limit = near * robot.size * scale;
+        const close = distance <= limit * limit;
+        robot.setDetail(close);
+        const group = batch && !close;
+        const overview = distance > (limit * 4) ** 2;
+        const visible = !group || batch.frustum.intersectsSphere(batch.bounds.set(this.cameraPosition,3.6 * scale));
+        if(!group) robot.statusLamp.visible = true;
+        else if(visible) batch.add(robot.statusLamp);
+        else robot.statusLamp.visible = false;
+        for(const {mesh,shared} of robot.assemblies){
+          if(!group) mesh.visible = true;
+          else if(visible) batch.add(mesh,overview ? shared.overview : shared.distant);
+          else mesh.visible = false;
+        }
+      };
+      for(const robot of this.robots.values()) prepareArm(robot);
+      for(const cell of this.weldingCells.values()){
+        for(const {robot} of cell.robots) prepareArm(robot);
+        const visible = !batch || batch.frustum.intersectsSphere(batch.bounds.set(
+          this.cameraPosition.setFromMatrixPosition(cell.fixture.matrixWorld),Math.max(1,cell.height) * cell.root.matrixWorld.getMaxScaleOnAxis()));
+        for(const mesh of cell.hardware){
+          if(!batch) mesh.visible = true;
+          else if(visible) batch.add(mesh);
+          else mesh.visible = false;
+        }
       }
-      for(const cell of this.weldingCells.values()) for(const {robot} of cell.robots){
-        robot.root.getWorldPosition(this.cameraPosition);
-        robot.setDetail(this.cameraPosition.distanceToSquared(camera.position) <= (distance * robot.size) ** 2);
-      }
+      batch?.flush();
     }
-    update(state){
+    update(state,renderOnFrame = false){
       const robotIds = new Set(), weldingIds = new Set();
       const conveyorReceivers = new Set(state.connections.filter(connection => connection.transport === 'conveyor').map(connection => String(connection.to)));
       for(const object of state.nodes){
@@ -63,14 +161,12 @@
       this.connections = new Map(state.connections.map(connection => [String(connection.id),connection]));
       const objects = new Map(state.nodes.map(object => [String(object.nodeId),object]));
       this.updateConveyors(objects);
-      this.weldingDeliveries = new Map();
       this.weldingDepartures = new Map();
       this.stationaryWorks.clear();
       for(const work of state.works){
         if(world.isMobileWork(work)) continue;
         const nodeId = String(work.nodeId);
         if(work.weldingSource) this.weldingDepartures.set(String(work.weldingSource.nodeId),work);
-        if(work.jig?.intake && work.jig.upstreamRange) this.weldingDeliveries.set(String(work.jig.intake.from),work);
         if(work.stationary || work.processing){
           const current = this.stationaryWorks.get(nodeId);
           if(!current || !current.processing && (work.processing || work.waitingOutput && !current.waitingOutput)){
@@ -78,18 +174,17 @@
           }
         }
       }
-      const returns = new Map();
+      const previous = this.returns;
+      this.returns = new Map();
       for(const timer of state.recoveries || []){
-        const nodeId = String(timer.nodeId), object = objects.get(nodeId);
-        if(!object || !this.robots.has(object.id) || this.stationaryWorks.get(nodeId)?.processing) continue;
-        const last = this.returns.get(nodeId);
-        const previous = state.running && last?.id === timer.id && last.progress <= timer.progress ? last.current : timer.progress;
-        const visualFloor = last?.id === timer.id && last.progress <= timer.progress ? last.visualFloor : 0;
-        returns.set(nodeId,{ ...timer, previous, current:previous, visualFloor });
+        const nodeId = String(timer.nodeId);
+        if(!this.robots.has(objects.get(nodeId)?.id)) continue;
+        const last = previous.get(nodeId);
+        const start = last?.id === timer.id && last.progress <= timer.progress ? last.current : timer.progress;
+        this.returns.set(nodeId,{...timer,start,current:start});
       }
-      this.returns = returns;
-      for(const robot of this.robots.values()) robot.returnMotion = returns.get(String(robot.object.nodeId));
-      this.render();
+      for(const robot of this.robots.values()) robot.returnMotion = this.returns.get(String(robot.object.nodeId));
+      if(!renderOnFrame) this.render();
     }
     updateConveyors(objects){
       for(const [id,belt] of this.conveyors){
@@ -110,60 +205,26 @@
       }
     }
     render(){
-      for(const motion of this.returns.values()){
-        motion.current = motion.previous + (motion.progress - motion.previous) * (this.works.frameProgress ?? 1);
-      }
-      const handoffs = new Map();
       for(const robot of this.robots.values()){
         const object = robot.object, work = this.stationaryWorks.get(String(object.nodeId));
         const entry = work && this.works.entries.get(work.id);
         const motion = robot.returnMotion;
-        const delivery = this.weldingDeliveries.get(String(object.nodeId));
-        if(delivery && motion?.workId === delivery.id && !motion.ready){
-          const entry = this.works.entries.get(delivery.id);
-          if(entry){
-            entry.weldingRecovery = delivery.operationId;
-            // The source can keep recovering while the jig's timed process runs.
-            const intake = Math.min(1,entry.currentOperationProgress / world.weldingIntakeEnd);
-            motion.visualFloor = Math.max(motion.visualFloor || 0,intake * world.robotHandoffEnd);
-          }
-        }
-        if(motion && (!motion.ready || !delivery)){
-          const range = motion.robotRange || object.robotRange;
-          const progress = Math.max(motion.current,motion.visualFloor || 0);
-          const {position,yaw} = world.robotRecoveryPose(range,progress);
-          const transferred = this.works.entries.get(motion.workId);
-          const holding = !motion.ready && progress < world.robotPlacementEnd && !!transferred;
-          if(progress >= world.robotHandoffEnd && transferred?.mesh.parent === robot.tool) this.works.attach(motion.workId,null);
-          robot.aim(position,motion.ready ? 'IDLE' : 'RECOVERY',holding ? motion.workId : null,yaw);
-          if(motion.workId && !motion.ready && progress < world.robotHandoffEnd){
-            handoffs.set(motion.workId,{robot,progress,position,placement:range.placement});
-          }
-        }else if(work?.robotRange && (work.processing || entry?.outputArrival)){
-          const progress = entry?.outputArrival?.progress ?? entry?.currentOperationProgress ?? work.operationProgress;
-          const pose = world.robotProcessPose(work.robotRange,progress);
-          const holding = robot.aim(pose.position,pose.state,work.id,pose.yaw) && pose.holding;
-          this.works.attach(work.id,holding ? robot.tool : null,holding ? pose.position : undefined);
+        const range = work?.robotRange || motion?.robotRange || object.robotRange;
+        if(work?.robotRange && (work.processing || entry?.skippedProcess && entry.currentOperationProgress < 1)){
+          const pose = world.robotProcessPose(range,entry?.currentOperationProgress ?? work.operationProgress);
+          const reached = robot.aim(pose.position,pose.state,work.id,pose.yaw);
+          this.works.attach(work.id,pose.holding && reached ? robot.tool : null,pose.holding ? pose.position : pose.work);
         }else if(work?.waitingOutput && work.robotRange){
-          const reached = robot.aim(work.robotRange.waitOutput,'UNLOAD',work.id,work.robotRange.outputYaw);
-          this.works.attach(work.id,reached ? robot.tool : null);
-        }else if(!delivery || !this.deliverToJig(robot,delivery)){
-          robot.aim(object.robotRange.waitInput,'IDLE',null,object.robotRange.inputYaw);
-        }
-      }
-      // The receiver already owns this Work in the simulation. Transfer the same
-      // mesh from the outgoing gripper to the receiver's visual path after release.
-      for(const [id,{robot,progress,position,placement}] of handoffs){
-        const entry = this.works.entries.get(id);
-        if(!entry) continue;
-        if(progress < world.robotPlacementEnd){
-          this.works.attach(id,robot.tool,position);
-        }else if(String(entry.work.nodeId) === String(robot.object.nodeId)){
-          this.works.attach(id,null,placement);
+          const pose = range.outputPose;
+          const reached = robot.aim(pose.position,'UNLOAD',work.id,pose.yaw,pose.joints);
+          this.works.attach(work.id,reached ? robot.tool : null,pose.work);
+        }else if(motion && !motion.ready){
+          motion.current = motion.start + (motion.progress - motion.start) * this.works.sampleFraction;
+          const pose = world.robotRecoveryPose(range,motion.current);
+          robot.aim(pose.position,'RECOVERY',null,pose.yaw);
         }else{
-          const blend = world.easeMotion((progress - world.robotPlacementEnd) / (world.robotHandoffEnd - world.robotPlacementEnd));
-          const delivered = world.vector(placement).lerp(entry.displayPosition,blend);
-          this.works.attach(id,null,delivered);
+          const pose = range.inputPose;
+          robot.aim(pose.position,'IDLE',null,pose.yaw,pose.joints);
         }
       }
       for(const cell of this.weldingCells.values()){
@@ -187,31 +248,13 @@
         for(const [route,belt] of this.conveyors) belt.render(loads.get(route));
       }
     }
-    deliverToJig(robot,work){
-      const entry = this.works.entries.get(work.id);
-      if(!entry || entry.weldingRecovery === work.operationId) return false;
-      if(entry.currentOperationProgress >= world.weldingIntakeEnd){
-        if(entry.mesh.parent === robot.tool) this.works.attach(work.id,null);
-        return false;
-      }
-      const progress = entry.currentOperationProgress / world.weldingIntakeEnd;
-      const range = work.jig.upstreamRange, pose = world.robotRecoveryPose(range,progress);
-      const holding = progress < world.robotPlacementEnd;
-      const reached = robot.aim(pose.position,'RECOVERY',holding ? work.id : null,pose.yaw);
-      if(holding && reached) this.works.attach(work.id,robot.tool,pose.position);
-      else {
-        const blend = world.easeMotion((progress - world.robotPlacementEnd) / (0.86 - world.robotPlacementEnd));
-        const step = world.vector(range.placement).lerp(world.vector(work.jig.position),blend);
-        this.works.attach(work.id,null,step);
-      }
-      return true;
-    }
     workAtJig(entry,point){
       const { mesh } = entry;
       return mesh.parent === this.scene && Math.hypot(mesh.position.x - point.x,mesh.position.y - point.y,mesh.position.z - point.z) < 0.035;
     }
     dispose(){
       this.works.detachAll();
+      this.instances.dispose();
       for(const robot of this.robots.values()) robot.dispose();
       for(const cell of this.weldingCells.values()) cell.dispose();
       this.weldingCells.clear();
@@ -223,6 +266,7 @@
         Object.values(this.weldingAssets.materials).forEach(material => material.dispose());
       }
       this.robots.clear(); this.stationaryWorks.clear(); this.returns.clear(); this.materials.robot.dispose();
+      this.materials.statusBox?.dispose();
     }
   }
   world.EquipmentAnimationController = EquipmentAnimationController;

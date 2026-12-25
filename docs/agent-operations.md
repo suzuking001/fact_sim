@@ -109,14 +109,15 @@ scripts/watch_event_fast_status.bat
 
 - `scripts/start_fact_sim_server.bat` などで `http://127.0.0.1:8123/` から開く
 - Chrome / Edge を使う
-- 初回に `Link Sample Folder` で `sample` フォルダへの権限を与える
+- モデルの「設定 → 開発者向け」または3D表示の「開発者向け」で上書き先を選ぶ
+- 「サンプルを上書き」で対象を確認し、プロジェクト直下または `sample` フォルダへの書き込みを許可する
 
 保存対象:
 
 - `sample/<example>.json`
 - `sample/<example>.js`
 
-`file://` 直開きでは保存できません。
+3Dの設備配置・アニメーション・色・経路も保存されます。直接書き込みに非対応の環境では、2ファイルをダウンロードして手動で置き換えます。
 
 
 ## 推奨プロンプト例

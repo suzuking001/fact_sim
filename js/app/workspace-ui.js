@@ -151,7 +151,11 @@
         tab.tabIndex = active ? 0 : -1;
         document.getElementById(tab.getAttribute('aria-controls')).hidden = showAi || !active;
       }
-      if(mode !== previousMode) App.view3d?.setView(mode);
+      if(mode !== previousMode){
+        const saveHost = document.getElementById(mode === '3d' ? 'view3dDeveloperPanel' : 'modelExampleSaveHost');
+        saveHost.append(document.getElementById('exampleSaveControls'));
+        App.view3d?.setView(mode);
+      }
       if(showAi){
         contextMode.textContent = mode === '3d' ? '3D View' : 'Model';
         updateAiContext();

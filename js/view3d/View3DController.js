@@ -2,9 +2,6 @@
 (function(root){
   'use strict';
   const App = root.App, view3d = root.FactSim3D;
-  const gridSpacingKey = 'fact_sim_3d_grid_spacing';
-  // The spacing uniform must be positive and representable as a shader float.
-  const validGridSpacing = value => Math.fround(value) > 0 && Number.isFinite(Math.fround(value));
   class View3DController {
     constructor(){
       this.panel = document.getElementById('view3dPanel');
@@ -20,23 +17,6 @@
       document.getElementById('view3dConnections').addEventListener('change', event => {
         this.viewer?.connections.setEnabled(event.target.checked);
         this.viewer?.requestRender();
-      }, options);
-      const gridSpacing = document.getElementById('view3dGridSpacing');
-      this.gridSpacing = Number(gridSpacing.defaultValue);
-      try {
-        const savedSpacing = Number(root.localStorage.getItem(gridSpacingKey));
-        if(validGridSpacing(savedSpacing)) this.gridSpacing = savedSpacing;
-      } catch(_error) {}
-      gridSpacing.value = String(this.gridSpacing);
-      gridSpacing.addEventListener('change', () => {
-        const meters = gridSpacing.valueAsNumber;
-        if(validGridSpacing(meters) && meters !== this.gridSpacing){
-          this.gridSpacing = meters;
-          this.viewer?.sceneManager.setGridSpacing(meters);
-          this.viewer?.requestRender();
-          try { root.localStorage.setItem(gridSpacingKey,String(meters)); } catch(_error) {}
-        }
-        gridSpacing.value = String(this.gridSpacing);
       }, options);
       document.getElementById('view3dRetry').addEventListener('click', () => this.show(), options);
       root.addEventListener('factsim:run-state-changed', () => {
@@ -113,7 +93,6 @@
         this.editor = new view3d.FactoryEditor3D(viewer, App.factoryLayout3D);
         viewer.labels.setEnabled(document.getElementById('view3dLabels').checked);
         viewer.connections.setEnabled(document.getElementById('view3dConnections').checked);
-        viewer.sceneManager.setGridSpacing(this.gridSpacing);
         return viewer;
       }).catch(error => {
         this.editor?.dispose(); this.editor = null; this.viewer = null;

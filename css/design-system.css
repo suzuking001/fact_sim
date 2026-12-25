@@ -372,6 +372,10 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   gap: 6px;
 }
 #appRoot #sidebar #developerPanel .nodeDefinitionActions { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+#exampleSaveControls { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding-block:6px; }
+#exampleSaveControls :is(select,button) { width:100%; min-width:0; }
+#exampleDownloads { display:flex; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere; }
+#exampleDownloads[hidden] { display:none; }
 #developerPanel #definitionNodeKind { font-weight: 500; overflow-wrap: anywhere; }
 
 

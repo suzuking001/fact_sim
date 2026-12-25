@@ -51,11 +51,54 @@ try {
       const viewer = App.view3d.viewer, {ground,grid} = viewer.sceneManager;
       return { nodes:viewer.nodes.entries.size,ground:!!ground,camera:!!viewer.camera.camera,
         lights:viewer.scene.children.filter(object => object.isLight).length,
-        gridSpacing:grid.material.uniforms.spacing.value,gridOnFloor:grid.parent === ground };
+        gridOnFloor:grid.parent === ground };
     });
     assert.equal(state.nodes, 0); assert.equal(state.ground, true); assert.equal(state.camera, true); assert.ok(state.lights > 0);
-    assert.equal(state.gridSpacing,1); assert.equal(state.gridOnFloor,true);
+    assert.equal(state.gridOnFloor,true);
     return state;
+  });
+  await check('model and 3D grids reveal subdivisions as the camera zooms in', async () => {
+    assert.equal(await page.locator('#view3dGridSpacing').count(),0);
+    const samples = await page.evaluate(() => {
+      // Sample a row away from horizontal lines at the origin, 0.25 m and 0.0625 m.
+      const viewer = App.view3d.viewer, renderer = viewer.renderer;
+      const gl = renderer.getContext(), camera = viewer.camera.camera.clone();
+      const middle = Math.floor(gl.drawingBufferWidth / 2);
+      const lineDepths = (row, scale) => {
+        const background = row[4 * 5];
+        return [0,0.25,0.0625].map(distance => background - row[4 * Math.round(distance * scale)]);
+      };
+      const samples = [96,384].map(scale => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 160; canvas.height = 20;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = App.canvas.clear_background_color;
+        ctx.fillRect(0,0,160,20);
+        ctx.translate(0.5,0.5);
+        ctx.scale(scale/100,scale/100);
+        App.canvas.onDrawBackground.call({ds:{scale:scale/100}},ctx,[0,0,16000/scale,2000/scale]);
+        const model = lineDepths(ctx.getImageData(0,6,160,1).data,scale);
+
+        // Look straight down on the empty floor and align the origin to a pixel centre.
+        const pixels = scale * renderer.getPixelRatio();
+        const height = gl.drawingBufferHeight * camera.projectionMatrix.elements[5] / (2 * pixels);
+        camera.position.set(-0.5/pixels,height,0);
+        camera.up.set(0,0,-1);
+        camera.lookAt(-0.5/pixels,0,0);
+        renderer.render(viewer.scene,camera);
+        const row = new Uint8Array(160 * 4);
+        gl.readPixels(middle,Math.floor(gl.drawingBufferHeight/2)+6,160,1,gl.RGBA,gl.UNSIGNED_BYTE,row);
+        return {model,floor:lineDepths(row,pixels)};
+      });
+      viewer.requestRender();
+      return samples;
+    });
+    for(const view of ['model','floor']){
+      const [far,near] = samples.map(sample => sample[view]);
+      assert.ok(far[0] > far[1] && far[1] > 2 && far[2] === 0,JSON.stringify(samples));
+      assert.ok(near[0] >= near[1] && near[1] > near[2] && near[2] > 2,JSON.stringify(samples));
+    }
+    return samples;
   });
   await runtime.loadExample('simple');
   await page.waitForFunction(() => App.view3d.viewer.nodes.entries.size === App.graph._nodes.length && App.graph._nodes.length > 0);
@@ -144,33 +187,6 @@ try {
     await page.locator('#view3dLabels').uncheck(); await page.locator('#view3dConnections').uncheck();
     assert.equal(await page.evaluate(() => [...App.view3d.viewer.labels.labels.values()].every(row => !row.mesh?.visible) && !App.view3d.viewer.connections.mesh.visible), true);
     await page.locator('#view3dLabels').check(); await page.locator('#view3dConnections').check();
-  });
-  await check('floor grid takes fractional spacing and keeps the last valid value', async () => {
-    const input = page.locator('#view3dGridSpacing');
-    const readSpacing = () => page.evaluate(() => App.view3d.viewer.sceneManager.grid.material.uniforms.spacing.value);
-    const edit = async value => { await input.fill(value); await input.press('Tab'); };
-    assert.equal(await input.inputValue(),'1');
-    const before = await counters(page);
-    await edit('0.5');
-    assert.equal(await readSpacing(),0.5);
-    await page.waitForFunction(frames => App.view3d.viewer.frames > frames,before.frames);
-    for(const value of ['0','-1','']){
-      await edit(value);
-      assert.equal(await input.inputValue(),'0.5');
-      assert.equal(await readSpacing(),0.5);
-    }
-    await edit('2.75');
-    assert.equal(await readSpacing(),2.75);
-    const reopened = await page.context().newPage();
-    try {
-      await reopened.goto(page.url());
-      await reopened.waitForFunction(() => App.view3d?.gridSpacing === 2.75);
-      assert.equal(await reopened.locator('#view3dGridSpacing').inputValue(),'2.75');
-    } finally {
-      await reopened.close();
-    }
-    await edit('1');
-    assert.equal(await readSpacing(),1);
   });
   await check('live Work motion, node state and final snapshot', async () => {
     // Count foreground paints on the tab that is hidden during this simulation.

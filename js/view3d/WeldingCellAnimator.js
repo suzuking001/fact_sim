@@ -35,9 +35,10 @@
       const box = (parent,name,material,x,y,z,width,height,depth) => {
         const mesh = new T.Mesh(assets.box,assets.materials[material]);
         mesh.name = name; mesh.position.set(x,y,z); mesh.scale.set(width,height,depth);
-        parent.add(mesh);
+        parent.add(mesh); this.hardware.push(mesh);
         return mesh;
       };
+      this.hardware = [];
       this.legs = [];
       this.clamps = [];
       for(const side of [-1,1]){
@@ -82,6 +83,9 @@
       }
     }
     pose(work,placed,departing,progress){
+      // The parked joints are identical across frames until the fixture moves.
+      if(!work && !departing && this.state === 'WAIT_INPUT' && this.parkedHeight === this.height) return;
+      this.parkedHeight = this.height;
       const start = work?.jig?.intake ? world.weldingIntakeEnd : 0;
       const processing = work?.processing && placed;
       const p = processing ? Math.max(0,Math.min(1,(progress - start) / (1 - start))) : 0;

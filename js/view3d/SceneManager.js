@@ -2,7 +2,7 @@
   'use strict';
   const view3d = root.FactSim3D;
   class SceneManager {
-    constructor(){
+    constructor(pixelRatio){
       const T = view3d.THREE;
       this.scene = new T.Scene();
       this.scene.background = new T.Color('#f7f7f8');
@@ -11,11 +11,17 @@
       this.world.scale.z = -1;
       this.light = new T.HemisphereLight('#ffffff', '#d2d5dc', 2);
       this.light.position.set(0.3,1,-0.4);
-      this.material = new T.MeshBasicMaterial({ color:'#e9eaee' });
+      const { grid } = root.App.__graphThemeCache;
+      this.material = new T.MeshBasicMaterial({ color:'#e2e4e7' });
       this.ground = new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI / 2), this.material);
       this.ground.name = 'factory-ground';
       this.grid = new T.Mesh(this.ground.geometry,new T.ShaderMaterial({
-        uniforms:{ spacing:{value:1}, lineColor:{value:new T.Color('#a2aab4')} },
+        uniforms:{
+          lineColor:{value:new T.Color(grid.color)},
+          opacityRange:{value:new T.Vector2(grid.minor,grid.major)},
+          pixelRange:{value:new T.Vector2(grid.minPixels,grid.fullPixels)},
+          pixelRatio:{value:pixelRatio}
+        },
         transparent:true,
         depthWrite:false,
         vertexShader:`
@@ -26,16 +32,29 @@
           }
         `,
         fragmentShader:`
-          uniform float spacing;
           uniform vec3 lineColor;
+          uniform vec2 opacityRange;
+          uniform vec2 pixelRange;
+          uniform float pixelRatio;
           varying vec2 floorPosition;
+
+          vec2 gridLines(vec2 point, vec2 metersPerPixel, float spacing){
+            vec2 distanceToLine = abs(fract(point / spacing + 0.5) - 0.5) * spacing;
+            return 1.0 - smoothstep(vec2(0.0),metersPerPixel,distanceToLine);
+          }
           void main(){
-            vec2 coordinates = floorPosition / spacing;
-            vec2 width = max(fwidth(coordinates),vec2(0.0001));
-            vec2 distanceToLine = abs(fract(coordinates + 0.5) - 0.5);
-            vec2 line = 1.0 - smoothstep(width * 0.2,width * 0.9,distanceToLine);
-            vec2 fade = 1.0 - smoothstep(vec2(0.2),vec2(0.65),width);
-            gl_FragColor = vec4(lineColor,max(line.x * fade.x,line.y * fade.y) * 0.78);
+            // Use the more foreshortened axis to keep square cells readable in perspective.
+            vec2 dx = dFdx(floorPosition), dy = dFdy(floorPosition);
+            vec2 footprint = max(sqrt(dx * dx + dy * dy) * pixelRatio,vec2(1e-7));
+            float metersPerPixel = max(footprint.x,footprint.y);
+            float spacing = exp2(2.0 * ceil(log2(metersPerPixel * pixelRange.x) * 0.5));
+            float fade = smoothstep(pixelRange.x,pixelRange.y,spacing / metersPerPixel);
+            // At a level change the old minor lines become the next level's majors.
+            vec2 fine = gridLines(floorPosition,footprint,spacing) * opacityRange.x * fade;
+            vec2 medium = gridLines(floorPosition,footprint,spacing * 4.0) * mix(opacityRange.x,opacityRange.y,fade);
+            vec2 coarse = gridLines(floorPosition,footprint,spacing * 16.0) * opacityRange.y;
+            vec2 lines = max(max(fine,medium),coarse);
+            gl_FragColor = vec4(lineColor,max(lines.x,lines.y));
             #include <colorspace_fragment>
           }
         `
@@ -50,7 +69,6 @@
       this.ground.position.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
       this.ground.scale.set(Math.max(10,bounds.maxX - bounds.minX + 8), 1, Math.max(10,bounds.maxZ - bounds.minZ + 8));
     }
-    setGridSpacing(meters){ this.grid.material.uniforms.spacing.value = meters; }
     setGroundTexture(texture){ this.material.map = texture; this.material.needsUpdate = true; }
     dispose(){ this.ground.geometry.dispose(); this.material.dispose(); this.grid.material.dispose(); this.scene.clear(); }
   }

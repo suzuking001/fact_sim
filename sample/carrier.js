@@ -3652,7 +3652,10 @@
           "type-a",
           "type-b"
         ],
-        "defaultAttributes": {}
+        "defaultAttributes": {},
+        "appearance": {
+          "animation3d": "agv"
+        }
       },
       {
         "typeId": "type-carrier-2",
@@ -3666,7 +3669,10 @@
           "type-a",
           "type-b"
         ],
-        "defaultAttributes": {}
+        "defaultAttributes": {},
+        "appearance": {
+          "animation3d": "agv"
+        }
       },
       {
         "typeId": "assembly-17",
