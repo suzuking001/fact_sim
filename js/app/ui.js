@@ -1436,7 +1436,7 @@ window.beginGroupPlacement = beginGroupPlacement;
     const active = !!(App.placement && App.placement.active && App.placement.kind === 'node');
     btn.disabled = !sel.options.length;
     btn.classList.toggle('is-cancel', active);
-    btn.textContent = active ? 'Cancel Placement' : 'Place Node';
+    btn.textContent = active ? 'Cancel Placement' : 'Place on canvas';
   }
   App.refreshNodeBuilderUI = updateNodeBuilderUi;
   App.refreshNodeCatalogUI = function(preferredKind){

@@ -158,10 +158,12 @@ try {
   await check('Language controls fit the sidebar in both languages', async ()=>{
     for(const language of ['en','ja']){
       await page.selectOption('#workspaceLanguageSelect',language);
+      assert.equal(await page.locator('#nodeKindPickerLabel').textContent(),language === 'ja' ? 'ノードを選ぶ' : 'Choose a node');
+      assert.equal(await page.locator('#btnAddNode').textContent(),language === 'ja' ? 'キャンバスに配置' : 'Place on canvas');
       const headings = await page.locator('#workspaceNodePanel h2').allTextContents();
       assert.deepEqual(headings,language === 'ja'
-        ? ['開く・保存','作成・編集','モデルの確認','設定']
-        : ['Open & save','Create & edit','Review model','Settings']);
+        ? ['ファイル','作成・編集','表示・分析','設定']
+        : ['File','Create & edit','View & analyze','Settings']);
       assert.equal(await page.evaluate(()=>{
         const control = document.getElementById('workspaceLanguageSelect').getBoundingClientRect();
         const sidebar = document.getElementById('sidebar').getBoundingClientRect();

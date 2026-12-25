@@ -229,7 +229,7 @@
   function installTypePanel(){
     if(document.getElementById('entityTypesPanel')) return;
     const panel = document.createElement('div'); panel.id = 'entityTypesPanel';
-    panel.innerHTML = '<div class="panelHeader">Entity Types</div><div id="entityTypesPanelBody" class="entityTypesPanelBody"></div>';
+    panel.innerHTML = '<div class="panelHeader">Items &amp; resources</div><div id="entityTypesPanelBody" class="entityTypesPanelBody"></div>';
     const anchor = document.getElementById('groupPanel');
     if(anchor?.parentNode) anchor.parentNode.insertBefore(panel, anchor);
     App.registerSidebarCollapsiblePanel?.('entityTypesPanel');

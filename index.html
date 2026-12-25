@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261225modelSettings"></script>
+  <script src="js/app/i18n-translations.js?v=20261225menuTasks"></script>
   <script src="js/app/i18n.js?v=20261217timeline"></script>
   <script>
     (function(){
@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261225modelSettings" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261225menuTasks" />
   <link rel="stylesheet" href="css/view3d.css?v=20261220modelColors" />
   <link rel="stylesheet" href="css/i18n.css?v=20261007a" />
 </head>
@@ -222,7 +222,7 @@
   </div>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
     <details class="modelMenuGroup" id="modelFileGroup" open>
-      <summary><h2 id="modelFileHeading">Open &amp; save</h2></summary>
+      <summary><h2 id="modelFileHeading">File</h2></summary>
       <div id="fileControls" class="modelActions">
         <button type="button" id="btnNewModel" data-workspace-icon="newFile" title="New Model">New</button>
         <button type="button" id="btnLoad" title="Open model">Open</button>
@@ -243,7 +243,7 @@
             <option value="sample_line1">Sample Line1</option>
             <option value="sample_line2">Sample Line2</option>
           </select>
-          <div id="exampleIntroHint" class="fieldHint">Start with a sample model, or choose Add Node to build your own flow.</div>
+          <div id="exampleIntroHint" class="fieldHint">Choose a sample to see how nodes connect. To build your own model, choose a node and select Place on canvas.</div>
         </div>
       </div>
       <div id="sharePanel">
@@ -256,10 +256,10 @@
       <summary><h2 id="modelEditHeading">Create &amp; edit</h2></summary>
       <div id="addNodePanel">
         <div class="field">
-          <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Node Type</label>
+          <label id="nodeKindPickerLabel" for="nodeKindPickerTrigger">Choose a node</label>
           <select id="nodeKindSelect" hidden aria-hidden="true" tabindex="-1"></select>
           <div id="nodeKindPicker" class="nodeKindPicker">
-            <button id="nodeKindPickerTrigger" class="nodeKindPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="nodeKindPickerLabel nodeKindPickerValue">
+            <button id="nodeKindPickerTrigger" data-help="Nodes are the building blocks of a model, such as equipment and conveyors." class="nodeKindPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="nodeKindPickerLabel nodeKindPickerValue">
               <span id="nodeKindPickerIcon" class="nodeKindPickerIcon" aria-hidden="true"></span>
               <span id="nodeKindPickerValue" class="nodeKindPickerValue">Equipment</span>
               <span class="nodeKindPickerChevron" aria-hidden="true">⌄</span>
@@ -267,7 +267,7 @@
             <div id="nodeKindPickerList" class="nodeKindPickerList" role="listbox" aria-labelledby="nodeKindPickerLabel" hidden></div>
           </div>
         </div>
-        <button id="btnAddNode">Place Node</button>
+        <button id="btnAddNode">Place on canvas</button>
       </div>
       <div class="modelActions historyActions">
         <button type="button" id="btnUndo" data-workspace-icon="undo" aria-keyshortcuts="Control+Z Meta+Z" title="Ctrl + Z">Undo</button>
@@ -277,26 +277,8 @@
         <summary><span>Node settings</span><span id="selectedNodeName" data-i18n-ignore></span></summary>
         <div id="selectedNodeFields"></div>
       </details>
-      <div id="groupPanel">
-        <div class="panelHeader">Stop &amp; sync groups</div>
-        <div id="addGroupPanel">
-          <div class="modelSubheading">Stop Groups</div>
-          <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
-          <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
-        </div>
-        <div id="addSyncroGroupPanel">
-          <div class="modelSubheading">Syncro Groups</div>
-          <div class="syncroGroupPanelBody">
-            <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
-            <div class="syncroGroupAddRow">
-              <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
-              <button id="btnAddSyncroGroup" type="button">Add</button>
-            </div>
-          </div>
-        </div>
-      </div>
       <div id="layoutPanel">
-        <div class="panelHeader">Layout &amp; alignment</div>
+        <div class="panelHeader">Arrange &amp; resize</div>
         <div class="shortcuts">
           <div class="shortcut-row">
             <span class="shortcut-action">Auto Layout</span>
@@ -375,20 +357,38 @@
           </div>
         </details>
       </div>
+      <div id="groupPanel">
+        <div class="panelHeader">Stop &amp; sync groups</div>
+        <div id="addGroupPanel">
+          <div class="modelSubheading">Stop Groups</div>
+          <div id="stopGroupsPanelBody" class="stopGroupsPanelBody" aria-live="polite"></div>
+          <button id="btnAddGroup" type="button" class="selectionInspectorBtn is-primary">Add Stop Group</button>
+        </div>
+        <div id="addSyncroGroupPanel">
+          <div class="modelSubheading">Syncro Groups</div>
+          <div class="syncroGroupPanelBody">
+            <div id="syncroGroupsList" class="flowSyncGroups" aria-live="polite"></div>
+            <div class="syncroGroupAddRow">
+              <input id="syncroGroupName" aria-label="SyncroGroup name" placeholder="Group name">
+              <button id="btnAddSyncroGroup" type="button">Add</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </details>
     <details class="modelMenuGroup" id="modelReviewGroup" open>
-      <summary><h2 id="modelReviewHeading">Review model</h2></summary>
+      <summary><h2 id="modelReviewHeading">View &amp; analyze</h2></summary>
       <div class="modelActions">
-        <button type="button" id="btnFit" data-workspace-icon="target" aria-keyshortcuts="H" title="H">Fit all</button>
+        <button type="button" id="btnFit" data-workspace-icon="target" aria-keyshortcuts="H" title="H">Fit model</button>
         <button type="button" id="btnOpenNodeList">Node list</button>
       </div>
       <button type="button" id="btnShowTimeline" hidden class="modelReviewAction" data-workspace-icon="timeline">Show timing chart</button>
-      <button type="button" id="btnCompareEquipment" class="modelReviewAction" data-workspace-icon="compare">Compare equipment activity</button>
+      <button type="button" id="btnCompareEquipment" class="modelReviewAction" data-workspace-icon="compare">Compare equipment</button>
     </details>
     <details class="modelMenuGroup" id="modelSettingsGroup">
       <summary><h2>Settings</h2></summary>
       <div id="advancedPanel">
-        <div class="panelHeader">Run &amp; rendering</div>
+        <div class="panelHeader">Simulation &amp; display</div>
         <div class="control-group">
           <label for="renderFpsSelect">Render FPS</label>
           <select id="renderFpsSelect">
@@ -473,7 +473,7 @@
         </div>
       </div>
       <div id="developerPanel">
-        <div class="panelHeader">Developer menu</div>
+        <div class="panelHeader">Developer tools</div>
         <h3>Sample files</h3>
         <div class="btn-row exampleSaveActions">
           <button id="btnOverwriteExample" type="button">Overwrite Example</button>
@@ -1057,7 +1057,7 @@ SOFTWARE.
   <script src="js/app/flow-status.js?v=20260926sensor"></script>
   <script src="js/app/flow-view.js?v=20261221connectionsHistory"></script>
   <script src="js/app/sensor-chart-ui.js?v=20261221sensorLabels"></script>
-  <script src="js/app/entity-ui.js?v=20261225modelMenu"></script>
+  <script src="js/app/entity-ui.js?v=20261225menuTasks"></script>
   <script src="js/app/node-definition-editor.js?v=20260920a"></script>
   <script src="js/app/timeline-comparison.js?v=20261221comparison"></script>
   <script src="js/app/timeline-init.js?v=20261225modelMenu"></script>
@@ -1065,7 +1065,7 @@ SOFTWARE.
   <script src="js/app/examples.js?v=20261224loadRevision"></script>
   <script src="js/app/file-io.js?v=20261225modelMenu"></script>
   <script src="js/app/workspace-ui.js?v=20261225modelMenu"></script>
-  <script src="js/app/ui.js?v=20261225modelSettings"></script>
+  <script src="js/app/ui.js?v=20261225menuTasks"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>

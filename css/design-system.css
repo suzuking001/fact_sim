@@ -214,20 +214,31 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 5px 10px 0;
+  padding: 6px;
+  border-radius: var(--ui-radius-sm);
   cursor: pointer;
   list-style: none;
 }
 #workspaceNodePanel .modelMenuGroup > summary::-webkit-details-marker { display: none; }
-#workspaceNodePanel .modelMenuGroup > summary::after {
-  content: "";
+#workspaceNodePanel .modelMenuGroup[open] > summary {
+  background: var(--ui-surface-secondary);
+  margin-bottom: 6px;
+}
+#workspaceNodePanel .modelMenuGroup > summary:hover { background: var(--ui-surface-hover); }
+#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup > summary,.panelHeader)::after {
+  content: "" !important;
+  order: 1;
+  flex: none;
+  margin: 0 2px 0 auto;
   width: 6px;
   height: 6px;
   border: solid var(--ui-text-secondary);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
-#workspaceNodePanel .modelMenuGroup[open] > summary::after { transform: rotate(45deg); }
+#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"])::after {
+  transform: rotate(45deg);
+}
 #appRoot #sidebar #workspaceNodePanel h2 {
   margin: 0;
   font-size: var(--ui-menu-heading-size);
@@ -254,8 +265,14 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 #appRoot #sidebar #workspaceNodePanel .panelHeader {
   min-height: 32px;
   gap: 8px;
-  padding: 0 5px;
+  padding: 0 6px 0 12px;
   border-radius: var(--ui-radius-sm);
+}
+#appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] {
+  background: var(--ui-surface-secondary);
+}
+#appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) > :not(.panelHeader) {
+  margin-inline-start: 12px;
 }
 #appRoot #sidebar #workspaceNodePanel .panelHeaderLabel { font-weight: 500; }
 #appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] .panelHeaderLabel { font-weight: 650; }
@@ -302,7 +319,7 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   width: 100%;
   text-align: start;
   padding: 6px;
-  border-color: transparent !important;
+  justify-content: center;
   font-weight: 500;
 }
 #appRoot #sidebar #workspaceNodePanel :is(.modelSubheading,#developerPanel h3) {
@@ -324,7 +341,7 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 
 
 @media (pointer: coarse) {
-  #appRoot #sidebar #workspaceNodePanel :is(.panelHeader,.modelActions button,.modelReviewAction) { min-height: 40px; }
+  #appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup > summary,.panelHeader,.modelActions button,.modelReviewAction) { min-height: 40px; box-sizing: border-box; }
 }
 
 /* Timeline and detail windows. */
