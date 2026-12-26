@@ -297,6 +297,20 @@
     }
     return null;
   }
+  // Project a single work path without accepting an offer, firing signals,
+  // counting sensor passages or committing round-robin choices.
+  function previewOutputSlot(node,cell){
+    const process=spec(node,cell.nodeId);
+    if(process?.kind!=='process')return;
+    let target=routedEdge(node,process)?.target;
+    if(target?.kind==='fork'){
+      const branches=workBranches(node,target);
+      if(branches.length!==1)return;
+      target=spec(node,branches[0].to);
+    }
+    const slot=outputPlan(node,cell,target)?.slot;
+    if(slot>=0)return slot;
+  }
   function cloneEntityTree(node,entity){
     const s=store(node),copy=s.create(entity.typeId,{locationNodeId:node.id,creationNodeId:node.id,createdAt:now(),legacyId:entity.id,legacyType:entity.type,attributes:App.FlowModel.clone(entity.attributes || {})});
     for(const child of s.childrenOf(entity)){const cloned=cloneEntityTree(node,child),attached=s.attach(cloned,copy);if(!attached.ok)throw new Error(attached.reason);}
@@ -571,5 +585,5 @@
   function restore(graph,data){const snapshot=data?.__flowRuntime;if(!snapshot)return;const s=App.runtimeInstancesForGraph(graph);s.clear();s.instances=new Map(snapshot.instances.map(e=>[e.instanceId,e]));s.typeSequences=new Map(snapshot.typeSequences);s.arrivalSequence=snapshot.arrivalSequence;s.completed=snapshot.completed;for(const e of s.instances.values())if(e.parentId===null && e.locationNodeId!=null)s._addRoot(e.locationNodeId,e.instanceId);
     for(const row of snapshot.nodes){const node=graph.getNodeById(row.id);if(!node)continue;node._flowRuntime=row.runtime;node._recv=row.recv;node._sent=row.sent;for(const c of node._flowRuntime?.cells || [])c.entity=s.get(c.entity);for(const o of node._flowRuntime?.offers || [])o.entity=s.get(o.entity);const sourceItem=flow(node)?.nodes.find(item=>item.kind==='sourceSequence'),legacyCells=(node._flowRuntime?.cells || []).filter(cell=>cell.nodeId==='source');if(sourceItem && legacyCells.length){for(const cell of legacyCells){cell.nodeId=sourceItem.id;cell.sourceNodeId=sourceItem.id;}node._flowRuntime.sourceSequence ||= {active:true,nextAt:Number(node._flowRuntime.nextAt) || 0,created:Number(node._flowRuntime.created) || 0};}row.outputs.forEach((e,i)=>node.setOutputData(i,e ? s.get(e) : null));node._state=row.state;node._stateName=row.stateName;node._until=row.until;node._payload=node._flowRuntime?.cells[0]?.entity || null;node._currentWork=node._payload;root.applyNodeStateTheme?.(node,node._state);}s.revision++;
   }
-  App.FlowRuntime={runtime,execute,canAccept,acknowledge,retime,eventUntil,updateState,capture,restore,activeCells,isActive,joinWorkInputs,sameWork,getSensorSummary:sensorSummary,withFastContext};
+  App.FlowRuntime={runtime,execute,canAccept,acknowledge,retime,eventUntil,updateState,capture,restore,activeCells,isActive,joinWorkInputs,sameWork,previewOutputSlot,getSensorSummary:sensorSummary,withFastContext};
 })(typeof window==='undefined' ? globalThis : window);

@@ -80,7 +80,10 @@
         const waitingOutput = row.waitingOutputSlot !== undefined || !!offer;
         const processing = !row.signal && !recovering && (row.kind === 'process' || local) && !waitingOutput;
         const held = row.stationary || waitingOutput || !link || recovering;
-        const slot = row.waitingOutputSlot ?? offer?.slot ?? 0;
+        // Aim at the routed output during the stroke. A held offer is authoritative.
+        const cell = processing && node?.outputs?.length > 1 && activeProcesses.get(row.entityId);
+        const plannedSlot = cell ? App.FlowRuntime.previewOutputSlot(node,cell) : undefined;
+        const slot = row.waitingOutputSlot ?? offer?.slot ?? plannedSlot ?? 0;
         const entityType = workTypes?.get(row.entity?.typeId);
         const type = entityType?.name || row.entity?.type || row.entity?.typeId;
         const animation3d = entityType?.appearance.animation3d;

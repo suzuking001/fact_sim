@@ -1097,6 +1097,55 @@ try{
     assert.ok(result.arrivals && result.picked && result.maxJump < 0.001,JSON.stringify(result));
     return result;
   });
+  await check('the sorting robot places each work at the port used for handoff in Sample Line 2',async()=>{
+    await runtime.loadExample('sample_line2');
+    await runtime.setRandomSeed(1);
+    const transfers = await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, T=FactSim3D.THREE;
+      const position=mesh=>mesh.getWorldPosition(new T.Vector3());
+      const seen=new Map(), transfers=[];
+      startSimulation();
+      try{
+        for(let ms=0;ms<=13200;ms+=100){
+          if(ms) App.engine.update(100);
+          const state=App.getVisualizationState();
+          const work=state.works.find(w=>w.nodeId===181 && w.processing);
+          if(!work && !seen.size) continue;
+          viewer.update(state,ms,true);
+          const pose=at=>{
+            viewer.works.render(at);
+            viewer.animations.render();
+          };
+          pose(ms);
+          const robot=[...viewer.animations.robots.values()].find(arm=>arm.object.nodeId===181);
+          if(work){
+            pose(ms+100);
+            const entry=seen.get(work.id);
+            if(!entry) seen.set(work.id,{slot:work.slot});
+            if(work.operationProgress===1){
+              Object.assign(seen.get(work.id),{position:position(viewer.works.entries.get(work.id).mesh),tip:position(robot.tool)});
+            }
+          }
+          for(const [id,last] of seen){
+            const next=state.works.find(w=>w.id===id && w.nodeId!==181);
+            if(!next) continue;
+            const link=state.connections.find(c=>c.id===next.incomingLink);
+            transfers.push({planned:last.slot,actual:link.fromSlot,
+              workGap:last.position.distanceTo(position(viewer.works.entries.get(id).mesh)),
+              toolGap:last.tip.distanceTo(position(robot.tool))});
+            seen.delete(id);
+          }
+        }
+        return transfers;
+      }finally{stopSimulation();}
+    });
+    assert.deepEqual(transfers.map(t=>t.actual),[0,1]);
+    for(const t of transfers){
+      assert.equal(t.planned,t.actual);
+      assert.ok(t.workGap<0.005 && t.toolGap<0.005,JSON.stringify(t));
+    }
+    return transfers;
+  });
   await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
     await runtime.setSimulationMode('dt');
     await runtime.loadExample('simple');
