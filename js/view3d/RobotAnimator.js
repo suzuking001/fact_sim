@@ -131,8 +131,18 @@
     return { position:center,yaw:from + angleDelta(from,to) * fraction };
   }
 
-  world.robotProcessPose = (range,progress) => {
+  world.robotProcessPose = (range,progress,returnFrom) => {
     progress = clamp(Number(progress) || 0,0,1);
+    if(returnFrom){
+      // Back-to-back jobs have no recovery clock. Use the next process's opening
+      // travel while the accepted part stays at the input port.
+      const returnEnd = 0.35;
+      if(progress < returnEnd){
+        const pose = world.robotRecoveryPose(returnFrom,progress / returnEnd);
+        return { ...pose,state:'LOAD',work:range.inputPose.work,holding:false };
+      }
+      progress = (progress - returnEnd) / (1 - returnEnd);
+    }
     if(progress === 1) return { ...range.outputPose,state:'UNLOAD' };
     if(progress < pickupEnd){
       const fraction = progress / pickupEnd;

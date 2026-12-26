@@ -187,7 +187,7 @@
         }else if(route){
           entry.displayPosition.copy(this.routePosition(route,entry.displayProgress,entry.work));
         }else if(entry.processingRange){
-          const pose = view3d.robotProcessPose(entry.processingRange,entry.currentOperationProgress);
+          const pose = view3d.robotProcessPose(entry.processingRange,entry.currentOperationProgress,entry.returnFrom);
           entry.displayPosition.copy(pose.holding ? pose.position : pose.work);
         }else entry.displayPosition.lerpVectors(entry.previous,entry.target,motion);
         if(entry.animator){

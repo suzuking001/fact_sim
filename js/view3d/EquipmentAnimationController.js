@@ -162,7 +162,8 @@
       const objects = new Map(state.nodes.map(object => [String(object.nodeId),object]));
       this.updateConveyors(objects);
       this.weldingDepartures = new Map();
-      this.stationaryWorks.clear();
+      const previousWorks = this.stationaryWorks;
+      this.stationaryWorks = new Map();
       for(const work of state.works){
         if(world.isMobileWork(work)) continue;
         const nodeId = String(work.nodeId);
@@ -180,10 +181,25 @@
         const nodeId = String(timer.nodeId);
         if(!this.robots.has(objects.get(nodeId)?.id)) continue;
         const last = previous.get(nodeId);
-        const start = last?.id === timer.id && last.progress <= timer.progress ? last.current : timer.progress;
+        const released = this.works.simulationStep > 0 && previousWorks.get(nodeId)?.robotRange;
+        const start = last?.id === timer.id && last.progress <= timer.progress ? last.current :
+          released ? 0 : timer.progress;
         this.returns.set(nodeId,{...timer,start,current:start});
       }
-      for(const robot of this.robots.values()) robot.returnMotion = this.returns.get(String(robot.object.nodeId));
+      for(const robot of this.robots.values()){
+        const key = String(robot.object.nodeId);
+        robot.returnMotion = this.returns.get(key);
+        const work = this.stationaryWorks.get(key), prior = previousWorks.get(key);
+        if(!work?.processing || !work.robotRange) continue;
+        const entry = this.works.entries.get(work.id);
+        if(!entry) continue;
+        const same = prior?.id === work.id && prior.operationId === work.operationId;
+        if(same && prior.operationProgress <= work.operationProgress) continue;
+        entry.returnFrom = null;
+        if(this.works.simulationStep > 0 && prior?.robotRange && prior.id !== work.id){
+          entry.returnFrom = { ...prior.robotRange, inputYaw:work.robotRange.inputYaw, waitInput:work.robotRange.waitInput };
+        }
+      }
       if(!renderOnFrame) this.render();
     }
     updateConveyors(objects){
@@ -211,7 +227,7 @@
         const motion = robot.returnMotion;
         const range = work?.robotRange || motion?.robotRange || object.robotRange;
         if(work?.robotRange && (work.processing || entry?.skippedProcess && entry.currentOperationProgress < 1)){
-          const pose = world.robotProcessPose(range,entry?.currentOperationProgress ?? work.operationProgress);
+          const pose = world.robotProcessPose(range,entry?.currentOperationProgress ?? work.operationProgress,entry?.returnFrom);
           const reached = robot.aim(pose.position,pose.state,work.id,pose.yaw);
           this.works.attach(work.id,pose.holding && reached ? robot.tool : null,pose.holding ? pose.position : pose.work);
         }else if(work?.waitingOutput && work.robotRange){

@@ -1050,6 +1050,53 @@ try{
     assert.ok(result.error<1e-6,JSON.stringify(result));
     return result;
   });
+  await check('back-to-back processes return empty before grasp without adding a recovery timer',async()=>{
+    await runtime.loadExample('simple');
+    const result = await page.evaluate(()=>{
+      const data = App.serializeGraphDataForSave();
+      for(const node of data.nodes) for(const item of node.properties.flow?.nodes || []){
+        if(item.kind === 'recovery') item.config.seconds = 0;
+      }
+      App.applyGraphData(data,{source:'file'});
+      const viewer = App.view3d.viewer, T = FactSim3D.THREE;
+      const pos = mesh => mesh.getWorldPosition(new T.Vector3());
+      let last, arrivals=0, maxJump=0, picked=false, input;
+      startSimulation();
+      try{
+        for(let ms=0;ms<=2000;ms+=100){
+          if(ms) App.engine.update(100);
+          const state=App.getVisualizationState();
+          if(state.recoveries.length) throw new Error('a return timer appeared without a recovery duration');
+          viewer.update(state,ms,true);
+          const arm=viewer.animations.robots.values().next().value;
+          for(let t=0;t<=100;t+=10){
+            viewer.works.render(ms+t);
+            viewer.animations.render();
+            const tip=pos(arm.tool);
+            if(last && arm.workId && last.id && arm.workId!==last.id){
+              arrivals++;
+              maxJump=Math.max(maxJump,last.tip.distanceTo(tip));
+              const departed=viewer.works.entries.get(last.id);
+              const next=viewer.works.entries.get(arm.workId);
+              if(!departed || departed.work.nodeId===arm.object.nodeId || departed.mesh.parent===arm.tool ||
+                !next || next.mesh.parent===arm.tool) throw new Error('incorrect owner on immediate acceptance');
+              input={mesh:next.mesh,port:pos(next.mesh)};
+            }
+            if(input && !picked){
+              if(input.mesh.parent===arm.tool) picked=tip.distanceTo(pos(input.mesh))<0.004;
+              else if(tip.distanceTo(input.port)>2 && pos(input.mesh).distanceTo(input.port)>1e-6){
+                throw new Error('the next work moved while the empty arm was leaving the output');
+              }
+            }
+            last={id:arm.workId,tip};
+          }
+        }
+        return {arrivals,maxJump,picked};
+      }finally{ stopSimulation(); }
+    });
+    assert.ok(result.arrivals && result.picked && result.maxJump < 0.001,JSON.stringify(result));
+    return result;
+  });
   await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
     await runtime.setSimulationMode('dt');
     await runtime.loadExample('simple');
