@@ -1135,37 +1135,29 @@ try{
     assert.ok(result.arrivals && result.picked && result.maxJump < 0.001,JSON.stringify(result));
     return result;
   });
-  await check('the sorting robot places each work at the port used for handoff in Sample Line 2',async()=>{
-    await runtime.loadExample('sample_line2');
+  async function checkSortingArm(example,nodeId,until,slots){
+    await runtime.loadExample(example);
     await runtime.setRandomSeed(1);
-    const transfers = await page.evaluate(()=>{
+    const transfers = await page.evaluate(({nodeId,until})=>{
       const viewer=App.view3d.viewer, T=FactSim3D.THREE;
       const position=mesh=>mesh.getWorldPosition(new T.Vector3());
       const seen=new Map(), transfers=[];
+      const pose=at=>{
+        viewer.works.render(at);
+        viewer.animations.render();
+      };
       startSimulation();
       try{
-        for(let ms=0;ms<=13200;ms+=100){
+        for(let ms=0;ms<=until;ms+=100){
           if(ms) App.engine.update(100);
           const state=App.getVisualizationState();
-          const work=state.works.find(w=>w.nodeId===181 && w.processing);
+          const work=state.works.find(w=>w.nodeId===nodeId && w.processing);
           if(!work && !seen.size) continue;
           viewer.update(state,ms,true);
-          const pose=at=>{
-            viewer.works.render(at);
-            viewer.animations.render();
-          };
           pose(ms);
-          const robot=[...viewer.animations.robots.values()].find(arm=>arm.object.nodeId===181);
-          if(work){
-            pose(ms+100);
-            const entry=seen.get(work.id);
-            if(!entry) seen.set(work.id,{slot:work.slot});
-            if(work.operationProgress===1){
-              Object.assign(seen.get(work.id),{position:position(viewer.works.entries.get(work.id).mesh),tip:position(robot.tool)});
-            }
-          }
+          const robot=[...viewer.animations.robots.values()].find(arm=>arm.object.nodeId===nodeId);
           for(const [id,last] of seen){
-            const next=state.works.find(w=>w.id===id && w.nodeId!==181);
+            const next=state.works.find(w=>w.id===id && w.nodeId!==nodeId);
             if(!next) continue;
             const link=state.connections.find(c=>c.id===next.incomingLink);
             transfers.push({planned:last.slot,actual:link.fromSlot,
@@ -1173,17 +1165,29 @@ try{
               toolGap:last.tip.distanceTo(position(robot.tool))});
             seen.delete(id);
           }
+          if(work){
+            if(!seen.has(work.id)) seen.set(work.id,{slot:work.slot});
+            if(work.operationProgress===1){
+              pose(ms+100);
+              Object.assign(seen.get(work.id),{position:position(viewer.works.entries.get(work.id).mesh),tip:position(robot.tool)});
+            }
+          }
         }
         return transfers;
       }finally{stopSimulation();}
-    });
-    assert.deepEqual(transfers.map(t=>t.actual),[0,1]);
+    },{nodeId,until});
+    assert.deepEqual(transfers.map(t=>t.actual),slots);
     for(const t of transfers){
       assert.equal(t.planned,t.actual);
       assert.ok(t.workGap<0.005 && t.toolGap<0.005,JSON.stringify(t));
     }
     return transfers;
-  });
+  }
+  await check('sorting arms reach the selected handoff port on both sample lines',async()=>({
+    // Line 1 includes a blocked transfer on a legacy link between entity ports.
+    line1:await checkSortingArm('sample_line1',2,9200,[0,2]),
+    line2:await checkSortingArm('sample_line2',181,13200,[0,1])
+  }));
   await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
     await runtime.setSimulationMode('dt');
     await runtime.loadExample('simple');

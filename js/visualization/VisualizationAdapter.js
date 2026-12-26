@@ -65,9 +65,12 @@
       const connections = Object.values(graph?.links || {}).filter(Boolean).flatMap(link => {
         const from = graph.getNodeById(link.origin_id), to = graph.getNodeById(link.target_id);
         if(!from || !to) return [];
-        return [{ id:link.id, from:from.id, to:to.id, kind:String(link.type || 'entity'),
+        const output = from.outputs?.[link.origin_slot], input = to.inputs?.[link.target_slot];
+        // Older saved routes can retain a string tag after both ports became entity ports.
+        const entityRoute = output?.type === 'entity' && input?.type === 'entity';
+        return [{ id:link.id, from:from.id, to:to.id, kind:entityRoute ? 'entity' : String(link.type || 'entity'),
           fromSlot:link.origin_slot, toSlot:link.target_slot,
-          fromPortId:from.outputs?.[link.origin_slot]?.portId, toPortId:to.inputs?.[link.target_slot]?.portId }];
+          fromPortId:output?.portId, toPortId:input?.portId }];
       });
       const links = new Map(connections.map(link => [String(link.id), link]));
       const works = (root.WorkLinkAnimator?.sample(graph, timeMs) || []).map(row => {
