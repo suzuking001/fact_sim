@@ -1523,7 +1523,7 @@ window.beginGroupPlacement = beginGroupPlacement;
 
   const collapseState = readCollapseState();
   // Settings starts closed on every load. Other groups keep their last state.
-  for(const group of nodePanel.querySelectorAll('details.modelMenuGroup:not(#modelSettingsGroup), #modelEditTools')){
+  for(const group of document.querySelectorAll('#sidebar details.modelMenuGroup:not(#modelSettingsGroup), #sidebar #modelEditTools')){
     if(group.id in collapseState) group.open = !collapseState[group.id];
     group.addEventListener('toggle', ()=>{
       collapseState[group.id] = !group.open;

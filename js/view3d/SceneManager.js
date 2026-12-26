@@ -73,4 +73,10 @@
     dispose(){ this.ground.geometry.dispose(); this.material.dispose(); this.grid.material.dispose(); this.scene.clear(); }
   }
   view3d.SceneManager = SceneManager;
+  // world.scale.z = -1 above is the only baked-in reflection. Everything else in the app is
+  // layout space (+Z, as saved). Cross the boundary with reflectZ instead of hand-negating z:
+  // labels parented to the root scene and worldToLocal inputs take render space, while
+  // localToWorld / getWorldPosition / raycast hits give render space. The flip is an involution,
+  // so the same helper serves both directions.
+  view3d.reflectZ = point => { point.z = -point.z; return point; };
 })(window);

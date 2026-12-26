@@ -212,7 +212,7 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 }
 
 /* Model tools follow the same order on desktop, tablet and mobile. */
-#workspaceNodePanel .modelMenuGroup {
+#sidebar .modelMenuGroup {
   --menu-indent: 14px;
   flex: none;
   min-width: 0;
@@ -220,11 +220,12 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   padding-inline-start: calc(var(--menu-indent) - 7px);
   border-inline-start: 1px solid transparent;
 }
-#workspaceNodePanel .modelMenuGroup[open] {
+#sidebar .modelMenuGroup[open] {
   padding-bottom: 4px;
   border-inline-start-color: var(--ui-border);
 }
-#workspaceNodePanel .modelMenuGroup > summary {
+#sidebar .modelMenuGroup[hidden] { display: none; }
+#sidebar .modelMenuGroup > summary {
   margin-inline-start: calc(-1 * var(--menu-indent));
   display: flex;
   align-items: center;
@@ -235,10 +236,10 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   cursor: pointer;
   list-style: none;
 }
-#workspaceNodePanel .modelMenuGroup > summary::-webkit-details-marker { display: none; }
-#workspaceNodePanel .modelMenuGroup[open] > summary { margin-bottom: 7px; }
-#workspaceNodePanel .modelMenuGroup > summary:hover { background: var(--ui-surface-hover); }
-#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup > summary,.panelHeader)::after {
+#sidebar .modelMenuGroup > summary::-webkit-details-marker { display: none; }
+#sidebar .modelMenuGroup[open] > summary { margin-bottom: 7px; }
+#sidebar .modelMenuGroup > summary:hover { background: var(--ui-surface-hover); }
+#appRoot #sidebar :is(.modelMenuGroup > summary,.panelHeader)::after {
   content: "" !important;
   flex: none;
   margin: 0 2px;
@@ -248,25 +249,25 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
-#appRoot #sidebar #workspaceNodePanel .modelMenuGroup > summary::after {
+#appRoot #sidebar .modelMenuGroup > summary::after {
   order: -1;
   border-color: var(--ui-text);
 }
-#appRoot #sidebar #workspaceNodePanel .panelHeader::after {
+#appRoot #sidebar .panelHeader::after {
   order: 1;
   margin-inline-start: auto;
 }
-#appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"],#modelEditTools[open] > summary)::after {
+#appRoot #sidebar :is(.modelMenuGroup[open] > summary,.panelHeader[aria-expanded="true"],#modelEditTools[open] > summary)::after {
   transform: rotate(45deg);
 }
-#appRoot #sidebar #workspaceNodePanel h2 {
+#appRoot #sidebar .modelMenuGroup h2 {
   margin: 0;
   font-size: var(--ui-menu-heading-size);
   font-weight: 700;
   line-height: 1.45;
   color: var(--ui-text);
 }
-#appRoot #sidebar #workspaceNodePanel :is(#fileControls,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel) {
+#appRoot #sidebar :is(#fileControls,#addNodePanel,#addGroupPanel,#addSyncroGroupPanel) {
   position: static;
   padding: 0;
   margin: 0;
@@ -281,7 +282,7 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   flex-direction: column;
   padding: 0;
 }
-#appRoot #sidebar #workspaceNodePanel .panelHeader {
+#appRoot #sidebar .panelHeader {
   min-height: 32px;
   gap: 8px;
   padding: 0 6px;
@@ -306,17 +307,17 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 #appRoot #sidebar #workspaceNodePanel .sidebar-panel-collapsible:not(.is-collapsed) > :not(.panelHeader) {
   margin-inline-start: var(--menu-indent);
 }
-#appRoot #sidebar #workspaceNodePanel .panelHeaderLabel { flex: 1; font-weight: 500; }
-#appRoot #sidebar #workspaceNodePanel .panelHeader[aria-expanded="true"] .panelHeaderLabel { font-weight: 650; }
-#workspaceNodePanel .workspacePanelIcon { color: var(--ui-text-secondary); }
-#appRoot #sidebar #workspaceNodePanel .modelActions {
+#appRoot #sidebar .panelHeaderLabel { flex: 1; font-weight: 500; }
+#appRoot #sidebar .panelHeader[aria-expanded="true"] .panelHeaderLabel { font-weight: 650; }
+#sidebar .workspacePanelIcon { color: var(--ui-text-secondary); }
+#appRoot #sidebar .modelActions {
   display: grid;
   grid-auto-columns: minmax(0,1fr);
   grid-auto-flow: column;
   gap: 5px;
   margin-bottom: 4px;
 }
-#appRoot #sidebar #workspaceNodePanel .modelActions button {
+#appRoot #sidebar .modelActions button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -324,10 +325,10 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
   gap: 4px;
   margin: 0;
 }
-#appRoot #sidebar #workspaceNodePanel .modelActions button::before { margin: 0; }
+#appRoot #sidebar .modelActions button::before { margin: 0; }
 #appRoot #sidebar #fileControls button { padding-inline: 2px !important; white-space: nowrap; }
 
-#workspaceNodePanel .menuFieldLabel {
+#sidebar .menuFieldLabel {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -380,7 +381,7 @@ body:not(.mobile-ui):not(.tablet-ui):not(.sidebar-hidden) #appRoot #editorTopHud
 
 
 @media (pointer: coarse) {
-  #appRoot #sidebar #workspaceNodePanel :is(.modelMenuGroup > summary,.panelHeader,.modelActions button,.modelReviewAction) { min-height: 40px; box-sizing: border-box; }
+  #appRoot #sidebar :is(.modelMenuGroup > summary,.panelHeader,.modelActions button,.modelReviewAction) { min-height: 40px; box-sizing: border-box; }
 }
 
 /* Timeline and detail windows. */

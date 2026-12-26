@@ -120,6 +120,7 @@ test('Multiple inputs choose FIFO, with input-port order for simultaneous offers
  const accept=m.canAcceptEntityInput;m.canAcceptEntityInput=()=>false;if(delayed)App.FlowRuntime.runtime(second).nextAt=50;at(g,0);at(g,50);m.canAcceptEntityInput=accept;at(g,100);assert.deepEqual(sink._recv.map(e=>e.typeId),delayed ? ['a','b'] : ['b','a']);}
 });
 test('Animation uses active Process and Recovery deadlines across edits and multiple stages',()=>{
+ require('node:vm').runInThisContext(fs.readFileSync(path.join(root,'js/app/work-sampling.js'),'utf8'));
  require('node:vm').runInThisContext(fs.readFileSync(path.join(root,'js/link-anim.js'),'utf8'));
  const g=graph(),s=source(g,'a',1),m=node(g),sink=node(g,'sink');s.connect(0,m,0);m.connect(0,sink,0);const {f,items,link}=flow(m,['inPort','process','process','recovery','outPort']),[input,p1,p2,recovery,output]=items;input.config.portId=m.inputs[0].portId;output.config.portId=m.outputs[0].portId;p1.config.seconds=2;p2.config.seconds=4;recovery.config.seconds=3;link(input,p1);link(p1,p2);link(p2,recovery);link(recovery,output);
  App.FlowModel.addRecoveryCycle(f);

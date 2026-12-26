@@ -171,6 +171,7 @@
       this.requestRender();
     }
     fit(){ this.camera?.fit(this.bounds); this.requestRender(); }
+    setView(preset){ this.camera?.setView(preset,this.bounds); this.requestRender(); }
     focus(id){
       const focused = this.camera?.focus(this.state?.nodes.find(node => node.id === id || node.nodeId === id)) || false;
       if(focused) this.requestRender();

@@ -64,7 +64,8 @@
       const T = world.THREE;
       const plane = new T.Plane(new T.Vector3(0,1,0),-level);
       const point = this.viewer.ray(event).intersectPlane(plane,new T.Vector3());
-      if(point) point.z = -point.z;
+      // Raycast hits are in render space; the editor stores layout positions.
+      if(point) world.reflectZ(point);
       return point;
     }
     beginDrag(event){

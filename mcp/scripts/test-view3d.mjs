@@ -119,10 +119,6 @@ try {
     await factoryCanvas.press('h');
     await page.waitForFunction(frames => App.view3d.viewer.frames > frames, after.frames);
   });
-  const shortcutPosition = () => shortcuts.evaluate(guide => {
-    const {right,bottom} = guide.getBoundingClientRect();
-    return {right,bottom};
-  });
   await check('Graph and 3D provide separate Fit and Focus keyboard shortcuts', async () => {
     await page.locator('#visualizationTabGraph').click();
     await page.evaluate(() => App.canvas.selectNodes([App.graph._nodes[0]], false));
@@ -134,17 +130,87 @@ try {
     assert.ok(await page.evaluate(scale => App.canvas.ds.scale > scale, graphFitScale));
     await graphCanvas.press('h');
     assert.equal(await page.evaluate(() => App.canvas.ds.scale), graphFitScale);
-    const graphPosition = await shortcutPosition();
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(() => App.view3d.viewer.active);
-    assert.deepEqual(await shortcutPosition(), graphPosition);
-    assert.deepEqual(await shortcuts.locator('li:visible kbd').allTextContents(), ['F','H','WASD']);
+    assert.equal(await shortcuts.isVisible(), false);
     await factoryCanvas.press('h');
     const factoryFitRadius = await page.evaluate(() => App.view3d.viewer.camera.radius);
     await factoryCanvas.press('f');
     assert.ok(await page.evaluate(radius => App.view3d.viewer.camera.radius < radius, factoryFitRadius));
     await factoryCanvas.press('h');
     assert.equal(await page.evaluate(() => App.view3d.viewer.camera.radius), factoryFitRadius);
+  });
+  await check('the view cube preserves zoom and target on all six faces and Home frames the line', async () => {
+    const views = page.locator('#view3dViews');
+    const checkAxes = async () => {
+      const geometry = await views.evaluate(panel => {
+        const center = selector => {
+          const box = panel.querySelector(selector).getBoundingClientRect();
+          return [box.x + box.width / 2,box.y + box.height / 2];
+        };
+        const middle = center('.viewCube');
+        const origin = center('.viewAxes circle');
+        const corner = ['left','bottom','front'].map(face => center(`[data-view="${face}"]`));
+        const edges = ['right','top','back'].map((face,i) => {
+          const end = center(`[data-view="${face}"]`);
+          return end.map((n,j) => n - corner[i][j]);
+        });
+        const paths = [...panel.querySelectorAll('.viewAxes path')].map(path => {
+          const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+          return [point.x - origin[0],point.y - origin[1]];
+        });
+        return { origin, vertex:middle.map((n,j) => corner.reduce((sum,v) => sum + v[j],-2 * n)), edges, paths };
+      });
+      const close = (a,b) => Math.hypot(a[0] - b[0],a[1] - b[1]) < 1;
+      assert.ok(close(geometry.origin,geometry.vertex),'XYZ origin on the cube corner');
+      geometry.edges.forEach((edge,i) => assert.ok(close(edge,geometry.paths[i]),'XYZ follows cube edges'));
+    };
+    const direction = () => page.evaluate(() => {
+      const camera = App.view3d.viewer.camera.camera;
+      return camera.getWorldDirection(new FactSim3D.THREE.Vector3()).toArray().map(n => Math.round(n * 1000) / 1000);
+    });
+    const framing = () => page.evaluate(() => {
+      const {radius,target} = App.view3d.viewer.camera;
+      return {radius,target:target.toArray()};
+    });
+    const home = await framing();
+    const initial = await direction();
+    await checkAxes();
+    const cube = await views.locator('.viewCube').boundingBox();
+    const x = cube.x + cube.width / 2, y = cube.y + cube.height / 2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60,y + 20,{steps:6});
+    await page.mouse.up();
+    const rotated = await direction();
+    await checkAxes();
+    assert.ok(rotated[0] > 0 && rotated[1] > -1 && rotated[1] < 0);
+    await views.locator('[data-view="default"]').click();
+    assert.deepEqual(await direction(),initial);
+    const faces = [
+      ['top',1,-1], ['front',2,-1], ['right',0,-1],
+      ['bottom',1,1], ['back',2,1], ['left',0,1]
+    ];
+    const rect = await factoryCanvas.boundingBox();
+    for(const [face,axis,sign] of faces){
+      if(sign === 1){
+        await page.mouse.move(rect.x + 120,rect.y + 300);
+        await page.mouse.down({button:'middle'});
+        await page.mouse.move(rect.x + 640,rect.y + 100,{steps:6});
+        await page.mouse.up({button:'middle'});
+      }
+      await factoryCanvas.press('f');
+      const focused = await framing();
+      assert.ok(focused.radius < home.radius);
+      await views.locator(`button[data-view="${face}"]`).click({timeout:3000});
+      assert.ok((await direction())[axis] * sign > 0.999,face);
+      await checkAxes();
+      assert.deepEqual(await framing(),focused,face);
+      assert.ok(await factoryCanvas.evaluate(canvas => document.activeElement === canvas));
+      await views.locator('[data-view="default"]').click();
+      assert.deepEqual(await direction(),initial);
+      assert.deepEqual(await framing(),home);
+    }
   });
   await check('legacy layout, connections, shared palette, read-only plain snapshots', async () => {
     const result = await page.evaluate(() => {
@@ -391,13 +457,17 @@ try {
     assert.ok(toolbar.height <= 48);
     assert.equal(toolbar.allActionsFit,true);
     await page.locator('[data-mobile-panel="canvas"]').click(); await page.waitForFunction(() => App.view3d.viewer.active);
-    const mobilePosition = await shortcutPosition();
+    assert.equal(await shortcuts.isVisible(), false);
+    const views = await page.locator('#view3dViews').boundingBox();
+    const canvas = await factoryCanvas.boundingBox();
+    assert.ok(views.y >= canvas.y && views.y + views.height <= canvas.y + canvas.height);
+    assert.ok(views.x >= 0 && views.x + views.width <= page.viewportSize().width);
     await page.screenshot({ path:path.join(temporary, 'view3d-mobile.png') });
     await page.locator('[data-mobile-panel="menu"]').click();
     await page.locator('#visualizationTabGraph').click();
     await page.locator('[data-mobile-panel="canvas"]').click();
     assert.equal(await page.evaluate(() => document.body.classList.contains('view3d-active')), false);
-    assert.deepEqual(await shortcutPosition(), mobilePosition);
+    assert.deepEqual(await shortcuts.locator('li:visible kbd').allTextContents(), ['F','H']);
     await page.setViewportSize({ width:1440, height:900 });
     await page.locator('#visualizationTab3D').click();
     await page.waitForFunction(() => App.view3d.viewer.active);

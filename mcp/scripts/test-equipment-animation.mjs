@@ -153,6 +153,17 @@ try{
     }
     assert.notDeepEqual(result.rows[0].pose,result.rows[1].pose);assert.equal(result.coreUnchanged,true);return result;
   });
+  await check('welding schedule keeps clamp, approach, weld and retract ordered inside the processing window',async()=>{
+    const phases=await page.evaluate(()=>({
+      phases:FactSim3D.WeldingCellAnimator.phases,intakeEnd:FactSim3D.weldingIntakeEnd
+    }));
+    const {clampEnd,approachEnd,weldEnd,retractEnd}=phases.phases;
+    // Phase boundaries are fractions of the processing window (which starts at intakeEnd);
+    // weldingIntakeEnd is absolute operation progress. They must stay strictly ordered.
+    assert.ok(clampEnd > 0 && clampEnd < approachEnd && approachEnd < weldEnd && weldEnd < retractEnd && retractEnd < 1,JSON.stringify(phases));
+    assert.ok(phases.intakeEnd > 0 && phases.intakeEnd < 1,JSON.stringify(phases));
+    return phases;
+  });
   await check('welding cell receives one mesh, clamps, welds, releases, and lets the next robot pick it up',async()=>{
     const result = await page.evaluate(()=>{
       const world = FactSim3D, T = world.THREE, viewer = App.view3d.viewer;

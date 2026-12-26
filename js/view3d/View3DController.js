@@ -18,6 +18,7 @@
         this.viewer?.connections.setEnabled(event.target.checked);
         this.viewer?.requestRender();
       }, options);
+      this.cube = new view3d.ViewCube3D(document.getElementById('view3dViews'), this, options);
       document.getElementById('view3dRetry').addEventListener('click', () => this.show(), options);
       root.addEventListener('factsim:run-state-changed', () => {
         // Core dispatches this before completing its suppression / clock update.
@@ -82,7 +83,10 @@
         getTime:() => App.visualization.getSimulationTimeMs() / 1000,
         isRunning:() => root.isSimRunning?.(),
         shouldRenderFrame:() => App.shouldRenderFrame('view3d'),
-        onRender:now => App.recordRenderedFrame(now),
+        onRender:now => {
+          this.cube.sync(viewer.camera);
+          App.recordRenderedFrame(now);
+        },
         onSelect:(id, additive) => { App.visualization.selectNode(id, additive); this.syncActivity(true); },
         onState:() => this.editor?.sync()
       });

@@ -6,7 +6,7 @@
   <meta name="description" content="FACT SIM is a browser-based discrete-event simulator for factories, AGVs, logistics, traffic, and other real-world systems." />
   <meta name="theme-color" content="#f5f5f7" />
   <title>FACT SIM - Browser-Based Discrete Event Simulation</title>
-  <script src="js/app/i18n-translations.js?v=20261225save3dSample"></script>
+  <script src="js/app/i18n-translations.js?v=20261226view3dMenuGroups"></script>
   <script src="js/app/i18n.js?v=20261225save3dSample"></script>
   <script>
     (function(){
@@ -33,13 +33,13 @@
   <script src="config/node-definitions.js?v=20260920a"></script>
 
   <link rel="stylesheet" href="css/app.css?v=20261225adaptiveGrid" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261221comparisonWiring" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261226graphHints" />
   <link rel="stylesheet" href="css/details.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/flow-view.css?v=20260927flowerrortext" />
   <link rel="stylesheet" href="css/sensor-chart.css?v=20260926modal" />
   <link rel="stylesheet" href="css/ai-assistant.css?v=20261221chat" />
-  <link rel="stylesheet" href="css/design-system.css?v=20261225save3dSample" />
-  <link rel="stylesheet" href="css/view3d.css?v=20261225adaptiveGrid" />
+  <link rel="stylesheet" href="css/design-system.css?v=20261226fileMenuBelowTabs" />
+  <link rel="stylesheet" href="css/view3d.css?v=20261226graphHints" />
   <link rel="stylesheet" href="css/i18n.css?v=20261225beta" />
 </head>
 <body>
@@ -225,38 +225,38 @@
     </div>
     <button id="workspaceTabAI" type="button" aria-pressed="false" aria-controls="aiPanel" data-workspace-icon="bot">AI</button>
   </div>
+  <details class="modelMenuGroup" id="modelFileGroup" open>
+    <summary><h2 id="modelFileHeading">File</h2></summary>
+    <div id="fileControls" class="modelActions">
+      <button type="button" id="btnNewModel" data-workspace-icon="newFile" title="New Model">New</button>
+      <button type="button" id="btnLoad" title="Open model">Open</button>
+      <button type="button" id="btnSave">Save</button>
+      <input type="file" id="fileInput" accept=".json">
+    </div>
+    <div id="controls">
+      <div class="panelHeader">Examples</div>
+      <div class="control-group">
+        <label class="menuFieldLabel" for="exampleSelect">Example</label>
+        <select id="exampleSelect" title="Examples">
+          <option value="">Choose example…</option>
+          <option value="simple">Simple</option>
+          <option value="branch">Branch</option>
+          <option value="shuttle_line5">Shuttle Line (5 Stage)</option>
+          <option value="carrier_config">Carrier Config Example</option>
+          <option value="pallet_station_demo">Pallet Station Demo</option>
+          <option value="sample_line1">Sample Line1</option>
+          <option value="sample_line2">Sample Line2</option>
+        </select>
+        <div id="exampleIntroHint" class="fieldHint">Choose a sample to see how nodes connect. To start your own model, choose a node and click Place Node.</div>
+      </div>
+    </div>
+    <div id="sharePanel">
+      <div class="panelHeader">Share &amp; export</div>
+      <button id="btnShareUrl">Copy Share Link</button>
+      <button id="btnExportHtml">Export HTML</button>
+    </div>
+  </details>
   <section id="workspaceNodePanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTabGraph">
-    <details class="modelMenuGroup" id="modelFileGroup" open>
-      <summary><h2 id="modelFileHeading">File</h2></summary>
-      <div id="fileControls" class="modelActions">
-        <button type="button" id="btnNewModel" data-workspace-icon="newFile" title="New Model">New</button>
-        <button type="button" id="btnLoad" title="Open model">Open</button>
-        <button type="button" id="btnSave">Save</button>
-        <input type="file" id="fileInput" accept=".json">
-      </div>
-      <div id="controls">
-        <div class="panelHeader">Examples</div>
-        <div class="control-group">
-          <label class="menuFieldLabel" for="exampleSelect">Example</label>
-          <select id="exampleSelect" title="Examples">
-            <option value="">Choose example…</option>
-            <option value="simple">Simple</option>
-            <option value="branch">Branch</option>
-            <option value="shuttle_line5">Shuttle Line (5 Stage)</option>
-            <option value="carrier_config">Carrier Config Example</option>
-            <option value="pallet_station_demo">Pallet Station Demo</option>
-            <option value="sample_line1">Sample Line1</option>
-            <option value="sample_line2">Sample Line2</option>
-          </select>
-          <div id="exampleIntroHint" class="fieldHint">Choose a sample to see how nodes connect. To start your own model, choose a node and click Place Node.</div>
-        </div>
-      </div>
-      <div id="sharePanel">
-        <div class="panelHeader">Share &amp; export</div>
-        <button id="btnShareUrl">Copy Share Link</button>
-        <button id="btnExportHtml">Export HTML</button>
-      </div>
-    </details>
     <details class="modelMenuGroup" id="modelEditGroup" open>
       <summary><h2 id="modelEditHeading">Edit</h2></summary>
       <div id="addNodePanel">
@@ -510,82 +510,91 @@
     </details>
   </section>
   <section id="workspace3DMenu" class="workspaceTabPanel" role="tabpanel" aria-labelledby="visualizationTab3D" hidden>
-    <div id="factory3dEditorHost" class="workspaceSection">
-      <label class="factoryHeading" data-workspace-icon="cube" for="view3dEquipment">Equipment</label>
-      <select id="view3dEquipment" disabled><option value="">Select equipment</option></select>
-      <p class="factoryHint" id="view3dGraphHint">Add and connect nodes in Model.</p>
-      <label class="factoryHeading" data-workspace-icon="play" for="view3dAnimation">Animation</label>
-      <select id="view3dAnimation" disabled>
-        <option value="" disabled>Select equipment first</option>
-        <option value="robot">Multi-joint robot</option>
-        <option value="welding">Robot welding cell</option>
-        <option value="conveyor">Conveyor</option>
-        <option value="buffer">Queue buffer</option>
-        <option value="direct">Work only</option>
-        <option value="none">None</option>
-      </select>
-      <label for="view3dEquipmentColor">Model color</label>
-      <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEquipmentColor" disabled></select></div>
-      <p class="factoryHint" id="view3dInputHint" hidden>Connect an upstream node in Model to show transport.</p>
-      <button type="button" id="view3dMove" data-world-mode="edit" data-workspace-icon="layout" aria-controls="factory3dEditor" aria-expanded="false" disabled>
-        <span>Move equipment</span><span hidden>Finish moving</span>
-      </button>
-      <div id="factory3dEditor" hidden>
-        <p class="factoryHint factoryDesktopHint">Drag equipment to move it or drag an arrow to move along one axis.</p>
-        <p class="factoryHint factoryMobileHint">Return to Canvas and drag the equipment.</p>
-        <div class="factoryPair">
-          <button type="button" data-turn="-90">Rotate left 90°</button>
-          <button type="button" data-turn="90">Rotate right 90°</button>
-        </div>
-        <details>
-          <summary>Position and angle</summary>
+    <details class="modelMenuGroup" id="view3dEditGroup" open>
+      <summary><h2 id="view3dEditHeading">Edit</h2></summary>
+      <div id="factory3dEditorHost" class="workspaceSection">
+        <label class="factoryHeading" data-workspace-icon="cube" for="view3dEquipment">Equipment</label>
+        <select id="view3dEquipment" disabled><option value="">Select equipment</option></select>
+        <p class="factoryHint" id="view3dGraphHint">Add and connect nodes in Model.</p>
+        <label class="factoryHeading" data-workspace-icon="play" for="view3dAnimation">Animation</label>
+        <select id="view3dAnimation" disabled>
+          <option value="" disabled>Select equipment first</option>
+          <option value="robot">Multi-joint robot</option>
+          <option value="welding">Robot welding cell</option>
+          <option value="conveyor">Conveyor</option>
+          <option value="buffer">Queue buffer</option>
+          <option value="direct">Work only</option>
+          <option value="none">None</option>
+        </select>
+        <label for="view3dEquipmentColor">Model color</label>
+        <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEquipmentColor" disabled></select></div>
+        <p class="factoryHint" id="view3dInputHint" hidden>Connect an upstream node in Model to show transport.</p>
+        <button type="button" id="view3dMove" data-world-mode="edit" data-workspace-icon="layout" aria-controls="factory3dEditor" aria-expanded="false" disabled>
+          <span>Move equipment</span><span hidden>Finish moving</span>
+        </button>
+        <div id="factory3dEditor" hidden>
+          <p class="factoryHint factoryDesktopHint">Drag equipment to move it or drag an arrow to move along one axis.</p>
+          <p class="factoryHint factoryMobileHint">Return to Canvas and drag the equipment.</p>
           <div class="factoryPair">
-            <label>X (m)<input type="number" step="any" data-coordinate="x"></label>
-            <label>Z (m)<input type="number" step="any" data-coordinate="z"></label>
-            <label>Height (m)<input type="number" step="any" data-coordinate="y"></label>
-            <label>Angle (°)<input type="number" step="any" data-coordinate="angle"></label>
+            <button type="button" data-turn="-90">Rotate left 90°</button>
+            <button type="button" data-turn="90">Rotate right 90°</button>
           </div>
-        </details>
+          <details>
+            <summary>Position and angle</summary>
+            <div class="factoryPair">
+              <label>X (m)<input type="number" step="any" data-coordinate="x"></label>
+              <label>Z (m)<input type="number" step="any" data-coordinate="z"></label>
+              <label>Height (m)<input type="number" step="any" data-coordinate="y"></label>
+              <label>Angle (°)<input type="number" step="any" data-coordinate="angle"></label>
+            </div>
+          </details>
+        </div>
+        <p class="factoryHint" id="view3dRunHint" hidden>Stop the simulation to edit.</p>
+        <div class="factoryPair" id="view3dHistory" hidden>
+          <button type="button" data-action="undo">Undo</button>
+          <button type="button" data-action="redo">Redo</button>
+        </div>
       </div>
-      <p class="factoryHint" id="view3dRunHint" hidden>Stop the simulation to edit.</p>
-      <div class="factoryPair" id="view3dHistory" hidden>
-        <button type="button" data-action="undo">Undo</button>
-        <button type="button" data-action="redo">Redo</button>
+      <div id="factory3dEntityHost" class="workspaceSection">
+        <label class="factoryHeading" data-workspace-icon="cube" for="view3dEntityType">Entity Type</label>
+        <select id="view3dEntityType" disabled><option value="">Select Entity Type</option></select>
+        <label class="factoryHeading" data-workspace-icon="play" for="view3dEntityAnimation">Entity animation</label>
+        <select id="view3dEntityAnimation" disabled>
+          <option value="" disabled>Select Entity Type</option>
+          <option value="box">Box</option>
+          <option value="agv">AGV</option>
+          <option value="worker">Walking worker</option>
+        </select>
+        <label for="view3dEntityColor">Model color</label>
+        <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEntityColor" disabled></select></div>
       </div>
-    </div>
-    <div id="factory3dEntityHost" class="workspaceSection">
-      <label class="factoryHeading" data-workspace-icon="cube" for="view3dEntityType">Entity Type</label>
-      <select id="view3dEntityType" disabled><option value="">Select Entity Type</option></select>
-      <label class="factoryHeading" data-workspace-icon="play" for="view3dEntityAnimation">Entity animation</label>
-      <select id="view3dEntityAnimation" disabled>
-        <option value="" disabled>Select Entity Type</option>
-        <option value="box">Box</option>
-        <option value="agv">AGV</option>
-        <option value="worker">Walking worker</option>
-      </select>
-      <label for="view3dEntityColor">Model color</label>
-      <div class="view3dColorField"><span aria-hidden="true"></span><select id="view3dEntityColor" disabled></select></div>
-    </div>
-    <div class="workspaceSection">
-      <div class="factoryHeading" data-workspace-icon="view">Display settings</div>
-      <div class="view3dOptions">
-        <label><input id="view3dLabels" type="checkbox" checked> Labels</label>
-        <label><input id="view3dConnections" type="checkbox" checked> Connections</label>
-      </div>
-    </div>
-    <details class="workspaceSection">
-      <summary class="workspaceSectionHeading" data-workspace-icon="mouse">Mouse Controls</summary>
-      <ul id="view3dMouseHelp">
-        <li><span>Select</span> <kbd>Left click</kbd></li>
-        <li><span>Move equipment</span> <kbd>Drag selected equipment</kbd></li>
-        <li><span>Move along axis</span> <kbd>Drag arrow</kbd></li>
-        <li><span>Pan</span> <kbd data-view-pan>Left drag</kbd><kbd data-edit-pan hidden>Shift + middle drag</kbd></li>
-        <li><span>Rotate</span> <kbd>Middle drag</kbd></li>
-        <li><span>Zoom</span> <kbd>Mouse wheel</kbd></li>
-      </ul>
     </details>
-    <details id="view3dDeveloperPanel" class="workspaceSection">
-      <summary class="workspaceSectionHeading" data-workspace-icon="gear">Developer tools</summary>
+    <details class="modelMenuGroup" id="view3dDisplayGroup" open>
+      <summary><h2 id="view3dDisplayHeading">Display</h2></summary>
+      <div class="workspaceSection">
+        <div class="factoryHeading" data-workspace-icon="view">Display settings</div>
+        <div class="view3dOptions">
+          <label><input id="view3dLabels" type="checkbox" checked> Labels</label>
+          <label><input id="view3dConnections" type="checkbox" checked> Connections</label>
+        </div>
+      </div>
+      <details id="view3dMouseControls" class="workspaceSection">
+        <summary class="workspaceSectionHeading" data-workspace-icon="mouse">Mouse Controls</summary>
+        <ul id="view3dMouseHelp">
+          <li><span>Select</span> <kbd>Left click</kbd></li>
+          <li><span>Move equipment</span> <kbd>Drag selected equipment</kbd></li>
+          <li><span>Move along axis</span> <kbd>Drag arrow</kbd></li>
+          <li><span>Pan</span> <kbd data-view-pan>Left drag</kbd><kbd data-edit-pan hidden>Shift + middle drag</kbd></li>
+          <li><span>Rotate</span> <kbd>Middle drag</kbd></li>
+          <li><span>Zoom</span> <kbd>Mouse wheel</kbd></li>
+        </ul>
+      </details>
+    </details>
+    <details class="modelMenuGroup" id="view3dSettingsGroup" open>
+      <summary><h2 id="view3dSettingsHeading">Settings</h2></summary>
+      <details id="view3dDeveloperPanel" class="workspaceSection">
+        <summary class="workspaceSectionHeading" data-workspace-icon="gear">Developer tools</summary>
+      </details>
     </details>
   </section>
   <section id="aiPanel" class="workspaceTabPanel" role="region" aria-labelledby="workspaceTabAI" data-provider="webllm" hidden>
@@ -648,14 +657,32 @@
   <div id="fastestModeNotice" aria-live="polite" role="status">FASTEST mode: Rendering disabled for maximum simulation speed.</div>
   <canvas id="graph" tabindex="0" aria-label="Model canvas" aria-describedby="workspaceViewShortcuts"></canvas>
   <section id="view3dPanel" aria-label="Factory 3D world" hidden>
-    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Use WASD to move the camera." aria-describedby="workspaceViewShortcuts"></canvas>
+    <canvas id="view3dCanvas" tabindex="0" aria-label="Factory 3D world. Use WASD to move the camera."></canvas>
+    <div id="view3dViews" role="group" aria-label="Camera views">
+      <button type="button" data-view="default" aria-label="Default view" title="Default view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9v11h5v-6h3v6h5V9"/></svg>
+      </button>
+      <div class="viewCube">
+        <button type="button" data-view="front" aria-label="Front view" title="Front view"></button>
+        <button type="button" data-view="right" aria-label="Right view" title="Right view"></button>
+        <button type="button" data-view="top" aria-label="Top view" title="Top view"></button>
+        <button type="button" data-view="back" aria-label="Back view" title="Back view"></button>
+        <button type="button" data-view="left" aria-label="Left view" title="Left view"></button>
+        <button type="button" data-view="bottom" aria-label="Bottom view" title="Bottom view"></button>
+      </div>
+      <svg class="viewAxes" viewBox="-80 -80 160 160" aria-hidden="true">
+        <g data-axis="x"><path/><text>X</text></g>
+        <g data-axis="y"><path/><text>Y</text></g>
+        <g data-axis="z"><path/><text>Z</text></g>
+        <circle r="3" fill="#4e5a68"/>
+      </svg>
+    </div>
     <div id="view3dMessage" role="status"><p>Loading 3D viewer…</p><button id="view3dRetry" type="button" hidden>Retry</button></div>
   </section>
   <ul id="workspaceViewShortcuts" aria-label="Canvas Shortcuts">
     <li id="graphConnectionHint" role="status" hidden></li>
     <li><kbd>F</kbd> <span>Focus</span></li>
     <li><kbd>H</kbd> <span>Fit All</span></li>
-    <li class="view3dShortcut"><kbd>WASD</kbd> <span>Move</span></li>
   </ul>
   <div id="stateLegend" aria-label="Simulation state colors" aria-hidden="true">
     <span class="stateLegendItem"><span class="stateLegendDot is-idle" aria-hidden="true"></span>IDLE</span>
@@ -1035,7 +1062,8 @@ SOFTWARE.
     <script src="js/litegraph-fliplabels.js"></script>
     <script src="js/litegraph-node-title.js?v=20260921titleid"></script>
     <script src="js/work-highlight.js"></script>
-    <script src="js/link-anim.js?v=20261225joinOutput"></script>
+    <script src="js/app/work-sampling.js?v=20261225sampling"></script>
+    <script src="js/link-anim.js?v=20261225sampling"></script>
     <script src="js/vendor/lz-string.min.js"></script>
   <script src="js/nodes/note.js?v=20260914flow2"></script>
   <script src="js/nodes/signal.js?v=20260914flow2"></script>
@@ -1082,8 +1110,8 @@ SOFTWARE.
   <script src="js/app/graph-init.js?v=20261225adaptiveGrid"></script>
   <script src="js/app/examples.js?v=20261225carrierAGV"></script>
   <script src="js/app/file-io.js?v=20261225modelMenu"></script>
-  <script src="js/app/workspace-ui.js?v=20261225save3dSample"></script>
-  <script src="js/app/ui.js?v=20261225editTools"></script>
+  <script src="js/app/workspace-ui.js?v=20261226fileMenuBelowTabs"></script>
+  <script src="js/app/ui.js?v=20261225fileMenuShared"></script>
   <script src="js/app/details-ui.js?v=20260914flow2"></script>
   <script src="js/view3d/CoordinateConverter.js?v=20261220three"></script>
   <script src="js/view3d/ModelColors3D.js?v=20261220modelColors"></script>
@@ -1092,14 +1120,14 @@ SOFTWARE.
   <script src="js/view3d/SpatialBinding.js?v=20261225factoryLOD"></script>
   <script src="js/view3d/ModelRegistry.js?v=20261220three"></script>
   <script src="js/view3d/ModelLoader.js?v=20261220three"></script>
-  <script src="js/view3d/SceneManager.js?v=20261225lightFloor"></script>
-  <script src="js/view3d/CameraController.js?v=20261225axes"></script>
-  <script src="js/view3d/LabelRenderer3D.js?v=20261221entityAGVWorkspace"></script>
+  <script src="js/view3d/SceneManager.js?v=20261225reflectZ"></script>
+  <script src="js/view3d/CameraController.js?v=20261226keepZoom"></script>
+  <script src="js/view3d/LabelRenderer3D.js?v=20261226views"></script>
   <script src="js/view3d/NodeRenderer3D.js?v=20261221entityAGV"></script>
   <script src="js/view3d/ConnectionRenderer3D.js?v=20261220three"></script>
   <script src="js/view3d/WorkRenderer3D.js?v=20261226turn"></script>
   <script src="js/view3d/RobotAnimator.js?v=20261226settle"></script>
-  <script src="js/view3d/WeldingCellAnimator.js?v=20261225factoryLOD"></script>
+  <script src="js/view3d/WeldingCellAnimator.js?v=20261225reflectZ"></script>
   <script src="js/view3d/AGVAnimator.js?v=20261221entityAGV"></script>
   <script src="js/view3d/ConveyorAnimator.js?v=20261221flow3d"></script>
   <script src="js/view3d/WorkerAnimator.js?v=20261221motion"></script>
@@ -1108,7 +1136,8 @@ SOFTWARE.
   <script src="js/view3d/Viewer3D.js?v=20261226sampleMotion"></script>
   <script src="js/view3d/FactoryEditorUI.js?v=20261221entityAGV"></script>
   <script src="js/view3d/TransformGizmo3D.js?v=20261225axes"></script>
-  <script src="js/view3d/FactoryEditor3D.js?v=20261225axes"></script>
+  <script src="js/view3d/FactoryEditor3D.js?v=20261225reflectZ"></script>
+  <script src="js/view3d/ViewCube3D.js?v=20261226keepZoom"></script>
   <script src="js/view3d/View3DController.js?v=20261226sampleMotion"></script>
   <script src="js/ai/providers/ai-provider.js?v=20261224endpoint"></script>
   <script src="js/ai/generation-settings.js?v=20260928settings"></script>

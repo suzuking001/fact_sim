@@ -73,7 +73,8 @@
           fromPortId:output?.portId, toPortId:input?.portId }];
       });
       const links = new Map(connections.map(link => [String(link.id), link]));
-      const works = (root.WorkLinkAnimator?.sample(graph, timeMs) || []).map(row => {
+      // Work rows come from the shared sampler, not from the 2D canvas animator.
+      const works = (root.WorkSampling?.sample(graph, timeMs) || []).map(row => {
         const link = links.get(String(row.linkId));
         const node = graph.getNodeById(row.nodeId);
         // Initial inventory and internally created work may have no link visual.

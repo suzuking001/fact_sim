@@ -31,7 +31,8 @@
       if(!entry.mesh) this.createSprite(entry,'label:' + node.id);
       const clearance = view3d.isBuffer(node) && node.queueHasMobile ? 1.5 / node.scale.y : 0.6;
       entry.mesh.position.set(0,height + clearance,0).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
-      entry.mesh.position.z = -entry.mesh.position.z;
+      // Labels live in the root scene, so the layout position crosses into render space.
+      view3d.reflectZ(entry.mesh.position);
       if(entry.scaleX !== node.scale.x || entry.scaleY !== node.scale.y){
         entry.scaleX = node.scale.x; entry.scaleY = node.scale.y;
         this.scale = null;
@@ -47,10 +48,16 @@
       entry.text = text;
       const ctx = entry.context;
       ctx.clearRect(0,0,256,64);
-      ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.fillRect(0,0,256,64);
+      const nameFont = '600 27px sans-serif', statusFont = '21px sans-serif';
+      ctx.font = nameFont;
+      const nameWidth = ctx.measureText(node.name).width;
+      ctx.font = statusFont;
+      const width = Math.min(256,Math.ceil(Math.max(nameWidth,ctx.measureText(status).width)) + 20);
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.beginPath(); ctx.roundRect(128 - width / 2,0,width,64,9); ctx.fill();
       ctx.fillStyle = '#202124'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '600 27px sans-serif'; ctx.fillText(node.name,128,19,245);
-      ctx.font = '21px sans-serif'; ctx.fillText(status,128,47,245);
+      ctx.font = nameFont; ctx.fillText(node.name,128,19,245);
+      ctx.font = statusFont; ctx.fillText(status,128,47,245);
       entry.texture.needsUpdate = true;
     }
     updateWork(work,parent,height){
@@ -96,10 +103,15 @@
       if(!this.enabled || !canvasHeight) return;
       const pixelScale = 2 * Math.tan(camera.fov * Math.PI / 360) / canvasHeight;
       const scale = Math.min(1,40 * targetDistance * pixelScale / 0.7);
-      if(this.scale !== scale){
+      const verticalUp = Math.abs(camera.matrixWorld.elements[5]);
+      const lift = 1.6 * (1 - verticalUp);
+      if(this.scale !== scale || this.lift !== lift){
         this.scale = scale;
+        this.lift = lift;
         for(const {mesh,scaleX,scaleY} of this.labels.values()){
-          if(mesh) mesh.scale.set(2.8 * scale * scaleX,0.7 * scale * scaleY,1);
+          if(!mesh) continue;
+          mesh.scale.set(2.8 * scale * scaleX,0.7 * scale * scaleY,1);
+          mesh.center.y = 0.5 - lift;
         }
       }
       for(const {parent,mesh,aspect,height:offset,work} of this.workLabels.values()){

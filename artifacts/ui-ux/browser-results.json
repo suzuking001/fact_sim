@@ -1,31 +1,63 @@
 {
   "checks": [
     "new starter model",
+    "model groups fold independently and reveal the placement controls on demand",
+    "settings initially hide rendering, shortcuts and developer tools",
+    "primary model actions stay visible while settings open and close",
     "edit processing time inline",
+    "equipment state fills stay the same across Model zoom levels",
+    "double-click opens the selected node details directly in a separate window",
     "add equipment and cancel placement",
     "connect, preview replacement, cancel, and undo redo",
     "run, pause, observe results, reset and rerun",
     "save and reopen compatible JSON",
     "AI from Model and 3D keeps mode, selection and draft",
     "mobile menu, AI chat and 3D",
-    "internal Flow commits and supports undo and redo from its window"
+    "internal Flow commits and supports undo and redo from its window",
+    "work moves continuously across equipment handoffs",
+    "waiting work sits on the output port and the port still connects",
+    "a merged work waits at its actual output until the next machine accepts it",
+    "simulation reuses static wiring and redraws it after selection or navigation",
+    "moving and waiting work are drawn in front of nodes",
+    "moving work follows the sampled connections at 128x speed"
   ],
   "errors": [],
   "actions": {
     "new starter model": 1,
+    "model groups fold independently and reveal the placement controls on demand": 0,
+    "settings initially hide rendering, shortcuts and developer tools": 0,
+    "primary model actions stay visible while settings open and close": 6,
     "edit processing time inline": 2,
+    "equipment state fills stay the same across Model zoom levels": 0,
+    "double-click opens the selected node details directly in a separate window": 5,
     "add equipment and cancel placement": 5,
-    "connect, preview replacement, cancel, and undo redo": 3,
+    "connect, preview replacement, cancel, and undo redo": 5,
     "run, pause, observe results, reset and rerun": 6,
     "save and reopen compatible JSON": 2,
     "AI from Model and 3D keeps mode, selection and draft": 6,
     "mobile menu, AI chat and 3D": 3,
-    "internal Flow commits and supports undo and redo from its window": 4
+    "internal Flow commits and supports undo and redo from its window": 4,
+    "work moves continuously across equipment handoffs": 0,
+    "waiting work sits on the output port and the port still connects": 2,
+    "a merged work waits at its actual output until the next machine accepts it": 0,
+    "simulation reuses static wiring and redraws it after selection or navigation": 0,
+    "moving and waiting work are drawn in front of nodes": 0,
+    "moving work follows the sampled connections at 128x speed": 0
   },
-  "chatHeight": 506.453125,
+  "chatHeight": 528.953125,
   "mobileHud": {
     "width": 374,
     "scroll": 374,
     "viewport": 390
+  },
+  "handoff": {
+    "handoffs": 2,
+    "maxFrameStep": 32.028923059200054,
+    "completed": 1
+  },
+  "highSpeedMotion": {
+    "movingSamples": 164,
+    "linkChanges": 36,
+    "maxOffset": 0
   }
 }

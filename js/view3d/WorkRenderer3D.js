@@ -229,7 +229,8 @@
       const {mesh} = entry;
       mesh.position.copy(position);
       if(mesh.parent !== this.scene){
-        mesh.position.z = -mesh.position.z;
+        // worldToLocal reads render space; cross the world reflection before converting.
+        view3d.reflectZ(mesh.position);
         mesh.parent.worldToLocal(mesh.position);
         if(!mesh.matrixAutoUpdate){
           mesh.matrix.setPosition(mesh.position);

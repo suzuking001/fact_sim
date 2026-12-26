@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {root,graph,node,source,at,App}=require('../../../mcp/scripts/flow-v2-test-harness.cjs');
 vm.runInThisContext(fs.readFileSync(path.join(root,'js/app/flow-status.js'),'utf8'));
+vm.runInThisContext(fs.readFileSync(path.join(root,'js/app/work-sampling.js'),'utf8'));
 vm.runInThisContext(fs.readFileSync(path.join(root,'js/link-anim.js'),'utf8'));
 const model=App.FlowModel,results=[];
 function test(name,fn){try{fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.stack});}}

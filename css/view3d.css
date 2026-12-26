@@ -3,14 +3,56 @@ body.sidebar-hidden #view3dPanel { left:0; }
 #view3dPanel[hidden], #view3dMessage[hidden], #view3dRetry[hidden] { display:none; }
 #view3dCanvas { width:100%; height:100%; display:block; touch-action:none; outline:none; }
 #view3dCanvas:focus-visible { outline:2px solid var(--ui-info,#176a91); outline-offset:-2px; }
+#view3dViews {
+  position:absolute; bottom:8px; left:8px; width:160px; height:160px; pointer-events:none;
+}
+#view3dViews button { position:absolute; padding:0; pointer-events:auto; cursor:pointer; }
+#view3dViews [data-view="default"] {
+  top:4px; left:4px; width:32px; height:32px; display:grid; place-items:center;
+  border:1px solid var(--ui-border); border-radius:var(--ui-radius-md); color:var(--ui-text-secondary);
+  background:var(--ui-surface); box-shadow:var(--ui-shadow-sm);
+}
+#view3dViews [data-view="default"] svg {
+  width:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round;
+}
+#view3dViews [data-view="default"]:hover { color:var(--ui-info); background:var(--ui-surface-hover); }
+.viewCube {
+  --side:60px;
+  position:absolute; inset:0; margin:auto; width:var(--side); height:var(--side); transform-style:preserve-3d;
+  touch-action:none; user-select:none;
+}
+.viewCube button {
+  inset:0; width:100%; height:100%; backface-visibility:hidden; transform:var(--face) translateZ(calc(var(--side) / 2));
+  border:1px solid #576e84; border-radius:3px; background:linear-gradient(135deg,#e2ecf5,#bacbdd);
+  box-shadow:inset 0 0 0 3px #ffffff70, inset 0 0 0 4px #748fa53d;
+}
+.viewCube [data-view="front"] { --face:rotateY(0deg); }
+.viewCube [data-view="back"] { --face:rotateY(180deg); }
+.viewCube [data-view="right"] { --face:rotateY(90deg); }
+.viewCube [data-view="left"] { --face:rotateY(-90deg); }
+.viewCube [data-view="top"] { --face:rotateX(90deg); }
+.viewCube [data-view="bottom"] { --face:rotateX(-90deg); }
+.viewCube :is([data-view="top"],[data-view="bottom"]) { background:linear-gradient(135deg,#fff,#e7f0f8); }
+.viewCube :is([data-view="right"],[data-view="left"]) { background:linear-gradient(135deg,#aec2d6,#879fb8); }
+#view3dViews .viewCube button:is(:hover,:focus-visible) { background:#8cd2ff; border-color:#126a9a; }
+.viewAxes { position:absolute; width:100%; inset:0; overflow:visible; }
+.viewAxes path { stroke:currentColor; stroke-width:3; stroke-linecap:round; }
+.viewAxes text {
+  fill:currentColor; text-anchor:middle; dominant-baseline:central; font:700 12px var(--ui-font);
+  stroke:white; stroke-width:3; paint-order:stroke;
+}
+body.mobile-ui:is(:not(.sidebar-hidden),:not(.timeline-hidden)) #view3dViews { display:none; }
+@media (max-width:640px) {
+  #view3dViews { left:2px; }
+}
 .factoryGizmo {
   position:absolute; top:0; left:0; width:1px; height:1px; overflow:visible; pointer-events:none;
   filter:drop-shadow(0 1px 1px #17203366);
 }
 .factoryGizmo [data-handle] { fill:currentColor; stroke:currentColor; }
-.factoryGizmo [data-handle="x"] { color:#df303d; }
-.factoryGizmo [data-handle="y"] { color:#159348; }
-.factoryGizmo [data-handle="z"] { color:#2167e4; }
+.viewAxes [data-axis="x"], .factoryGizmo [data-handle="x"] { color:#df303d; }
+.viewAxes [data-axis="y"], .factoryGizmo [data-handle="y"] { color:#159348; }
+.viewAxes [data-axis="z"], .factoryGizmo [data-handle="z"] { color:#2167e4; }
 .factoryGizmo [data-handle].active { color:#a55a00; }
 .factoryGizmo text { paint-order:stroke; stroke:white; stroke-width:3px; font:bold 14px var(--ui-font); }
 body.view3d-active #graph { visibility:hidden; pointer-events:none; }

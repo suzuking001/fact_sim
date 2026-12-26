@@ -1,13 +1,20 @@
 (function(root){
   'use strict';
   const view3d = root.FactSim3D;
+  const quarter = Math.PI / 2, pole = 0.001;
+  const views = {
+    default:[Math.PI / 3,Math.acos(1 / Math.sqrt(3))],
+    front:[quarter,quarter], back:[-quarter,quarter],
+    right:[0,quarter], left:[Math.PI,quarter],
+    top:[quarter,pole], bottom:[quarter,Math.PI - pole]
+  };
   class CameraController {
     constructor(canvas, { getSelectedMesh, canPanWithLeftButton }){
       const T = view3d.THREE;
       this.camera = new T.PerspectiveCamera(0.8 * 180 / Math.PI,1,0.01,1000000);
       this.canvas = canvas; this.getSelectedMesh = getSelectedMesh; this.canPanWithLeftButton = canPanWithLeftButton;
       this.target = new T.Vector3();
-      this.alpha = Math.PI / 2; this.beta = Math.PI / 3; this.radius = 20;
+      [this.alpha,this.beta] = views.default; this.radius = 20;
       this.up = new T.Vector3(0,1,0);
       this.bounds = { minX:-5, maxX:5, minZ:-5, maxZ:5, maxY:1 };
       this.gestures = new Map();
@@ -82,7 +89,7 @@
     rotateOrbit(dx,dy,pivot){
       const T = view3d.THREE;
       const alpha = this.alpha + dx * 0.006;
-      const beta = Math.max(0.001,Math.min(Math.PI - 0.001,this.beta - dy * 0.006));
+      const beta = Math.max(pole,Math.min(Math.PI - pole,this.beta - dy * 0.006));
       if(pivot){
         // Rotate the camera and target together about the selected equipment.
         const pitchAxis = new T.Vector3(Math.sin(this.alpha),0,-Math.cos(this.alpha));
@@ -134,6 +141,12 @@
       if(!offset.lengthSq()) return;
       this.target.add(offset.normalize().multiplyScalar(Math.min(delta,0.05) * (keys.has('shift') ? 18 : 6)));
       this.updateTransform();
+    }
+    setView(preset,bounds){
+      if(!Object.hasOwn(views,preset)) return;
+      [this.alpha,this.beta] = views[preset];
+      if(preset === 'default') this.fit(bounds);
+      else this.updateTransform();
     }
     fit(bounds = this.bounds){
       this.bounds = bounds;

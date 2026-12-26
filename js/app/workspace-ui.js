@@ -72,6 +72,7 @@
     const tabs = Array.from(sidebar.querySelectorAll('#workspaceTabs [role="tab"]'));
     const aiButton = document.getElementById('workspaceTabAI');
     const aiPanel = document.getElementById('aiPanel');
+    const fileGroup = document.getElementById('modelFileGroup');
     const contextMode = document.getElementById('aiContextMode');
     const contextTarget = document.getElementById('aiContextTarget');
     const nodeSettings = document.getElementById('selectedNodeSettings');
@@ -145,6 +146,7 @@
       if(!showAi) mode = name;
       aiButton.setAttribute('aria-pressed', String(showAi));
       aiPanel.hidden = !showAi;
+      fileGroup.hidden = showAi;
       for(const tab of tabs){
         const active = tab.dataset.workspaceTab === mode;
         tab.setAttribute('aria-selected', String(active));

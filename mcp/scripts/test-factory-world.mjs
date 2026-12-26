@@ -77,7 +77,7 @@ try {
   });
   await check('View mode drags selected equipment and pans the background', async () => {
     const help = page.locator('#view3dMouseHelp');
-    const guide = page.locator('#workspace3DMenu details').filter({ has:help }).locator('summary');
+    const guide = page.locator('#view3dMouseControls > summary');
     await guide.click();
     assert.equal(await help.isVisible(),true);
     const language = await page.evaluate(() => { const current = App.i18n.language; App.i18n.setLanguage('ja'); return current; });
@@ -247,7 +247,7 @@ try {
   await page.locator('[data-world-mode="edit"]').click();
   await check('Edit Layout keeps equipment dragging and shows its pan gesture', async () => {
     const help = page.locator('#view3dMouseHelp');
-    const summary = page.locator('#workspace3DMenu details').filter({has:help}).locator('summary');
+    const summary = page.locator('#view3dMouseControls > summary');
     await summary.click();
     assert.equal(await help.locator('[data-view-pan]').isVisible(),false);
     assert.equal(await help.locator('[data-edit-pan]').isVisible(),true);

@@ -662,7 +662,9 @@
       this.balancer.rotation.x = this.piston.rotation.x = Math.atan2(z - mount.z,y - mount.y);
     }
     aim(position,state,workId,yaw,joints){
-      const target = this.root.worldToLocal(this.target.set(position.x,position.y,-position.z));
+      // Callers pass layout-space targets; worldToLocal reads render space.
+      this.target.set(position.x,position.y,position.z);
+      const target = this.root.worldToLocal(world.reflectZ(this.target));
       const radius = Math.hypot(target.x,target.z);
       const baseYaw = this.base.rotation.y;
       this.base.rotation.y += angleDelta(baseYaw,joints?.base ?? yaw ?? heading(target,baseYaw));

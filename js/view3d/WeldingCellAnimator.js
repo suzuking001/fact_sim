@@ -4,6 +4,9 @@
   const mix = (from,to,t) => ({
     x:from.x + (to.x - from.x) * t,y:from.y + (to.y - from.y) * t,z:from.z + (to.z - from.z) * t
   });
+  // Phase boundaries are fractions of the processing window, not absolute progress: pose()
+  // remaps progress so p=0 at world.weldingIntakeEnd (workpiece intake completes, see
+  // SpatialBinding.js) and p=1 at operation end. The two live in different spaces; do not unify.
   const clampEnd = 0.19, approachEnd = 0.35, weldEnd = 0.68, retractEnd = 0.87;
 
   class WeldingCellAnimator {
@@ -108,7 +111,8 @@
           target = mix(tail,home,world.easeMotion((p - weldEnd) / (retractEnd - weldEnd)));
         }
         const position = this.root.localToWorld(this.target.set(target.x,target.y,target.z));
-        const reached = robot.aim({x:position.x,y:position.y,z:-position.z},this.state,work?.id ?? null);
+        // localToWorld gives render space; aim takes layout space.
+        const reached = robot.aim(world.reflectZ({ x:position.x,y:position.y,z:position.z }),this.state,work?.id ?? null);
         spark.visible = arcOn && reached;
         if(spark.visible){
           spark.position.set(target.x,target.y,target.z);
@@ -123,4 +127,6 @@
     }
   }
   world.WeldingCellAnimator = WeldingCellAnimator;
+  // Exposed so tests can pin the schedule ordering without duplicating the numbers.
+  WeldingCellAnimator.phases = { clampEnd, approachEnd, weldEnd, retractEnd };
 })(window);

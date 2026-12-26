@@ -262,8 +262,7 @@
   background:var(--ui-surface);
   font-weight:650;
 }
-#workspaceViewShortcuts #graphConnectionHint[hidden],
-body.view3d-active #workspaceViewShortcuts #graphConnectionHint{ display:none; }
+#workspaceViewShortcuts #graphConnectionHint[hidden]{ display:none; }
 #workspaceViewShortcuts kbd, #view3dMouseHelp kbd{
   padding:0 4px;
   border:1px solid var(--ui-border);
@@ -272,7 +271,7 @@ body.view3d-active #workspaceViewShortcuts #graphConnectionHint{ display:none; }
   font:inherit;
 }
 body:not(.landing-hidden) #workspaceViewShortcuts,
-body:not(.view3d-active) #workspaceViewShortcuts .view3dShortcut,
+body.view3d-active #workspaceViewShortcuts,
 body.mobile-ui:is(:not(.sidebar-hidden),:not(.timeline-hidden)) #workspaceViewShortcuts{ display:none; }
 body.mobile-ui.sidebar-hidden.timeline-hidden #stateLegend{ bottom:calc(var(--workspace-canvas-bottom) + 52px); }
 #appRoot #sidebar :is(.panelHeader,.workspaceSectionHeading){
