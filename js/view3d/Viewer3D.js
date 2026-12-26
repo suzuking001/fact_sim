@@ -13,7 +13,10 @@
         const moving = this.options.hasMovement?.();
         if(!running && !this.renderRequested && !moving){ this.lastFrame = 0; return; }
         if(this.options.shouldRenderFrame?.() === false){ this.schedule(); return; }
-        if(running && now - this.lastSample >= 50 && this.options.getState) this.update(this.options.getState(),now,true);
+        if(running && now - this.lastSample >= 50 && this.options.getState){
+          // Polling twice in one simulation tick would snap the current motion to its endpoint.
+          if(!this.state?.running || this.options.getTime?.() !== this.state.time) this.update(this.options.getState(),now,true);
+        }
         this.renderRequested = false;
         this.adjustResolution(now,running);
         this.options.onFrame?.(this.lastFrame ? (now - this.lastFrame) / 1000 : 0);
@@ -115,7 +118,7 @@
         this.bounds.minY = Math.min(this.bounds.minY,point.y); this.bounds.maxY = Math.max(this.bounds.maxY,point.y);
       }
       this.sceneManager.updateBounds(this.bounds);
-      this.connections.update(state.connections); this.works.update(state,now);
+      this.connections.update(state.connections); this.works.update(state,now,renderOnFrame);
       this.animations.update(state,renderOnFrame);
       const graphKey = state.nodes.map(node => node.id).join('|');
       if(this.graphKey !== graphKey) this.camera.fit(this.bounds);

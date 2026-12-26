@@ -1001,6 +1001,42 @@ try{
     }
     return result;
   });
+  await check('a repeated running snapshot keeps the gripper moving through the observed interval; pause shows the exact pose',async()=>{
+    await runtime.loadExample('simple');
+    const result = await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, T=FactSim3D.THREE;
+      const tip=()=>viewer.animations.robots.values().next().value.tool.getWorldPosition(new T.Vector3());
+      const shouldRender = viewer.options.shouldRenderFrame;
+      startSimulation();
+      try{
+        viewer.stop();
+        viewer.options.shouldRenderFrame = () => true;
+        const now=performance.now();
+        viewer.update(App.getVisualizationState(),now);
+        for(let tick=1;tick<=3;tick++){
+          App.engine.update(100);
+          viewer.loop(now+tick*200);
+          if(tick<3) viewer.loop(now+tick*200+50);
+        }
+        const positions=[tip()];
+        for(const t of [650,700,750,800]){
+          viewer.loop(now+t);
+          positions.push(tip());
+        }
+        const stopped=App.getVisualizationState();
+        viewer.update({...stopped,running:false},now+800);
+        const endpoint=tip();
+        const steps=positions.slice(1).map((p,i)=>p.distanceTo(positions[i]));
+        return {steps,error:endpoint.distanceTo(positions.at(-1))};
+      }finally{
+        viewer.options.shouldRenderFrame = shouldRender;
+        stopSimulation();
+      }
+    });
+    assert.ok(result.steps.every(d=>d>0.01),JSON.stringify(result));
+    assert.ok(result.error<1e-6,JSON.stringify(result));
+    return result;
+  });
   await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
     await runtime.setSimulationMode('dt');
     await runtime.loadExample('simple');

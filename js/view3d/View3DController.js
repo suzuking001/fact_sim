@@ -79,6 +79,7 @@
       if(this.pending) return this.pending;
       const viewer = new view3d.Viewer3D(this.canvas, {
         getState:() => App.getVisualizationState(), shouldPause:() => this.shouldPause(),
+        getTime:() => App.visualization.getSimulationTimeMs() / 1000,
         isRunning:() => root.isSimRunning?.(),
         shouldRenderFrame:() => App.shouldRenderFrame('view3d'),
         onRender:now => App.recordRenderedFrame(now),

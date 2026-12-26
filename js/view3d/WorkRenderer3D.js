@@ -59,7 +59,7 @@
       entry.modelColor = color;
       for(const [mesh,material,shade] of entry.paintParts) mesh.material = this.colors.material(material,color,shade);
     }
-    update(state, now){
+    update(state, now, renderOnFrame = false){
       const routes = new Map(state.connections.map(connection => [String(connection.id), connection]));
       this.running = state.running;
       const advancing = state.running && state.time > this.lastTime;
@@ -74,7 +74,9 @@
       }
       if(!this.cargo && state.works.some(work => work.contents?.length)) this.cargo = new view3d.WorkerCargo3D(this.scene,this.entries,this.colors);
       const pickups = this.cargo?.beforeUpdate(state.works,this.entries);
-      this.interval = Math.max(1, Math.min(100, now - this.sampleAt || 50)); this.sampleAt = now;
+      // At slow playback a single model tick can span several render polls.
+      this.interval = Math.max(1, Math.min(renderOnFrame ? 1000 : 100, now - this.sampleAt || 50));
+      this.sampleAt = now;
       const live = new Set(state.works.filter(work => !work.queueHidden).map(work => work.id));
       for(const [id,entry] of this.entries) if(!live.has(id)) this.remove(id,entry);
       for(const work of state.works){
