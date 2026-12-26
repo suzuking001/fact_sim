@@ -958,6 +958,49 @@ try{
     await runtime.stopSimulation();
     return {initial,moving};
   });
+  await check('live cycle starts each robot approach at the input pose even when acceptance falls between samples',async()=>{
+    await runtime.setSimulationMode('dt');
+    await runtime.loadExample('simple');
+    await runtime.setRandomSeed(1);
+    const result = await page.evaluate(()=>{
+      const viewer = App.view3d.viewer, T = FactSim3D.THREE;
+      const worldPosition = mesh => mesh.getWorldPosition(new T.Vector3());
+      const sample = (time,offset) => {
+        viewer.works.render(time + offset);
+        viewer.animations.render();
+      };
+      const arrivals = [];
+      startSimulation();
+      try{
+        for(let ms = 0; ms <= 4100; ms += 100){
+          if(ms) App.engine.update(100);
+          const state = App.visualization.getVisualizationState();
+          const before = new Map();
+          for(const robot of viewer.animations.robots.values()){
+            before.set(robot.object.nodeId,{id:robot.workId,tip:worldPosition(robot.tool)});
+          }
+          const positions = new Map([...viewer.works.entries].map(([id,entry]) => [id,worldPosition(entry.mesh)]));
+          viewer.update(state,ms,true);
+          sample(ms,0);
+          for(const robot of viewer.animations.robots.values()){
+            const last = before.get(robot.object.nodeId);
+            if(robot.state !== 'LOAD' || !last || robot.workId === last.id) continue;
+            const work = viewer.works.entries.get(robot.workId);
+            const prior = positions.get(robot.workId);
+            arrivals.push({time:state.time,tip:last.tip.distanceTo(worldPosition(robot.tool)),
+              part:prior?.distanceTo(worldPosition(work.mesh)) ?? null});
+          }
+          sample(ms,100);
+        }
+        return arrivals;
+      }finally{ stopSimulation(); }
+    });
+    assert.ok(result.length >= 3 && result.some(row=>row.part != null),JSON.stringify(result));
+    for(const sample of result){
+      assert.ok(sample.tip < 1e-5 && (sample.part == null || sample.part < 1e-5),JSON.stringify(sample));
+    }
+    return result;
+  });
   await check('fixed station, arm and blocked receiver keep the same transfer pose on the simulation clock',async()=>{
     await runtime.setSimulationMode('dt');
     await runtime.loadExample('simple');

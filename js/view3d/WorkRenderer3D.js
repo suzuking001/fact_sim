@@ -82,14 +82,17 @@
         let entry = this.entries.get(work.id);
         const position = this.position(work);
         const nextRoute = work.stationary ? null : routes.get(String(work.connectionId));
+        const receiving = advancing && work.processing && (work.robotRange || work.jig) &&
+          (!entry?.work.processing || entry.work.nodeId !== work.nodeId);
+        const initialOperation = receiving ? 0 : work.operationProgress;
         if(!entry){
           const mesh = new view3d.THREE.Group();
           mesh.name = 'work:' + work.id;
           mesh.position.copy(position);
           this.scene.add(mesh);
           entry = { mesh, work, previous:position.clone(), target:position, displayPosition:position.clone(),
-            currentProgress:work.progress, previousProgress:work.progress, currentOperationProgress:work.operationProgress,
-            previousOperationProgress:work.operationProgress, route:null }; this.entries.set(work.id, entry);
+            currentProgress:work.progress, previousProgress:work.progress, currentOperationProgress:initialOperation,
+            previousOperationProgress:initialOperation, route:null }; this.entries.set(work.id, entry);
         }else{
           const smooth = advancing && !work.stationary && !entry.work.stationary &&
             work.connectionId === entry.work.connectionId && work.routeSignature === entry.work.routeSignature && work.progress >= entry.work.progress;
@@ -128,7 +131,7 @@
           entry.previous = interpolate ? entry.displayPosition.clone() : position.clone();
           entry.previousProgress = departing || (ordinaryHandoff || continuingBridge) && nextRoute ? 0 :
             smooth ? entry.currentProgress : work.progress;
-          entry.previousOperationProgress = entry.skippedProcess ? 0 : smoothOperation ? entry.currentOperationProgress : work.operationProgress;
+          entry.previousOperationProgress = entry.skippedProcess ? 0 : smoothOperation ? entry.currentOperationProgress : initialOperation;
           // Equipment reads this at snapshot time too, before the next interpolated frame.
           entry.currentOperationProgress = entry.previousOperationProgress;
           entry.target = position; entry.work = work;
