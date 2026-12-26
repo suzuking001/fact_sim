@@ -579,6 +579,44 @@ try{
     assert.ok(Math.abs(height - 1.70) < 0.01,JSON.stringify(result));
     return result;
   });
+  await check('AGVs and workers turn over successive simulation frames while staying on their route',async()=>{
+    const result=await page.evaluate(()=>{
+      const viewer=App.view3d.viewer, base=animationState;
+      const route={id:'elbow',floorFrom:0,floorTo:0,points:[
+        {x:0,y:0,z:0},{x:0,y:0,z:-1},{x:-1,y:0,z:-1}
+      ]};
+      const start=performance.now(), rows=[];
+      for(let ms=0;ms<=400;ms+=20){
+        const progress=0.45+ms/1000;
+        const position=FactSim3D.pointOnRoute(route.points,progress);
+        const works=['worker','agv'].map(animation3d=>({
+          id:'bend-'+animation3d,animation3d,progress,operationProgress:progress,
+          stationary:false,connectionId:route.id,routeSignature:route.id,position
+        }));
+        viewer.update({...base,time:base.time+ms/1000,connections:[route],works,running:true},start+ms);
+        viewer.works.render(start+ms+20);
+        const headings=works.map(({id})=>viewer.works.entries.get(id).animator.root.rotation.y);
+        viewer.works.render(start+ms+20);
+        rows.push(works.map(({id},i)=>{
+          const entry=viewer.works.entries.get(id);
+          const yaw=entry.animator.root.rotation.y;
+          if(headings[i]!==yaw) throw new Error('turned twice at the same time');
+          return {yaw,error:entry.mesh.position.distanceTo(FactSim3D.vector(position))};
+        }));
+      }
+      viewer.update(base);
+      return rows;
+    });
+    const summary=result[0].map((_,i)=>{
+      const yaw=result.map(row=>row[i].yaw);
+      const steps=yaw.slice(1).map((angle,k)=>Math.acos(Math.cos(angle-yaw[k])));
+      return {largestTurn:Math.max(...steps),end:yaw.at(-1),error:Math.max(...result.map(row=>row[i].error))};
+    });
+    for(const item of summary){
+      assert.ok(item.largestTurn<0.2 && Math.sin(item.end)<-0.99999 && item.error<1e-6,JSON.stringify(item));
+    }
+    return summary;
+  });
   await check('worker faces its displacement through a turn and settles its feet before stopping', async()=>{
     const result = await page.evaluate(()=>{
       const viewer = App.view3d.viewer, T = FactSim3D.THREE;

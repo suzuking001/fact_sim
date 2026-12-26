@@ -1,6 +1,13 @@
 (function(root){
   'use strict';
   const view3d = root.FactSim3D;
+  // Turn a right angle in a quarter simulation second. Keep the path and
+  // distance driven by the sampled Work, including at a connection change.
+  function steer(heading,target,elapsed){
+    const delta = Math.atan2(Math.sin(target-heading),Math.cos(target-heading));
+    const limit = 2 * Math.PI * Math.max(0,elapsed);
+    return heading + Math.max(-limit,Math.min(limit,delta));
+  }
   function remainingDistance(points,progress){
     let length = 0;
     for(let index = 1; index < points.length; index++){
@@ -30,6 +37,7 @@
       if(entry.appearance === appearance){ this.applyColor(entry,work.modelColor); return; }
       entry.mesh.clear();
       entry.appearance = appearance; entry.animator = null; entry.headingRoute = undefined;
+      entry.headingTime = undefined;
       entry.modelColor = undefined;
       if(appearance === 'agv'){
         this.agvAssets ||= { geometry:view3d.AGVAnimator.makeGeometry(), materials:view3d.AGVAnimator.makeMaterials() };
@@ -196,8 +204,14 @@
           const distance = this.running ? Math.hypot(dx,dz) : 0;
           const advancing = distance > 0.00001;
           let heading = animator.root.rotation.y;
-          if(advancing) heading = Math.atan2(dx,dz);
-          else if(route && entry.headingRoute !== entry.displayConnectionId) heading = view3d.routeHeading(route.points,p,heading);
+          if(advancing){
+            const target = Math.atan2(dx,dz);
+            heading = this.simulationStep && entry.headingTime != null
+              ? steer(heading,target,this.frameTime - entry.headingTime) : target;
+          }else if(route && (entry.headingTime == null || !this.simulationStep && entry.headingRoute !== entry.displayConnectionId)){
+            heading = view3d.routeHeading(route.points,p,heading);
+          }
+          entry.headingTime = this.frameTime;
           entry.headingRoute = entry.displayConnectionId;
           if(entry.appearance === 'agv'){
             animator.drive(heading,advancing ? distance : 0);
