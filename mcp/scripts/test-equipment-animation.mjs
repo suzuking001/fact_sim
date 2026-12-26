@@ -1135,6 +1135,48 @@ try{
     assert.ok(result.arrivals && result.picked && result.maxJump < 0.001,JSON.stringify(result));
     return result;
   });
+  await check('a released arm settles into its idle pose across the last sample when the next part is delayed',async()=>{
+    await runtime.loadExample('simple');
+    const result = await page.evaluate(()=>{
+      const data = App.serializeGraphDataForSave();
+      for(const node of data.nodes) for(const item of node.properties.flow?.nodes || []){
+        if(item.kind === 'recovery') item.config.seconds = 0;
+      }
+      data.nodes[0].properties.source.intervalSec = 3;
+      App.applyGraphData(data,{source:'file'});
+      const viewer = App.view3d.viewer, T = FactSim3D.THREE;
+      const pos = mesh => mesh.getWorldPosition(new T.Vector3());
+      const pose=ms=>{
+        viewer.works.render(ms);
+        viewer.animations.render();
+        const arm=viewer.animations.robots.values().next().value;
+        return {tip:pos(arm.tool),id:arm.workId,node:arm.object.nodeId,state:arm.state};
+      };
+      let home,last;
+      startSimulation();
+      try{
+        for(let ms=0;ms<=2000;ms+=100){
+          if(ms) App.engine.update(100);
+          const state=App.getVisualizationState();
+          viewer.update(state,ms,true);
+          const start=pose(ms);
+          home ||= start;
+          if(last?.id && start.state==='IDLE' && start.id==null){
+            const middle=pose(ms+50), end=pose(ms+100);
+            const work=viewer.works.entries.get(last.id);
+            if(state.recoveries.length || !work || work.work.nodeId===last.node || middle.id || end.id){
+              throw new Error('early or duplicate ownership after release');
+            }
+            return {jump:last.tip.distanceTo(start.tip),lift:middle.tip.y-start.tip.y,
+              home:end.tip.distanceTo(home.tip),travel:start.tip.distanceTo(end.tip)};
+          }
+          last=pose(ms+100);
+        }
+      }finally{stopSimulation();}
+    });
+    assert.ok(result && result.travel>1 && result.jump<1e-5 && result.lift>0.1 && result.home<1e-5,JSON.stringify(result));
+    return result;
+  });
   async function checkSortingArm(example,nodeId,until,slots){
     await runtime.loadExample(example);
     await runtime.setRandomSeed(1);

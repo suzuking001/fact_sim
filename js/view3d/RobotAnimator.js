@@ -138,7 +138,7 @@
       // travel while the accepted part stays at the input port.
       const returnEnd = 0.35;
       if(progress < returnEnd){
-        const pose = world.robotRecoveryPose(returnFrom,progress / returnEnd);
+        const pose = world.robotRecoveryPose(returnFrom,progress / returnEnd,range);
         return { ...pose,state:'LOAD',work:range.inputPose.work,holding:false };
       }
       progress = (progress - returnEnd) / (1 - returnEnd);
@@ -169,13 +169,13 @@
   };
 
   // Release occurs at the model transfer. Retrace the empty path to the input pose.
-  world.robotRecoveryPose = (range,progress) => {
+  world.robotRecoveryPose = (range,progress,input = range) => {
     if(progress < turnStart){
       return {position:move(range.placement,range.center,progress / turnStart,range.placementLift),yaw:range.outputYaw};
     }
-    if(progress < turnEnd) return turnPose(range.center,range.outputYaw,range.inputYaw,progress);
+    if(progress < turnEnd) return turnPose(range.center,range.outputYaw,input.inputYaw,progress);
     const amount = world.easeMotion((progress - turnEnd) / (1 - turnEnd));
-    return { position:lerp(range.center,range.waitInput,amount),yaw:range.inputYaw };
+    return { position:lerp(range.center,input.waitInput,amount),yaw:input.inputYaw };
   };
 
   function solveArm(radius,height,upper,lower){

@@ -190,15 +190,16 @@
         const key = String(robot.object.nodeId);
         robot.returnMotion = this.returns.get(key);
         const work = this.stationaryWorks.get(key), prior = previousWorks.get(key);
+        const released = this.works.simulationStep > 0 && prior?.id !== work?.id &&
+          (prior?.processing || prior?.waitingOutput) ? prior.robotRange : null;
+        // With no timer and no successor, finish the empty return in this sample.
+        robot.idleFrom = !work && !robot.returnMotion ? released : null;
         if(!work?.processing || !work.robotRange) continue;
         const entry = this.works.entries.get(work.id);
         if(!entry) continue;
         const same = prior?.id === work.id && prior.operationId === work.operationId;
         if(same && prior.operationProgress <= work.operationProgress) continue;
-        entry.returnFrom = null;
-        if(this.works.simulationStep > 0 && prior?.robotRange && prior.id !== work.id){
-          entry.returnFrom = { ...prior.robotRange, inputYaw:work.robotRange.inputYaw, waitInput:work.robotRange.waitInput };
-        }
+        entry.returnFrom = released;
       }
       if(!renderOnFrame) this.render();
     }
@@ -239,7 +240,8 @@
           const pose = world.robotRecoveryPose(range,motion.current);
           robot.aim(pose.position,'RECOVERY',null,pose.yaw);
         }else{
-          const pose = range.inputPose;
+          const pose = robot.idleFrom && this.works.sampleFraction < 1
+            ? world.robotRecoveryPose(robot.idleFrom,this.works.sampleFraction,range) : range.inputPose;
           robot.aim(pose.position,'IDLE',null,pose.yaw,pose.joints);
         }
       }
