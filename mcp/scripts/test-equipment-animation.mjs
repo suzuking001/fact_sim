@@ -711,6 +711,19 @@ try{
         viewer.update({...latest,time:latest.time + ms / 1000},now + ms);
         viewer.works.render(now + ms + 100); viewer.animations.render(); viewer.works.renderCargo();
       };
+      const distant = {...free,id:'distant-parcel',position:{x:0,y:1.078,z:1.3}};
+      update([worker('receiver',[]),distant]); render(100);
+      const origin = viewer.works.entries.get(distant.id).mesh.getWorldPosition(new T.Vector3());
+      update([worker('receiver',[distant.id])]); render(0);
+      const parcel = viewer.works.cargo.parcels.get(distant.id);
+      const atTakeover = parcel.mesh.getWorldPosition(new T.Vector3());
+      render(180);
+      const between = parcel.mesh.getWorldPosition(new T.Vector3());
+      render(650);
+      const held = parcel.mesh.getWorldPosition(new T.Vector3());
+      const continuousPickup = origin.distanceTo(atTakeover) < 1e-6 &&
+        between.z > origin.z && between.z < held.z && held.distanceTo(origin) > 0.8;
+
       update([worker('worker-a',[]),free]); render(100);
       update([worker('worker-a',['parcel'])]); render(320);
       const cargo = viewer.works.cargo, original = cargo.parcels.get('parcel');
@@ -738,7 +751,7 @@ try{
       render(590);
       const finishes = !cargo.parcels.has('parcel') && viewer.works.entries.get('parcel').mesh.visible;
       viewer.update(base); viewer.works.renderCargo(now + 700);
-      return {receives,carries,distinct,count,passes,received,released,finishes,cleaned:cargo.parcels.size === 0};
+      return {continuousPickup,receives,carries,distinct,count,passes,received,released,finishes,cleaned:cargo.parcels.size === 0};
     });
     assert.equal(result.count,5,JSON.stringify(result));
     const {count,...checks} = result;

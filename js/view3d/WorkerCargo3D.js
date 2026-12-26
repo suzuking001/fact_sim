@@ -98,10 +98,8 @@
         parcel.position.lerpVectors(fromPoint,toPoint,world.easeMotion((p - 0.64) / 0.36));
       }else{
         if(from) this.positionAt(from,true,fromPoint,reach);
-        else {
-          this.positionAt(to,true,fromPoint,reach);
-          if(origin && origin.distanceToSquared(fromPoint) < 0.8 ** 2) fromPoint.copy(origin);
-        }
+        else if(origin) fromPoint.copy(origin);
+        else this.positionAt(to,true,fromPoint,reach);
         if(to) this.positionAt(to,true,toPoint,reach);
         else if(free) free.mesh.getWorldPosition(toPoint);
         else this.positionAt(from,true,toPoint,reach);
